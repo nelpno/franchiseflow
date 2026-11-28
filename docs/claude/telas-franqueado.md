@@ -26,6 +26,7 @@
 
 ### Quem chamar hoje — CRM do franqueado (17/09/2026)
 > 📄 Design e números que o justificam: [docs/superpowers/specs/2026-09-16-quem-chamar-hoje-design.md](docs/superpowers/specs/2026-09-16-quem-chamar-hoje-design.md). SQL: [supabase/2026-09-17-crm-quem-chamar-hoje.sql](supabase/2026-09-17-crm-quem-chamar-hoje.sql).
+- **Ver compras (28/11/2026, `6ca099c`):** a linha "N compras · R$ total" do cartão em Meus Clientes é botão → `/Vendas` com `state.verCompras` (telefone sem 55, ou o nome) → `TabLancar` `initialSearch` põe período Todas + busca. Só os 6 meses que Vendas carrega. Mogi avisada 28/11.
 - Lista diária de até 8 clientes para chamar no WhatsApp: cartão na **Início** (3 primeiros) + aba **Hoje** de Meus Clientes (abre por padrão; `?aba=hoje|todos`). Substituiu o `SmartActions` ("Outras ações").
 - **Tudo vem da RPC `get_daily_customer_actions(p_franchise_id, p_limit)`** (jsonb; `null` = sem acesso). Calcula **pelas vendas e pelas mensagens** (`conversation_messages`), nunca por `contacts.status`/`last_contact_at`. 5 motivos, 1 por pessoa, em **rodízio** (1º de cada tipo, depois o 2º...): sem isso os leads do robô ocupavam as 8 vagas e a recompra sumia. Limites em constantes no topo da função.
 - Fica fora: conversa com mensagem nas últimas 2h, **qualquer mensagem `direction='human'` em 48h** (a unidade já está falando), sem telefone, `contacts.do_not_contact_at` ("Não chamar mais"), ação nos últimos 7 dias (30 para "sumido").
