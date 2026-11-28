@@ -128,6 +128,7 @@ export default function TabLancar({
   initialContactId = null,
   initialPhone = null,
   initialPeriod = null,
+  initialSearch = null,
 }) {
   // S12 (28/09/2026): lista nova ("A receber" com "Recebi", WhatsApp na linha, dias,
   // paginação de 50) só com a chave ui_v2. Desligada = a tela de sempre.
@@ -202,6 +203,14 @@ export default function TabLancar({
     periodoInicialAplicadoRef.current = true;
     if (initialPeriod === "today") setPeriod("today");
   }, [uiV2, initialPeriod]);
+
+  // "Ver compras" do cartão do cliente: abre em "Todas", sem filtro de recebido, buscando o cliente.
+  useEffect(() => {
+    if (!initialSearch) return;
+    setPeriod("all");
+    setConfirmationFilter("all");
+    setSearchTerm(initialSearch);
+  }, [initialSearch]);
 
   // Filtro mudou: volta para a 1ª página.
   useEffect(() => {

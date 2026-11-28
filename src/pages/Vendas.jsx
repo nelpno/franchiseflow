@@ -38,6 +38,8 @@ export default function Vendas() {
   const contactIdParam = rawContactId && /^[0-9a-f-]{36}$/i.test(rawContactId) ? rawContactId : null;
   // S12.5: "Vendas hoje" da Início abre a lista em Hoje (só vale com a chave ui_v2; o TabLancar decide).
   const periodoParam = searchParams.get("periodo") === "hoje" ? "today" : null;
+  // "Ver compras" do cartão do cliente (Meus Clientes): busca pronta, vem no state (fora da URL).
+  const buscaParam = typeof location.state?.verCompras === "string" ? location.state.verCompras.slice(0, 60) : null;
   // Encomendas (17/11/2026): aba dentro de Vendas (?aba=encomendas, link do cartão da Início).
   // "Nova venda" (?action=nova-venda, FAB) sempre cai na aba de vendas.
   const aba = !actionParam && searchParams.get("aba") === "encomendas" ? "encomendas" : "vendas";
@@ -337,6 +339,7 @@ export default function Vendas() {
               initialContactId={contactIdParam}
               initialPhone={phoneParam}
               initialPeriod={periodoParam}
+              initialSearch={buscaParam}
             />
           </TabsContent>
           <TabsContent value="encomendas" className="mt-0">

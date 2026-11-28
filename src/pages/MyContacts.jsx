@@ -484,6 +484,15 @@ export default function MyContacts() {
     navigate(`/Vendas?${params.toString()}`, { state: phone ? { phone } : undefined });
   };
 
+  // "Ver compras" (Mogi, 28/11/2026: a franqueada queria ver o que a cliente comprou e o cartao
+  // so mostrava quantas compras e o total): abre Vendas em "Todas" buscando pelo telefone.
+  // Telefone no state, nunca na URL (Clarity, LGPD). Sem telefone, busca pelo nome.
+  const verCompras = (contact) => {
+    const digitos = getContactPhone(contact).replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    const busca = digitos.length >= 8 ? digitos : getContactName(contact);
+    navigate("/Vendas", { state: { verCompras: busca } });
+  };
+
   // Loading skeleton
   if (loading && activeTab !== "hoje") {
     return (
@@ -848,14 +857,23 @@ export default function MyContacts() {
                 {/* Purchase info or lead info */}
                 <div className="text-sm text-ink-2">
                   {hasPurchases ? (
-                    <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => verCompras(contact)}
+                      className="-mx-1 flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-left hover:bg-surface"
+                      title="Ver o que este cliente comprou"
+                    >
                       <MaterialIcon icon="shopping_bag" size={16} className="text-ok shrink-0" />
                       <span>
                         {contact.purchase_count}{" "}
                         {contact.purchase_count === 1 ? "compra" : "compras"}
                         {contact.total_spent ? ` · ${formatCurrency(contact.total_spent)} total` : ""}
                       </span>
-                    </div>
+                      <span className="ml-1 inline-flex shrink-0 items-center font-semibold text-brand">
+                        Ver compras
+                        <MaterialIcon icon="chevron_right" size={16} />
+                      </span>
+                    </button>
                   ) : (
                     <div className="flex items-center gap-1.5">
                       <MaterialIcon icon="schedule" size={16} className="text-ink-2 shrink-0" />
