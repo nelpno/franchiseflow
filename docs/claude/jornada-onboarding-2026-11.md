@@ -64,7 +64,16 @@ Nenhuma fez o 1º pedido até o fechamento de 29/11, 21h.
 - Uniforme R$ 65 cada (era R$ 60 na trilha); não existe no catálogo: pede no comentário do 1º pedido (placeholder com exemplo só no 1º pedido).
 - Pular o pedido: nenhum passo trava; o "Agora" segue lembrando o pedido com a contagem até domingo.
 
-## Ao publicar (checklist)
+## Publicado (29/11/2026, 19h45, `c924750`)
+- Front no ar, conferido pelo conteúdo (`.tmp/jornada-2026-11-29/verifica-live.mjs`: 8 textos novos presentes, 2 antigos ausentes).
+- SQL `supabase/2026-11-29-jornada-avisos.sql` aplicado (ROLLBACK no cabeçalho); 1 job `jornada-avisos`; gatilho com `EXCEPTION` em volta do aviso; simulação antes de ligar: avisaria Sertãozinho parado e, no sábado, Sertãozinho e GRU.
+- n8n `franchise-invite`: corpo repassa `nome`/`unidade` (backup `automation/backups/workflow_backup_nbLDyd1KoFIeeJEF_20261129.json`). ⚠️ O 1º PUT mandou `settings` só com `executionOrder` e apagou o `errorWorkflow`: devolvido no 2º PUT. PUT de workflow = mandar o `settings` inteiro do GET.
+- E-mail do convite (assunto "Sua unidade Maxi Massas já tem app") por PATCH em `config/auth`; antigo em `supabase/email-templates/convite.antes-2026-11-29.html`.
+- Guia "primeiros-passos", `docs/guias-ajuda-v2.md`, fotos `primeiros-passos-{1,2,5}.webp` (`.tmp/jornada-2026-11-29/fotos-guia.mjs`) e manual (52 páginas) atualizados.
+- Teste real no ar: convite para `nelpno+convite2@` → e-mail "Nelson, sua unidade Teste Nelson já tem app" na Caixa de entrada → senha → `/Onboarding` direto. Contas, convites e a trilha de teste apagados depois (a trilha da unidade de teste foi criada pelo `handle_new_user` no convite, não pela visita).
+- Revisões: 3 rodadas de `/code-review`; pontos corrigidos em `611f7e1` e `71608d9`.
+
+## Ao publicar (checklist, cumprido)
 - `/code-review` do ramo; `npm run lint:undef`; `npm run test:unit` (inclui `cicloPedido.test.mjs`).
 - Guia "primeiros-passos" em `guiasAjuda.js` cita a ordem antiga dos passos ("Passo 3: … primeiro pedido…"): atualizar, `docs/guias-ajuda-v2.md`, fotos `public/tutoriais/primeiros-passos-*.webp` e o manual (`previas-e-manual.md`).
 - Apagar `src/pages/OnboardingWelcome.jsx` e, se nada mais usar, `markWelcomeSeen`/`welcomeSeen` do `AuthContext`.
