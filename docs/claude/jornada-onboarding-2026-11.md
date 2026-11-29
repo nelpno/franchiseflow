@@ -47,6 +47,17 @@ Nenhuma fez o 1º pedido até o fechamento de 29/11, 21h.
 | S | Admin: status do convite e último acesso no cartão, "Reenviar convite" com e-mail preenchido, e-mail sempre minúsculo | Aguarda OK |
 | A | Aviso (`notify_admins`): conta nascida sem unidade (no `handle_new_user`), unidade nova 24 h sem entrar, sábado sem 1º pedido | Aguarda OK |
 
+## Revisão (29/11, 2ª rodada)
+- Caminho real em 390 px e 1366 px (`real.mjs`, `DESKTOP=1`): 22 telas, nenhum vazamento lateral (checagem elemento a elemento) e nenhum erro de página. Telas novas nas duas larguras (`depois.mjs`).
+- `/code-review` do ramo: 6 pontos, todos corrigidos em `611f7e1`:
+  - senha → trilha só quando a unidade está em Primeiros passos (marca `abrir_trilha_apos_senha` no sessionStorage, lida pelo Layout, apagada ao abrir a trilha);
+  - `ContaSemUnidade` não aparece com `profileLoadFailed`; "Tentar de novo" = `invalidarFranquias()` + `retryProfile()`;
+  - a saudação some com o passo "pedido" pronto (não por contagem);
+  - `OnboardingWelcome.jsx` apagado; `welcomeSeen`/`markWelcomeSeen` seguem no `AuthContext` sem consumidor (tirar junto da publicação);
+  - a dica `freezer_ligado` voltou (passo 4);
+  - entrega de 4 a 6 dias e Pix só no 1º pedido; o fechamento aparece em todo pedido.
+- Achados da 2ª rodada, já no ramo: no passo do robô, `vendedor` vem antes de `cardapio` (o cardápio é gerado na etapa 4 do Meu robô); a trilha usa "Meu robô" (nome do menu com `ui_v2`, ligada na rede) e "4 etapas" (o contador da tela é de 4 obrigatórias; a 5ª é revisão).
+
 ## Ao publicar (checklist)
 - `/code-review` do ramo; `npm run lint:undef`; `npm run test:unit` (inclui `cicloPedido.test.mjs`).
 - Guia "primeiros-passos" em `guiasAjuda.js` cita a ordem antiga dos passos ("Passo 3: … primeiro pedido…"): atualizar, `docs/guias-ajuda-v2.md`, fotos `public/tutoriais/primeiros-passos-*.webp` e o manual (`previas-e-manual.md`).
