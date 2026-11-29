@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Franchise, FranchiseConfiguration, DailyUniqueContact, User, FranchiseInvite, OnboardingChecklist, SystemSubscription } from "@/entities/all";
+import { Franchise, FranchiseConfiguration, DailyUniqueContact, User, FranchiseInvite, OnboardingChecklist, SystemSubscription, getConvitesStatus } from "@/entities/all";
+import { statusDoConvite, normalizarEmailConvite, primeiroNome } from "@/lib/convitesStatus";
+import { nomeDaUnidade } from "@/lib/franchiseUtils";
 import { supabase } from "@/api/supabaseClient";
 import { inviteFranchisee, staffInvite } from "@/api/functions";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
@@ -94,6 +96,7 @@ export default function Franchises() {
 
   // Onboarding progress
   const [onboardingMap, setOnboardingMap] = useState({}); // { franchise_evo_id: { pct, status } }
+  const [convitesMap, setConvitesMap] = useState({}); // { franchise_evo_id: linha de get_convites_status }
 
   useEffect(() => {
     mountedRef.current = true;
@@ -112,6 +115,7 @@ export default function Franchises() {
         User.list(),
         User.me(),
         OnboardingChecklist.list("franchise_id", 200),
+        getConvitesStatus(),
       ]);
 
       if (!mountedRef.current) return;
@@ -130,8 +134,13 @@ export default function Franchises() {
       });
       setOnboardingMap(obMap);
 
+      // Status do convite por unidade (evolution_instance_id), para o cartão (29/11/2026).
+      const convMap = {};
+      getValue(results[5]).forEach((c) => { if (c?.franchise_id) convMap[c.franchise_id] = c; });
+      setConvitesMap(convMap);
+
       const failedQueries = results
-        .map((r, i) => r.status === "rejected" ? ["franchises","contacts","users","currentUser","onboarding"][i] : null)
+        .map((r, i) => r.status === "rejected" ? ["franchises","contacts","users","currentUser","onboarding","convites"][i] : null)
         .filter(Boolean);
       if (failedQueries.length > 0) {
         console.warn("Queries parcialmente falharam:", failedQueries);
@@ -240,12 +249,16 @@ export default function Franchises() {
       // Etapa 2: Enviar convite em background (não bloqueia UI)
       toast.success("Franquia criada! Enviando convite...");
       try {
+        // E-mail em minúscula (29/11/2026): o Auth grava assim e o vínculo da conta compara assim.
         await FranchiseInvite.create({
           franchise_id: newFranchise.evolution_instance_id,
-          email: franchiseeEmail,
+          email: normalizarEmailConvite(franchiseeEmail),
           status: "pending",
         });
-        await inviteFranchisee(franchiseeEmail);
+        await inviteFranchisee(normalizarEmailConvite(franchiseeEmail), {
+          nome: primeiroNome(newFranchise.owner_name),
+          unidade: nomeDaUnidade(newFranchise),
+        });
         toast.success(`Email de primeiro acesso enviado para ${franchiseeEmail}`);
       } catch (inviteError) {
         console.error("Erro ao enviar convite:", inviteError);
@@ -518,7 +531,7 @@ export default function Franchises() {
         const invites = await FranchiseInvite.filter({
           franchise_id: franchise.evolution_instance_id,
         });
-        const userInvites = invites.filter((inv) => inv.email === user.email);
+        const userInvites = invites.filter((inv) => normalizarEmailConvite(inv.email) === normalizarEmailConvite(user.email));
         for (const inv of userInvites) {
           await FranchiseInvite.delete(inv.id);
         }
@@ -628,7 +641,7 @@ export default function Franchises() {
       try {
         await FranchiseInvite.create({
           franchise_id: invitingFranchise.evolution_instance_id,
-          email: inviteEmail,
+          email: normalizarEmailConvite(inviteEmail),
           status: "pending",
         });
       } catch (createErr) {
@@ -638,7 +651,8 @@ export default function Franchises() {
       }
 
       // Fechar modal imediatamente
-      const emailToInvite = inviteEmail;
+      const emailToInvite = normalizarEmailConvite(inviteEmail);
+      const extraConvite = { nome: primeiroNome(invitingFranchise.owner_name), unidade: nomeDaUnidade(invitingFranchise) };
       setInvitingFranchise(null);
       setInviteEmail("");
       setIsSendingInvite(false);
@@ -649,7 +663,7 @@ export default function Franchises() {
       loadData(true);
 
       // Dispara convite n8n em background (não bloqueia UI)
-      inviteFranchisee(emailToInvite).then(() => {
+      inviteFranchisee(emailToInvite, extraConvite).then(() => {
         toast.success(`Email de primeiro acesso enviado para ${emailToInvite}`);
       }).catch(() => {
         toast.error("Convite salvo, mas email pode não ter sido enviado. Reenvie se necessário.");
@@ -950,6 +964,18 @@ export default function Franchises() {
                           <span className="text-xs font-medium">Sem usuário vinculado</span>
                         </div>
                       )}
+                      {(() => {
+                        // Status do convite enquanto a unidade não fez o 1º pedido (29/11/2026).
+                        const st = statusDoConvite(convitesMap[franchise.evolution_instance_id]);
+                        if (!st || (st.tom === "ok" && onboardingMap[franchise.evolution_instance_id]?.status === "approved")) return null;
+                        const cor = st.tom === "alerta" ? "text-brand" : st.tom === "ok" ? "text-ok-ink" : "text-ink-3";
+                        return (
+                          <div className={`mt-2 flex items-start gap-1.5 text-xs font-medium ${cor}`}>
+                            <MaterialIcon icon={st.tom === "alerta" ? "schedule" : st.tom === "ok" ? "check_circle" : "mail"} size={14} className="shrink-0 mt-px" />
+                            <span className="min-w-0">{st.texto}</span>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Action buttons */}
@@ -962,7 +988,8 @@ export default function Franchises() {
                           onClick={(e) => {
                             e.stopPropagation();
                             setInvitingFranchise(franchise);
-                            setInviteEmail("");
+                            // Reenviar sem redigitar: e-mail do último convite ou o de cobrança.
+                            setInviteEmail(convitesMap[franchise.evolution_instance_id]?.email || franchise.billing_email || "");
                           }}
                         >
                           <MaterialIcon icon="mail" size={14} className="mr-1" />

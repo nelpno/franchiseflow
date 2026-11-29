@@ -39,7 +39,11 @@ export default function MaxiDoesList({ passos }) {
                 <MaterialIcon icon="check" size={14} />
               </span>
             ) : (
-              <span className="w-[18px] h-[18px] mt-1.5 rounded-full border-2 border-brand-gold shrink-0" />
+              // Relógio em vez de círculo vazio (29/11/2026): o círculo parecia caixa de marcar e a
+              // franqueada tocava nele (Santana), mas quem marca estes itens é a equipe Maxi.
+              <span className="w-[22px] h-[22px] mt-0.5 flex items-center justify-center shrink-0 text-brand-gold-ink" aria-hidden="true">
+                <MaterialIcon icon="schedule" size={18} />
+              </span>
             )}
             <div className="flex-1 min-w-0 flex flex-col">
               <span className="text-[15px] text-ink">{m.nome}</span>
@@ -48,7 +52,7 @@ export default function MaxiDoesList({ passos }) {
             <span
               className={`text-xs font-semibold shrink-0 ${m.feito ? "text-brand-gold-ink" : "text-ink-3"}`}
             >
-              {m.feito ? (m.feitoEm ? formatarData(m.feitoEm) : "feito") : "a fazer"}
+              {m.feito ? (m.feitoEm ? formatarData(m.feitoEm) : "feito") : "a Maxi faz"}
             </span>
           </li>
         ))}

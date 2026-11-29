@@ -591,6 +591,14 @@ export async function setOnboardingStatus(franchiseId, status) {
 // Fatos da trilha "Primeiros passos" de UMA unidade (null sem acesso):
 // { stock_now, has_catalog, first_order_at, first_delivered_at, first_bot_reply_at,
 //   first_sale_at, first_sale_with_contact_at }
+// Status do convite e do 1º acesso por unidade (admin/gerente/CS; 29/11/2026). Linhas:
+// { franchise_id, email, invited_at, conta_criada_em, ultimo_acesso_em, primeiro_pedido_em }.
+export async function getConvitesStatus() {
+  const { data, error } = await withTimeout(supabase.rpc('get_convites_status'), QUERY_TIMEOUT_MS);
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function getOnboardingFacts(franchiseId) {
   const { data, error } = await withTimeout(supabase.rpc('get_onboarding_facts', {
     p_franchise_id: franchiseId,

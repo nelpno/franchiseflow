@@ -60,14 +60,17 @@ export default function SetPassword() {
       const { error } = await supabase.auth.updateUser({ password, data: { password_set: true } });
       if (error) throw error;
 
-      toast.success(isRecovery ? 'Senha redefinida com sucesso!' : 'Senha criada com sucesso! Bem-vindo!');
+      toast.success(isRecovery ? 'Senha redefinida com sucesso!' : 'Senha criada! Boas-vindas à Maxi Massas.');
       clearPasswordSetup();
       sessionStorage.removeItem('password_setup_type');
-      // Só franqueado passa pelo onboarding guiado; admin/gerente/CS (e papel ainda
-      // desconhecido, caso o perfil não tenha carregado a tempo) vão direto pro painel —
-      // o Layout já redireciona franqueado novo pras boas-vindas quando é o caso.
-      const isFranchisee = user?.role === 'franchisee';
-      navigate(isRecovery ? '/' : (isFranchisee ? '/OnboardingWelcome' : '/'));
+      // Franqueada de unidade em Primeiros passos cai DIRETO na trilha (29/11/2026): a tela de
+      // boas-vindas que ficava no meio saiu (Sertãozinho parou nela e não voltou). Quem decide é
+      // o Layout, que sabe o status da trilha: unidade já concluída (2º gestor, reconvite) fica
+      // na Início. A marca some quando a trilha abre (Onboarding.jsx).
+      if (!isRecovery && user?.role === 'franchisee') {
+        try { sessionStorage.setItem('abrir_trilha_apos_senha', '1'); } catch { /* sem storage: fica na Início */ }
+      }
+      navigate('/');
     } catch (error) {
       toast.error(safeErrorMessage(error, "Erro ao definir senha."));
     } finally {

@@ -1,6 +1,8 @@
 // Conteúdo (texto puro, sem JSX) dos 5 passos da trilha "Primeiros passos" — a ordem
-// AQUI é a ordem REAL do processo (o pedido à fábrica é um dos últimos, não o 6º de 9
-// blocos como no onboarding antigo). Nada do texto de ITEM_DETAILS.jsx foi perdido:
+// AQUI é a ordem REAL do processo. Desde 29/11/2026 o 1º pedido é o passo 2, logo depois
+// dos dados: a entrega chega em até 10 dias e o robô (que leva ~8 dias para responder a 1ª
+// vez) se arruma enquanto o pedido não chega. Antes era o passo 4 e a trilha das 3 unidades
+// de 26-27/11 apontava para o robô no domingo do fechamento (docs/claude/jornada-onboarding-2026-11.md). Nada do texto de ITEM_DETAILS.jsx foi perdido:
 // cada item virou dica, material ou tarefa automática de algum passo — ver a tabela em
 // CLAUDE.md raiz do dashboard, seção "Primeiros passos (onboarding)".
 //
@@ -83,8 +85,40 @@ export const JOURNEY_STEPS = [
   },
 
   {
-    id: "robo",
+    id: "pedido",
     numero: 2,
+    titulo: "Primeiro pedido",
+    tarefas: [
+      {
+        id: "pedido_enviado",
+        tipo: "auto",
+        titulo: "Fazer o primeiro pedido",
+        resumo: "Já vem preenchido com o pedido modelo da Maxi. Mude o que quiser.",
+        texto:
+          "A tela já vem preenchida com o pedido modelo da Maxi: variedade de sabores para o primeiro mês. " +
+          "Mude o que quiser, toque em Enviar pedido, confira e toque em Confirmar e enviar.\n\n" +
+          "Os pedidos da semana fecham no domingo às 21h e chegam em até 10 dias depois do fechamento. " +
+          "Você paga por Pix quando o pedido chegar, depois de conferir.\n\n" +
+          "Enquanto o pedido não chega, você arruma o robô vendedor e o seu espaço (próximos passos).",
+        destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&modelo=1&de=primeiros-passos", rotulo: "Ver pedido modelo" }],
+      },
+      {
+        id: "uniforme",
+        tipo: "dica",
+        titulo: "Uniforme",
+        resumo: "R$ 65 cada. Peça no comentário do seu 1º pedido.",
+        texto:
+          "O uniforme custa R$ 65 cada e vai junto com a entrega do seu pedido.\n\n" +
+          "Para pedir, escreva no comentário do pedido quantos e o tamanho (ex.: 2 uniformes, tamanho M).",
+        destinos: [],
+      },
+    ],
+    maxi: [],
+  },
+
+  {
+    id: "robo",
+    numero: 3,
     titulo: "Seu robô vendedor",
     tarefas: [
       {
@@ -135,13 +169,29 @@ export const JOURNEY_STEPS = [
         ],
       },
       {
+        id: "vendedor",
+        tipo: "auto",
+        titulo: "Preencher o Meu robô",
+        resumo: "Unidade, entrega, pagamento, nome do vendedor e respostas.",
+        texto:
+          "É o que faz o robô atender seus clientes. No Meu robô, preencha as 4 etapas (a 5ª mostra como o robô vai responder):\n" +
+          "- sua unidade (nome e endereço)\n" +
+          "- entrega e retirada (horários e raio)\n" +
+          "- pagamento (e a chave PIX)\n" +
+          "- nome do seu vendedor\n" +
+          "- como o robô vai responder\n\n" +
+          "Referência da rede: o raio de entrega mais comum fica entre 15 e 25 km e o pedido mínimo, perto de R$ 30. " +
+          "Dá para aceitar vale-refeição na etapa de pagamento.",
+        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Abrir Meu robô" }],
+      },
+      {
         id: "cardapio",
         tipo: "auto",
         titulo: "Gerar o cardápio do robô",
         resumo: "O app monta o cardápio com os seus produtos e preços. Um toque e o robô já usa.",
         texto:
           "O cardápio é a imagem que o robô manda ao cliente. O app monta para você, com os produtos e os preços do seu Estoque, o seu WhatsApp e o link do cardápio digital.\n\n" +
-          '1. Toque no botão abaixo: abre o Meu Vendedor na etapa Vendedor\n' +
+          '1. Toque no botão abaixo: abre o Meu robô na etapa Vendedor\n' +
           '2. Em "Imagem do catálogo", toque em "Gerar cardápio"\n' +
           '3. Confira a prévia e toque em "Usar no robô"\n\n' +
           "Dá também para baixar a imagem (para mandar no WhatsApp) ou o PDF (para imprimir). Mudou preço no Estoque? Gere de novo. Prefere montar do seu jeito? Tem o modelo no Canva.",
@@ -171,22 +221,6 @@ export const JOURNEY_STEPS = [
         ],
       },
       {
-        id: "vendedor",
-        tipo: "auto",
-        titulo: "Preencher o Meu Vendedor",
-        resumo: "Unidade, entrega, pagamento, nome do vendedor e respostas.",
-        texto:
-          "É o que faz o robô atender seus clientes. Em Meu Vendedor, preencha as 5 etapas:\n" +
-          "- sua unidade (nome e endereço)\n" +
-          "- entrega e retirada (horários e raio)\n" +
-          "- pagamento (e a chave PIX)\n" +
-          "- nome do seu vendedor\n" +
-          "- como o robô vai responder\n\n" +
-          "Referência da rede: o raio de entrega mais comum fica entre 15 e 25 km e o pedido mínimo, perto de R$ 30. " +
-          "Dá para aceitar vale-refeição na etapa de pagamento.",
-        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Abrir Meu Vendedor" }],
-      },
-      {
         id: "robo_respondeu",
         tipo: "auto",
         titulo: "Conectar o WhatsApp e testar",
@@ -194,8 +228,8 @@ export const JOURNEY_STEPS = [
         texto:
           "Envie uma mensagem de outro celular para o número do WhatsApp Business. O robô deve responder automaticamente. " +
           "Verifique se a saudação, cardápio e informações estão corretos.\n\n" +
-          "Se algo estiver errado, ajuste em Meu Vendedor no app.",
-        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Ajustar no Meu Vendedor" }],
+          "Se algo estiver errado, ajuste no Meu robô, no app.",
+        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Ajustar no Meu robô" }],
       },
       {
         id: "p_whatsapp_ok",
@@ -224,8 +258,8 @@ export const JOURNEY_STEPS = [
 
   {
     id: "espaco",
-    numero: 3,
-    titulo: "Seu espaço e seus preços",
+    numero: 4,
+    titulo: "Seu espaço e a chegada do pedido",
     tarefas: [
       {
         id: "freezer",
@@ -269,16 +303,6 @@ export const JOURNEY_STEPS = [
         destinos: [{ tipo: "drive", href: DRIVE_SACOLA, rotulo: "Ver modelo, logo e fornecedor" }],
       },
       {
-        id: "uniforme",
-        tipo: "dica",
-        titulo: "Uniforme",
-        resumo: "Custa R$ 60 e vai junto com o seu pedido.",
-        texto:
-          "O uniforme custa R$ 60 e vai junto com a entrega do seu pedido.\n\n" +
-          "Avise a equipe Maxi o tamanho e a quantidade antes do primeiro pedido.",
-        destinos: [],
-      },
-      {
         id: "produtos",
         tipo: "dica",
         titulo: "Conheça os 28 produtos e prove pelo menos 3",
@@ -316,25 +340,13 @@ export const JOURNEY_STEPS = [
         texto: "Confirme quando o freezer, a organização e as sacolas estiverem prontos.",
         destinos: [],
       },
-    ],
-    maxi: [],
-  },
-
-  {
-    id: "pedido",
-    numero: 4,
-    titulo: "Primeiro pedido",
-    tarefas: [
       {
-        id: "pedido_enviado",
-        tipo: "auto",
-        titulo: "Fazer o primeiro pedido",
-        resumo: "Já vem preenchido com o pedido modelo. Mude o que quiser.",
-        texto:
-          "A tela já vem preenchida com o pedido modelo da Maxi (225 unidades, com variedade). " +
-          "Mude o que quiser e toque em Enviar pedido.\n\n" +
-          "Os pedidos fecham no domingo e a entrega leva uns 10 dias.",
-        destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&modelo=1&de=primeiros-passos", rotulo: "Ver pedido modelo" }],
+        id: "freezer_ligado",
+        tipo: "dica",
+        titulo: "Freezer ligado e frio",
+        resumo: "Ligue o freezer antes de o pedido chegar.",
+        texto: "Freezer ligado e a -18 °C antes de o pedido chegar (em até 10 dias depois do fechamento de domingo).",
+        destinos: [],
       },
       {
         id: "pedido_entregue",
@@ -356,14 +368,6 @@ export const JOURNEY_STEPS = [
           "- as datas de validade.\n\n" +
           "Se algo vier errado, tire foto e avise a equipe Maxi. Você só paga depois de conferir, pelo PIX.",
         destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&de=primeiros-passos", rotulo: "Ver meu pedido" }],
-      },
-      {
-        id: "freezer_ligado",
-        tipo: "dica",
-        titulo: "Freezer ligado e frio",
-        resumo: "Ligue o freezer antes de o pedido chegar.",
-        texto: "Freezer ligado e a -18 °C antes de o pedido chegar.",
-        destinos: [],
       },
     ],
     maxi: [],

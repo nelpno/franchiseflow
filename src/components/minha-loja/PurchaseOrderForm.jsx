@@ -28,6 +28,7 @@ import { formatBRL as formatBRLShared } from "@/lib/formatters";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { supabase } from "@/api/supabaseClient";
 import { estimarFreteFabrica } from "@/lib/freteFabrica";
+import { textoCorte, ENTREGA_TEXTO } from "@/lib/cicloPedido";
 import { comPrecoDaTabela, reposicaoDoItem, unidadeDeMedida, sobeParaSugeridos } from "@/lib/reposicao";
 import { pedidosNovosDesde } from "@/lib/reposicao";
 import { tamanhoDaCaixa, emCaixasInteiras } from "@/lib/caixaFechada";
@@ -843,6 +844,14 @@ export default function PurchaseOrderForm({
               <div>
                 <h3 id="titulo-revisao" className="font-plus-jakarta text-base font-bold text-ink">Confira antes de enviar</h3>
                 <p className="mt-0.5 text-sm text-ink-2">Veja cada produto e a quantidade. Se algo estiver errado, toque em Voltar e ajustar.</p>
+                {/* Prazo do ciclo semanal (29/11/2026, jornada da unidade nova): a franqueada decide aqui. */}
+                <p className="mt-2 flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-sm leading-snug text-ink">
+                  <MaterialIcon icon="schedule" size={18} className="text-brand shrink-0 mt-px" />
+                  <span>
+                    O pedido desta semana {textoCorte()}.
+                    {primeiroPedido && ` Chega ${ENTREGA_TEXTO}, e você paga por Pix quando receber e conferir.`}
+                  </span>
+                </p>
               </div>
               <ul className="rounded-2xl border border-surface-line bg-white px-4">
                 {standardProducts
@@ -1016,7 +1025,7 @@ export default function PurchaseOrderForm({
               id="obs-pedido"
               value={notes}
               onChange={(e) => { usuarioMexeuRef.current = true; setNotes(e.target.value); }}
-              placeholder="Se quiser, escreva algo sobre o pedido"
+              placeholder={primeiroPedido ? "Uniforme? Escreva aqui quantos e o tamanho (ex.: 2 uniformes, tamanho M)" : "Se quiser, escreva algo sobre o pedido"}
               rows={2}
               className="w-full resize-none rounded-xl border border-surface-line bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand/20"
             />
@@ -1455,7 +1464,7 @@ export default function PurchaseOrderForm({
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Observações sobre o pedido..."
+          placeholder={primeiroPedido ? "Uniforme? Escreva aqui quantos e o tamanho (ex.: 2 uniformes, tamanho M)" : "Observações sobre o pedido..."}
           rows={3}
           className="w-full rounded-xl bg-surface-line border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand/20 focus:outline-none resize-none"
         />

@@ -32,6 +32,7 @@ import { useFeatureFlagState } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { guiaDaRota } from "@/lib/ajudaRotaGuia";
+import ContaSemUnidade from "@/components/onboarding/ContaSemUnidade";
 
 // Todos os 4 papéis existentes — usado nos itens que aparecem para todo mundo (Hoje,
 // Ajuda), só que com rótulo/posição diferente por papel.
@@ -342,11 +343,10 @@ function isNavItemActive(item, { pathname, search, currentPageName, uiV2 }) {
 export default function Layout({ children, currentPageName }) {
   const queryClient = useQueryClient();
   const location = useLocation();
-  const { logout, user: currentUser, selectedFranchise, setSelectedFranchise, welcomeSeen } = useAuth();
+  const { logout, user: currentUser, selectedFranchise, setSelectedFranchise, profileLoadFailed } = useAuth();
   const [onboardingApproved, setOnboardingApproved] = useState(false);
   const [hasActiveOnboarding, setHasActiveOnboarding] = useState(false);
   const [onboardingLoaded, setOnboardingLoaded] = useState(false);
-  const [needsOnboardingWelcome, setNeedsOnboardingWelcome] = useState(false);
   const [onboardingChangeTick, setOnboardingChangeTick] = useState(0);
   const [availableFranchises, setAvailableFranchises] = useState([]);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -364,7 +364,6 @@ export default function Layout({ children, currentPageName }) {
     // franquia no seletor, ou depois que a equipe Maxi conclui pelo admin.
     setOnboardingApproved(false);
     setHasActiveOnboarding(false);
-    setNeedsOnboardingWelcome(false);
     // Estado da trilha volta a "desconhecido" (o "?" da Início espera por ele, P3 7c)
     setOnboardingLoaded(false);
 
@@ -415,10 +414,6 @@ export default function Layout({ children, currentPageName }) {
             setHasActiveOnboarding(true);
           }
 
-          // If onboarding not approved AND welcome not yet seen => show welcome
-          if (obs.length > 0 && obs[0].status !== "approved" && !welcomeSeen) {
-            setNeedsOnboardingWelcome(true);
-          }
           // Sem linha de checklist = unidade de ANTES do trigger de Primeiros Passos
           // (16/09/2026): toda franquia nova nasce com checklist agora
           // (trg_franchise_onboarding_checklist), então "sem linha" não é mais sinal de
@@ -433,17 +428,21 @@ export default function Layout({ children, currentPageName }) {
           if (!cancelado) setOnboardingLoaded(true);
         });
     } else {
-      // Novo franqueado sem franchise vinculada ainda — mostrar onboarding welcome
-      if (currentUser.role === "franchisee" && !welcomeSeen) {
-        setNeedsOnboardingWelcome(true);
-      }
+      // Franqueada sem unidade vinculada: o render mostra <ContaSemUnidade> (29/11/2026).
       setOnboardingLoaded(true);
     }
 
     return () => { cancelado = true; mountedRef.current = false; };
     // selectedFranchise entra só pelo id: o objeto pode trocar de referência (novo
     // fetch) sem trocar de unidade, e isso reavaliaria à toa.
-  }, [currentUser, selectedFranchise?.evolution_instance_id, selectedFranchise?.id, onboardingChangeTick, welcomeSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentUser, selectedFranchise?.evolution_instance_id, selectedFranchise?.id, onboardingChangeTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A marca "acabou de criar a senha" só vale para o 1º carregamento: sem trilha ativa, apaga.
+  useEffect(() => {
+    if (onboardingLoaded && !hasActiveOnboarding) {
+      try { sessionStorage.removeItem("abrir_trilha_apos_senha"); } catch { /* sem storage */ }
+    }
+  }, [onboardingLoaded, hasActiveOnboarding]);
 
   // Listen for onboarding-started event from Onboarding page
   useEffect(() => {
@@ -595,10 +594,20 @@ export default function Layout({ children, currentPageName }) {
     );
   };
 
-  // Route guard: redirect franchisees who need onboarding welcome
-  const isOnboardingPage = location.pathname === "/Onboarding" || location.pathname === "/OnboardingWelcome";
-  if (!isAdmin && !isCS && onboardingLoaded && needsOnboardingWelcome && !isOnboardingPage) {
-    return <Navigate to="/OnboardingWelcome" replace />;
+  // Conta de franqueada sem unidade vinculada (convite com e-mail diferente do da conta, ou
+  // vínculo ainda não feito): em vez de um app inteiro de telas vazias, uma tela só que diz o
+  // que fazer (GRU Vila Augusta, 26-29/11/2026: 3 visitas tocando no texto de aviso).
+  if (!isAdmin && !isCS && !profileLoadFailed && currentUser?.role === "franchisee" && !(currentUser.managed_franchise_ids?.length > 0)) {
+    return <ContaSemUnidade />;
+  }
+
+  // Acabou de criar a senha (SetPassword marca) e a unidade está em Primeiros passos: abre a
+  // trilha direto, sem a antiga tela de boas-vindas. Unidade concluída fica na Início (e a marca
+  // é apagada no efeito acima, para não valer depois numa troca de unidade).
+  let abrirTrilha = false;
+  try { abrirTrilha = sessionStorage.getItem("abrir_trilha_apos_senha") === "1"; } catch { /* sem storage */ }
+  if (!isAdmin && !isCS && abrirTrilha && onboardingLoaded && hasActiveOnboarding && location.pathname !== "/Onboarding") {
+    return <Navigate to="/Onboarding" replace />;
   }
 
   return (

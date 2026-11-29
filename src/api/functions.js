@@ -44,12 +44,19 @@ export async function checkWhatsappStatus({ instanceName }) {
 }
 
 // Otimização de config - chamada direta ao n8n
-export async function inviteFranchisee(email) {
+// `extra` (29/11/2026): { nome, unidade } vão ao e-mail do convite ("Danilo, sua unidade
+// Sertãozinho já tem app"); o n8n repassa como metadado do Auth. Sem eles, o e-mail sai sem nome.
+export async function inviteFranchisee(email, extra = {}) {
   const headers = await getAuthHeaders();
   const response = await fetchWithTimeout(`${N8N_WEBHOOK_BASE}/franchise-invite`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ email, redirectTo: window.location.origin + '/set-password?type=invite' })
+    body: JSON.stringify({
+      email: String(email || '').trim().toLowerCase(),
+      nome: extra.nome || '',
+      unidade: extra.unidade || '',
+      redirectTo: window.location.origin + '/set-password?type=invite',
+    })
   }, 30000);
   if (!response.ok) throw new Error('Erro ao enviar convite: ' + response.status);
   const data = await response.json();
