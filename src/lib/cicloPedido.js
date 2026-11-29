@@ -5,6 +5,10 @@
 // Puro, sem React. Brasília não tem horário de verão desde 2019: UTC-3 fixo.
 
 export const ENTREGA_TEXTO = "em até 10 dias depois do fechamento";
+
+// Tamanho da rede nos textos de boas-vindas (Nelson, 29/11/2026: "70 unidades", fixo; 73 cadastradas,
+// 69 vendendo pelo app). Mudou? Troque aqui e no e-mail (supabase/email-templates/convite.html).
+export const UNIDADES_NA_REDE = 70;
 const OFFSET_BRT_MS = 3 * 60 * 60 * 1000;
 const DIA_MS = 24 * 60 * 60 * 1000;
 

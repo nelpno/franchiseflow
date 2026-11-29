@@ -20,6 +20,11 @@ security definer
 set search_path = public
 as $$
 begin
+  -- O mesmo aviso não se repete em 3 dias (a rotina é diária).
+  if exists (select 1 from public.notifications n
+             where n.title = p_title and n.message = p_message and n.created_at > now() - interval '3 days') then
+    return;
+  end if;
   insert into public.notifications (user_id, title, message, type, icon, link)
   select p.id, p_title, p_message, 'warning', 'warning', p_link
   from public.profiles p
@@ -64,10 +69,15 @@ BEGIN
   -- equipe manda o papel no metadado (manager) e fica de fora; o papel em si nunca vem daqui.
   IF array_length(franchise_ids, 1) IS NULL
      AND coalesce(NEW.raw_user_meta_data->>'role', 'franchisee') = 'franchisee' THEN
-    PERFORM public.avisar_equipe_jornada(
-      'Conta criada sem unidade',
-      format('A conta %s foi criada, mas nenhum convite pendente tem esse e-mail. Ligue a conta à unidade em Franquias (Editar permissões).', NEW.email),
-      '/Franchises');
+    -- O aviso nunca pode derrubar a criação da conta.
+    BEGIN
+      PERFORM public.avisar_equipe_jornada(
+        'Conta criada sem unidade',
+        format('A conta %s foi criada, mas nenhum convite pendente tem esse e-mail. Ligue a conta à unidade em Franquias (Editar permissões).', NEW.email),
+        '/Franchises');
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
   END IF;
 
   -- Fase 0 (16/09/2026): o papel NUNCA vem do metadado. Qualquer pessoa com a chave
@@ -113,14 +123,19 @@ begin
   if not coalesce((select p.role in ('admin', 'manager', 'customer_success') from public.profiles p where p.id = auth.uid()), false) then
     return;
   end if;
+  -- Só unidade aberta há até 60 dias: as antigas não têm o que acompanhar aqui.
+  -- Conta antiga (antes do password_set existir) que já entrou conta como criada.
   return query
   select distinct on (fi.franchise_id)
     fi.franchise_id, fi.email, fi.invited_at,
-    case when au.raw_user_meta_data->>'password_set' = 'true' then au.email_confirmed_at end,
+    case when au.raw_user_meta_data->>'password_set' = 'true' or au.last_sign_in_at is not null
+         then coalesce(au.email_confirmed_at, au.created_at) end,
     coalesce((select max(e.criado_em) from public.app_eventos e where e.user_id = au.id), au.last_sign_in_at),
     (select min(coalesce(po.ordered_at, po.created_at)) from public.purchase_orders po where po.franchise_id = fi.franchise_id)
   from public.franchise_invites fi
+  join public.franchises f on f.evolution_instance_id = fi.franchise_id
   left join auth.users au on lower(au.email) = lower(trim(fi.email))
+  where f.created_at > now() - interval '60 days'
   order by fi.franchise_id, fi.invited_at desc;
 end;
 $$;
@@ -148,6 +163,9 @@ begin
       and f.created_at > now() - interval '14 days'
       and fi.invited_at < now() - interval '24 hours'
       and coalesce(au.raw_user_meta_data->>'password_set', 'false') <> 'true'
+      -- unidade que já tem franqueada entrando (2º gestor convidado depois) fica de fora
+      and not exists (select 1 from public.profiles p2 where p2.role = 'franchisee'
+                      and f.evolution_instance_id = any(p2.managed_franchise_ids))
     order by f.id, fi.invited_at desc
   loop
     perform public.avisar_equipe_jornada('Convite sem senha há mais de 24 h',
@@ -193,5 +211,6 @@ end;
 $$;
 revoke execute on function public.jornada_avisos_diarios() from public, anon, authenticated;
 
--- 9h de Brasília = 12h UTC, todo dia
+-- 9h de Brasília = 12h UTC, todo dia (reaplicar o arquivo troca o agendamento, não duplica)
+select cron.unschedule(jobid) from cron.job where jobname = 'jornada-avisos';
 select cron.schedule('jornada-avisos', '0 12 * * *', 'select public.jornada_avisos_diarios();');

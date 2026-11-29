@@ -437,6 +437,13 @@ export default function Layout({ children, currentPageName }) {
     // fetch) sem trocar de unidade, e isso reavaliaria à toa.
   }, [currentUser, selectedFranchise?.evolution_instance_id, selectedFranchise?.id, onboardingChangeTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A marca "acabou de criar a senha" só vale para o 1º carregamento: sem trilha ativa, apaga.
+  useEffect(() => {
+    if (onboardingLoaded && !hasActiveOnboarding) {
+      try { sessionStorage.removeItem("abrir_trilha_apos_senha"); } catch { /* sem storage */ }
+    }
+  }, [onboardingLoaded, hasActiveOnboarding]);
+
   // Listen for onboarding-started event from Onboarding page
   useEffect(() => {
     const handler = () => setHasActiveOnboarding(true);
@@ -595,7 +602,8 @@ export default function Layout({ children, currentPageName }) {
   }
 
   // Acabou de criar a senha (SetPassword marca) e a unidade está em Primeiros passos: abre a
-  // trilha direto, sem a antiga tela de boas-vindas. Unidade concluída fica na Início.
+  // trilha direto, sem a antiga tela de boas-vindas. Unidade concluída fica na Início (e a marca
+  // é apagada no efeito acima, para não valer depois numa troca de unidade).
   let abrirTrilha = false;
   try { abrirTrilha = sessionStorage.getItem("abrir_trilha_apos_senha") === "1"; } catch { /* sem storage */ }
   if (!isAdmin && !isCS && abrirTrilha && onboardingLoaded && hasActiveOnboarding && location.pathname !== "/Onboarding") {

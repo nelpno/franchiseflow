@@ -29,6 +29,7 @@ import { tarefasFeitas, mensagemPronto, lerFeitas, gravarFeitas } from "@/lib/pr
 import { createPageUrl } from "@/utils";
 
 import { registrarEvento } from "@/lib/telemetria";
+import { UNIDADES_NA_REDE } from "@/lib/cicloPedido";
 // "Primeiros passos" — trilha de 5 passos (substituiu os 9 blocos do onboarding
 // antigo, 16/09/2026). A lógica de estado vive em src/lib/onboardingJourney.js
 // (montarJornada); este arquivo só carrega os dados, grava as ações da franqueada/
@@ -830,7 +831,7 @@ export default function Onboarding() {
                   })()}
                 </p>
                 <p className="text-[15px] leading-relaxed text-white/85">
-                  A Maxi faz massa artesanal desde 1994, e 70 unidades vendem com este mesmo app.
+                  A Maxi faz massa artesanal desde 1994, e {UNIDADES_NA_REDE} unidades vendem com este mesmo app.
                   São 5 passos até a primeira venda, e a equipe Maxi faz cada um com você.
                 </p>
               </div>
