@@ -36,7 +36,7 @@ export default function NextActionCard({ agora, passoTitulo, onAction, onVerPass
         <p className="flex items-start gap-2 rounded-xl bg-brand-soft px-3.5 py-3 text-[15px] leading-snug text-ink">
           <MaterialIcon icon="schedule" size={20} className="text-brand shrink-0 mt-px" />
           <span>
-            O pedido desta semana <strong>{textoCorte()}</strong>. Chega {ENTREGA_TEXTO} depois, e você paga por Pix
+            O pedido desta semana <strong>{textoCorte()}</strong>. Chega {ENTREGA_TEXTO}, e você paga por Pix
             quando receber.
           </span>
         </p>

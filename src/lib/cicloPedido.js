@@ -1,9 +1,10 @@
 // Ciclo semanal do pedido à fábrica (regra da Maxi, CLAUDE.md raiz "Ciclo semanal de pedido"):
-// os pedidos da semana fecham no DOMINGO às 21h (horário de Brasília) e a entrega leva de
-// 4 a 6 dias (mediana de 4,7 dias em 136 pedidos entregues de out-nov/2026; 20% a 80% = 3,6 a 6,1).
+// os pedidos da semana fecham no DOMINGO às 21h (horário de Brasília) e chegam em ATÉ 10 DIAS depois
+// do fechamento. É a promessa (Nelson, 29/11/2026: "não pode errar"); a mediana medida foi de 4,7 dias
+// em 136 pedidos de out-nov/2026, mas a tela promete o prazo que vale para todas as unidades.
 // Puro, sem React. Brasília não tem horário de verão desde 2019: UTC-3 fixo.
 
-export const ENTREGA_TEXTO = "de 4 a 6 dias";
+export const ENTREGA_TEXTO = "em até 10 dias depois do fechamento";
 const OFFSET_BRT_MS = 3 * 60 * 60 * 1000;
 const DIA_MS = 24 * 60 * 60 * 1000;
 

@@ -1,6 +1,6 @@
 // Conteúdo (texto puro, sem JSX) dos 5 passos da trilha "Primeiros passos" — a ordem
 // AQUI é a ordem REAL do processo. Desde 29/11/2026 o 1º pedido é o passo 2, logo depois
-// dos dados: a entrega leva de 4 a 6 dias e o robô (que leva ~8 dias para responder a 1ª
+// dos dados: a entrega chega em até 10 dias e o robô (que leva ~8 dias para responder a 1ª
 // vez) se arruma enquanto o pedido não chega. Antes era o passo 4 e a trilha das 3 unidades
 // de 26-27/11 apontava para o robô no domingo do fechamento (docs/claude/jornada-onboarding-2026-11.md). Nada do texto de ITEM_DETAILS.jsx foi perdido:
 // cada item virou dica, material ou tarefa automática de algum passo — ver a tabela em
@@ -97,7 +97,7 @@ export const JOURNEY_STEPS = [
         texto:
           "A tela já vem preenchida com o pedido modelo da Maxi: variedade de sabores para o primeiro mês. " +
           "Mude o que quiser, toque em Enviar pedido, confira e toque em Confirmar e enviar.\n\n" +
-          "Os pedidos da semana fecham no domingo às 21h e a entrega leva de 4 a 6 dias. " +
+          "Os pedidos da semana fecham no domingo às 21h e chegam em até 10 dias depois do fechamento. " +
           "Você paga por Pix quando o pedido chegar, depois de conferir.\n\n" +
           "Enquanto o pedido não chega, você arruma o robô vendedor e o seu espaço (próximos passos).",
         destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&modelo=1&de=primeiros-passos", rotulo: "Ver pedido modelo" }],
@@ -106,10 +106,10 @@ export const JOURNEY_STEPS = [
         id: "uniforme",
         tipo: "dica",
         titulo: "Uniforme",
-        resumo: "Custa R$ 60 e vai junto com o seu pedido.",
+        resumo: "R$ 65 cada. Peça no comentário do seu 1º pedido.",
         texto:
-          "O uniforme custa R$ 60 e vai junto com a entrega do seu pedido.\n\n" +
-          "Avise a equipe Maxi o tamanho e a quantidade antes do primeiro pedido.",
+          "O uniforme custa R$ 65 cada e vai junto com a entrega do seu pedido.\n\n" +
+          "Para pedir, escreva no comentário do pedido quantos e o tamanho (ex.: 2 uniformes, tamanho M).",
         destinos: [],
       },
     ],
@@ -345,7 +345,7 @@ export const JOURNEY_STEPS = [
         tipo: "dica",
         titulo: "Freezer ligado e frio",
         resumo: "Ligue o freezer antes de o pedido chegar.",
-        texto: "Freezer ligado e a -18 °C antes de o pedido chegar (de 4 a 6 dias depois do envio).",
+        texto: "Freezer ligado e a -18 °C antes de o pedido chegar (em até 10 dias depois do fechamento de domingo).",
         destinos: [],
       },
       {
