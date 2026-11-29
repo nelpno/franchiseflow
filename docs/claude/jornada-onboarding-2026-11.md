@@ -58,6 +58,12 @@ Nenhuma fez o 1º pedido até o fechamento de 29/11, 21h.
   - entrega de 4 a 6 dias e Pix só no 1º pedido; o fechamento aparece em todo pedido.
 - Achados da 2ª rodada, já no ramo: no passo do robô, `vendedor` vem antes de `cardapio` (o cardápio é gerado na etapa 4 do Meu robô); a trilha usa "Meu robô" (nome do menu com `ui_v2`, ligada na rede) e "4 etapas" (o contador da tela é de 4 obrigatórias; a 5ª é revisão).
 
+## Decisões do Nelson (29/11, já no ramo `ac2e499`)
+- Entrega prometida na tela: "em até 10 dias depois do fechamento" (não a mediana medida de 4,7 dias): "não pode errar".
+- "70 unidades", fixo (trilha e e-mail).
+- Uniforme R$ 65 cada (era R$ 60 na trilha); não existe no catálogo: pede no comentário do 1º pedido (placeholder com exemplo só no 1º pedido).
+- Pular o pedido: nenhum passo trava; o "Agora" segue lembrando o pedido com a contagem até domingo.
+
 ## Ao publicar (checklist)
 - `/code-review` do ramo; `npm run lint:undef`; `npm run test:unit` (inclui `cicloPedido.test.mjs`).
 - Guia "primeiros-passos" em `guiasAjuda.js` cita a ordem antiga dos passos ("Passo 3: … primeiro pedido…"): atualizar, `docs/guias-ajuda-v2.md`, fotos `public/tutoriais/primeiros-passos-*.webp` e o manual (`previas-e-manual.md`).
