@@ -7,6 +7,7 @@
 - `onAuthStateChange('SIGNED_OUT')`: guard `lastSignedInTimeRef` (3s). NUNCA `getSession()` dentro do handler
 - Login/SetPassword: `setIsLoading(false)` OBRIGATÓRIO no caminho de sucesso
 - Detecção convite: `user_metadata.password_set` (PKCE não passa `type=invite`)
+- "Nenhuma unidade vinculada a este acesso" = `profiles.managed_franchise_ids` vazio. O vínculo nasce no gatilho `handle_new_user` pelo `franchise_invites` com `status='pending'` e o mesmo e-mail; desde 29/11/2026 compara com `lower(trim())` (GRU Vila Augusta: convite com "M" maiúsculo, o Auth grava minúsculo, conta nasceu sem unidade). Consertar a conta: `update profiles set managed_franchise_ids = array['<uuid>','<evo>']` + convite `accepted`. SQL: `supabase/2026-11-29-convite-email-minuscula.sql`.
 - NUNCA `window.location.href` após signIn — `onAuthStateChange` cuida do redirect
 - `profileLoadFailed` + `retryProfile()`: se perfil falha 2x, mostra retry UI (8s timeout)
 - `resetPasswordForEmail` devolve SUCESSO para e-mail que NÃO existe (anti-enumeração): nunca exibir "email enviado"; mostrar o endereço digitado ("Se X estiver cadastrado...").
