@@ -91,7 +91,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: cartão vermelho "Primeiros passos" da Início. Círculo em **Continuar**. (existe: `primeiros-passos-6.webp`)
 2. No alto da trilha, leia o cartão "Agora". Ele mostra a próxima tarefa. Toque no botão vermelho dele para ir à tela certa.
    - Imagem: cartão "Agora". (existe: `primeiros-passos-1.webp`)
-3. Siga os 5 passos na ordem: seus dados, seu robô vendedor, seu espaço e seus preços, primeiro pedido, lançamento e primeira venda. Passo pronto fica verde.
+3. Siga os 5 passos na ordem: seus dados, primeiro pedido, seu robô vendedor, seu espaço e a chegada do pedido, lançamento e primeira venda. Passo pronto fica verde. Nenhum passo trava o outro (ordem nova desde 29/11/2026: o pedido vem cedo porque fecha no domingo às 21h e chega em até 10 dias).
    - Imagem: lista dos 5 passos. (existe: `primeiros-passos-2.webp`)
 4. Toque num passo para ver as tarefas. Em **Como fazer** está o passo a passo.
    - Imagem: passo aberto. (existe: `primeiros-passos-3.webp`)

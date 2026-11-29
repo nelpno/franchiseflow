@@ -1583,7 +1583,18 @@ export default function TabLancar({
         if (open) setShowFormDialog(true);
         else requestCloseForm();
       }}>
-        <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-2xl w-[95vw] max-h-[85dvh] overflow-y-auto overscroll-contain">
+        <DialogContent
+          onInteractOutside={(e) => {
+            // Venda NOVA fecha ao tocar no fundo escurecido (29/11/2026: 15 toques sem resposta em
+            // 3 unidades novas): ela já fica no rascunho e volta ao abrir de novo. Fecha pelo mesmo
+            // caminho do X (requestCloseForm). Na edição (sem rascunho) e em qualquer outro alvo
+            // fora da janela (aviso, lista aberta), continua não fechando.
+            const alvo = e.target;
+            const ehFundo = alvo instanceof Element && alvo.classList.contains("fixed") && alvo.classList.contains("inset-0");
+            if (editingSale || !ehFundo) e.preventDefault();
+          }}
+          className="sm:max-w-2xl w-[95vw] max-h-[85dvh] overflow-y-auto overscroll-contain"
+        >
           <DialogHeader>
             <DialogTitle className="font-plus-jakarta">
               {editingSale ? "Editar Venda" : "Nova Venda"}
