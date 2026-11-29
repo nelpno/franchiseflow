@@ -207,6 +207,8 @@ export default function Onboarding() {
   useEffect(() => {
     mountedRef.current = true;
     loadData();
+    // A trilha abriu: a marca de "acabou de criar a senha" (SetPassword → Layout) já cumpriu o papel.
+    try { sessionStorage.removeItem("abrir_trilha_apos_senha"); } catch { /* sem storage */ }
     return () => { mountedRef.current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -816,8 +818,8 @@ export default function Onboarding() {
           <>
             {/* Saudação da unidade que está começando (29/11/2026): substitui a antiga tela de
                 boas-vindas, que ficava no meio do caminho entre a senha e a trilha. Some quando
-                o 2º passo (1º pedido) fica pronto. */}
-            {!jornada.completo && jornada.prontos <= 1 && (
+                o 1º pedido sai (passo "pedido" pronto). */}
+            {!jornada.completo && !jornada.passos.find((p) => p.id === "pedido")?.pronto && (
               <div className="mb-5 rounded-[22px] bg-ink text-white px-5 py-5 flex flex-col gap-2">
                 <span className="text-[13px] font-extrabold tracking-[0.12em] text-brand-gold">BOAS-VINDAS À MAXI</span>
                 <p className="font-plus-jakarta font-extrabold text-[22px] leading-tight">

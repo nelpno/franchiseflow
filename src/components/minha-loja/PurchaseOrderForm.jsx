@@ -847,7 +847,10 @@ export default function PurchaseOrderForm({
                 {/* Prazo do ciclo semanal (29/11/2026, jornada da unidade nova): a franqueada decide aqui. */}
                 <p className="mt-2 flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-sm leading-snug text-ink">
                   <MaterialIcon icon="schedule" size={18} className="text-brand shrink-0 mt-px" />
-                  <span>O pedido desta semana {textoCorte()}. Chega {ENTREGA_TEXTO} depois, e você paga por Pix quando receber e conferir.</span>
+                  <span>
+                    O pedido desta semana {textoCorte()}.
+                    {primeiroPedido && ` Chega ${ENTREGA_TEXTO} depois, e você paga por Pix quando receber e conferir.`}
+                  </span>
                 </p>
               </div>
               <ul className="rounded-2xl border border-surface-line bg-white px-4">

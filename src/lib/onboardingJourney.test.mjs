@@ -93,7 +93,7 @@ test("Santa Isabel: robô respondeu e cardápio prontos, sem pedido -> agora = 1
   assert.equal(jornada.agora.tarefaId, "pedido_enviado");
 });
 
-test("Pedido enviado, robô ainda não: agora = passo 3 (robô), cardápio primeiro", () => {
+test("Pedido enviado, robô ainda não: agora = passo 3 (robô), preencher o Meu robô primeiro", () => {
   const jornada = montarJornada({
     franchise: FRANCHISE_OK,
     config: CONFIG_SO_FISCAL,
@@ -103,7 +103,7 @@ test("Pedido enviado, robô ainda não: agora = passo 3 (robô), cardápio prime
   assert.equal(jornada.passos.find((p) => p.id === "pedido").pronto, true);
   assert.equal(jornada.agora.passoId, "robo");
   assert.equal(jornada.agora.passoNumero, 3);
-  assert.equal(jornada.agora.tarefaId, "cardapio");
+  assert.equal(jornada.agora.tarefaId, "vendedor");
 });
 
 test("Robô e espaço prontos, pedido a caminho: agora = esperar a entrega (passo 4)", () => {

@@ -63,11 +63,14 @@ export default function SetPassword() {
       toast.success(isRecovery ? 'Senha redefinida com sucesso!' : 'Senha criada! Boas-vindas à Maxi Massas.');
       clearPasswordSetup();
       sessionStorage.removeItem('password_setup_type');
-      // Franqueada nova cai DIRETO na trilha (29/11/2026): a tela de boas-vindas que ficava
-      // no meio saiu (Sertãozinho parou nela e não voltou; a saudação foi para o topo da trilha).
-      // Admin/gerente/CS (e papel ainda desconhecido) vão direto pro painel.
-      const isFranchisee = user?.role === 'franchisee';
-      navigate(isRecovery ? '/' : (isFranchisee ? '/Onboarding' : '/'));
+      // Franqueada de unidade em Primeiros passos cai DIRETO na trilha (29/11/2026): a tela de
+      // boas-vindas que ficava no meio saiu (Sertãozinho parou nela e não voltou). Quem decide é
+      // o Layout, que sabe o status da trilha: unidade já concluída (2º gestor, reconvite) fica
+      // na Início. A marca some quando a trilha abre (Onboarding.jsx).
+      if (!isRecovery && user?.role === 'franchisee') {
+        try { sessionStorage.setItem('abrir_trilha_apos_senha', '1'); } catch { /* sem storage: fica na Início */ }
+      }
+      navigate('/');
     } catch (error) {
       toast.error(safeErrorMessage(error, "Erro ao definir senha."));
     } finally {

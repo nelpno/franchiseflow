@@ -1,4 +1,5 @@
 import { useAuth } from "@/lib/AuthContext";
+import { invalidarFranquias } from "@/lib/franchisesCache";
 import { linkWhatsAppMaxi } from "@/lib/contatoMaxi";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import logoImg from "@/assets/logo-maxi-massas-optimized.png";
@@ -9,7 +10,7 @@ import logoImg from "@/assets/logo-maxi-massas-optimized.png";
 // só, com o que fazer: falar com a Maxi já com o e-mail na mensagem, e "Tentar de novo"
 // recarrega o perfil (o vínculo feito pela Maxi aparece sem sair e entrar).
 export default function ContaSemUnidade() {
-  const { user, logout } = useAuth();
+  const { user, logout, retryProfile } = useAuth();
   const email = user?.email || "";
   const primeiroNome = (user?.full_name || "").includes("@") ? "" : (user?.full_name || "").split(" ")[0];
   const whatsapp = linkWhatsAppMaxi(
@@ -48,7 +49,11 @@ export default function ContaSemUnidade() {
           )}
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => {
+              // A lista de unidades fica 60 s no cache: sem limpar, o vínculo novo não aparece.
+              invalidarFranquias();
+              if (retryProfile) retryProfile(); else window.location.reload();
+            }}
             className="min-h-[52px] rounded-2xl border border-surface-line bg-white text-ink text-[16px] font-semibold flex items-center justify-center gap-2"
           >
             <MaterialIcon icon="refresh" size={20} />

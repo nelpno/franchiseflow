@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, Navigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { createPageUrl } from "@/utils";
 import MaterialIcon from "@/components/ui/MaterialIcon";
@@ -343,7 +343,7 @@ function isNavItemActive(item, { pathname, search, currentPageName, uiV2 }) {
 export default function Layout({ children, currentPageName }) {
   const queryClient = useQueryClient();
   const location = useLocation();
-  const { logout, user: currentUser, selectedFranchise, setSelectedFranchise } = useAuth();
+  const { logout, user: currentUser, selectedFranchise, setSelectedFranchise, profileLoadFailed } = useAuth();
   const [onboardingApproved, setOnboardingApproved] = useState(false);
   const [hasActiveOnboarding, setHasActiveOnboarding] = useState(false);
   const [onboardingLoaded, setOnboardingLoaded] = useState(false);
@@ -590,8 +590,16 @@ export default function Layout({ children, currentPageName }) {
   // Conta de franqueada sem unidade vinculada (convite com e-mail diferente do da conta, ou
   // vínculo ainda não feito): em vez de um app inteiro de telas vazias, uma tela só que diz o
   // que fazer (GRU Vila Augusta, 26-29/11/2026: 3 visitas tocando no texto de aviso).
-  if (!isAdmin && !isCS && currentUser?.role === "franchisee" && !(currentUser.managed_franchise_ids?.length > 0)) {
+  if (!isAdmin && !isCS && !profileLoadFailed && currentUser?.role === "franchisee" && !(currentUser.managed_franchise_ids?.length > 0)) {
     return <ContaSemUnidade />;
+  }
+
+  // Acabou de criar a senha (SetPassword marca) e a unidade está em Primeiros passos: abre a
+  // trilha direto, sem a antiga tela de boas-vindas. Unidade concluída fica na Início.
+  let abrirTrilha = false;
+  try { abrirTrilha = sessionStorage.getItem("abrir_trilha_apos_senha") === "1"; } catch { /* sem storage */ }
+  if (!isAdmin && !isCS && abrirTrilha && onboardingLoaded && hasActiveOnboarding && location.pathname !== "/Onboarding") {
+    return <Navigate to="/Onboarding" replace />;
   }
 
   return (

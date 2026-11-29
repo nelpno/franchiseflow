@@ -169,13 +169,29 @@ export const JOURNEY_STEPS = [
         ],
       },
       {
+        id: "vendedor",
+        tipo: "auto",
+        titulo: "Preencher o Meu robô",
+        resumo: "Unidade, entrega, pagamento, nome do vendedor e respostas.",
+        texto:
+          "É o que faz o robô atender seus clientes. No Meu robô, preencha as 4 etapas (a 5ª mostra como o robô vai responder):\n" +
+          "- sua unidade (nome e endereço)\n" +
+          "- entrega e retirada (horários e raio)\n" +
+          "- pagamento (e a chave PIX)\n" +
+          "- nome do seu vendedor\n" +
+          "- como o robô vai responder\n\n" +
+          "Referência da rede: o raio de entrega mais comum fica entre 15 e 25 km e o pedido mínimo, perto de R$ 30. " +
+          "Dá para aceitar vale-refeição na etapa de pagamento.",
+        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Abrir Meu robô" }],
+      },
+      {
         id: "cardapio",
         tipo: "auto",
         titulo: "Gerar o cardápio do robô",
         resumo: "O app monta o cardápio com os seus produtos e preços. Um toque e o robô já usa.",
         texto:
           "O cardápio é a imagem que o robô manda ao cliente. O app monta para você, com os produtos e os preços do seu Estoque, o seu WhatsApp e o link do cardápio digital.\n\n" +
-          '1. Toque no botão abaixo: abre o Meu Vendedor na etapa Vendedor\n' +
+          '1. Toque no botão abaixo: abre o Meu robô na etapa Vendedor\n' +
           '2. Em "Imagem do catálogo", toque em "Gerar cardápio"\n' +
           '3. Confira a prévia e toque em "Usar no robô"\n\n' +
           "Dá também para baixar a imagem (para mandar no WhatsApp) ou o PDF (para imprimir). Mudou preço no Estoque? Gere de novo. Prefere montar do seu jeito? Tem o modelo no Canva.",
@@ -205,22 +221,6 @@ export const JOURNEY_STEPS = [
         ],
       },
       {
-        id: "vendedor",
-        tipo: "auto",
-        titulo: "Preencher o Meu Vendedor",
-        resumo: "Unidade, entrega, pagamento, nome do vendedor e respostas.",
-        texto:
-          "É o que faz o robô atender seus clientes. Em Meu Vendedor, preencha as 5 etapas:\n" +
-          "- sua unidade (nome e endereço)\n" +
-          "- entrega e retirada (horários e raio)\n" +
-          "- pagamento (e a chave PIX)\n" +
-          "- nome do seu vendedor\n" +
-          "- como o robô vai responder\n\n" +
-          "Referência da rede: o raio de entrega mais comum fica entre 15 e 25 km e o pedido mínimo, perto de R$ 30. " +
-          "Dá para aceitar vale-refeição na etapa de pagamento.",
-        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Abrir Meu Vendedor" }],
-      },
-      {
         id: "robo_respondeu",
         tipo: "auto",
         titulo: "Conectar o WhatsApp e testar",
@@ -228,8 +228,8 @@ export const JOURNEY_STEPS = [
         texto:
           "Envie uma mensagem de outro celular para o número do WhatsApp Business. O robô deve responder automaticamente. " +
           "Verifique se a saudação, cardápio e informações estão corretos.\n\n" +
-          "Se algo estiver errado, ajuste em Meu Vendedor no app.",
-        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Ajustar no Meu Vendedor" }],
+          "Se algo estiver errado, ajuste no Meu robô, no app.",
+        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Ajustar no Meu robô" }],
       },
       {
         id: "p_whatsapp_ok",
@@ -338,6 +338,14 @@ export const JOURNEY_STEPS = [
         titulo: "Meu espaço está pronto",
         resumo: "Toque quando freezer, organização e sacolas estiverem prontos.",
         texto: "Confirme quando o freezer, a organização e as sacolas estiverem prontos.",
+        destinos: [],
+      },
+      {
+        id: "freezer_ligado",
+        tipo: "dica",
+        titulo: "Freezer ligado e frio",
+        resumo: "Ligue o freezer antes de o pedido chegar.",
+        texto: "Freezer ligado e a -18 °C antes de o pedido chegar (de 4 a 6 dias depois do envio).",
         destinos: [],
       },
       {
