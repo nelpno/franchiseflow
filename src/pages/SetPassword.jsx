@@ -60,14 +60,14 @@ export default function SetPassword() {
       const { error } = await supabase.auth.updateUser({ password, data: { password_set: true } });
       if (error) throw error;
 
-      toast.success(isRecovery ? 'Senha redefinida com sucesso!' : 'Senha criada com sucesso! Bem-vindo!');
+      toast.success(isRecovery ? 'Senha redefinida com sucesso!' : 'Senha criada! Boas-vindas à Maxi Massas.');
       clearPasswordSetup();
       sessionStorage.removeItem('password_setup_type');
-      // Só franqueado passa pelo onboarding guiado; admin/gerente/CS (e papel ainda
-      // desconhecido, caso o perfil não tenha carregado a tempo) vão direto pro painel —
-      // o Layout já redireciona franqueado novo pras boas-vindas quando é o caso.
+      // Franqueada nova cai DIRETO na trilha (29/11/2026): a tela de boas-vindas que ficava
+      // no meio saiu (Sertãozinho parou nela e não voltou; a saudação foi para o topo da trilha).
+      // Admin/gerente/CS (e papel ainda desconhecido) vão direto pro painel.
       const isFranchisee = user?.role === 'franchisee';
-      navigate(isRecovery ? '/' : (isFranchisee ? '/OnboardingWelcome' : '/'));
+      navigate(isRecovery ? '/' : (isFranchisee ? '/Onboarding' : '/'));
     } catch (error) {
       toast.error(safeErrorMessage(error, "Erro ao definir senha."));
     } finally {

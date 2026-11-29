@@ -1,5 +1,6 @@
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { PASSO_ICONES } from "@/components/onboarding/journeySteps.js";
+import { textoCorte, ENTREGA_TEXTO } from "@/lib/cicloPedido";
 
 // Cartão "Agora" da trilha: a ÚNICA tarefa que importa neste momento, com o botão
 // que leva direto pra ela. `agora` vem de montarJornada() (onboardingJourney.js) —
@@ -30,6 +31,16 @@ export default function NextActionCard({ agora, passoTitulo, onAction, onVerPass
         {agora.titulo}
       </h2>
       {resumo && <p className="text-base leading-relaxed text-ink-2">{resumo}</p>}
+
+      {agora.tarefaId === "pedido_enviado" && (
+        <p className="flex items-start gap-2 rounded-xl bg-brand-soft px-3.5 py-3 text-[15px] leading-snug text-ink">
+          <MaterialIcon icon="schedule" size={20} className="text-brand shrink-0 mt-px" />
+          <span>
+            O pedido desta semana <strong>{textoCorte()}</strong>. Chega {ENTREGA_TEXTO} depois, e você paga por Pix
+            quando receber.
+          </span>
+        </p>
+      )}
 
       {destinoPrincipal && (
         <button

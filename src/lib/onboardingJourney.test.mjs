@@ -60,7 +60,7 @@ test("CHAVES_CONFIRMACAO e CHAVES_MAXI_V2 batem com journeySteps.js", () => {
   ]);
 });
 
-test("Santa Isabel: robô respondeu e cardápio prontos; sem p_whatsapp_ok -> agora = confirmação do passo 2", () => {
+test("Santa Isabel: robô respondeu e cardápio prontos, sem pedido -> agora = 1º pedido (passo 2, desde 29/11/2026)", () => {
   const jornada = montarJornada({
     franchise: FRANCHISE_OK,
     config: CONFIG_COMPLETA, // "config do Meu Vendedor completa"
@@ -88,8 +88,39 @@ test("Santa Isabel: robô respondeu e cardápio prontos; sem p_whatsapp_ok -> ag
   assert.equal(passoPedido.tarefas.find((t) => t.id === "pedido_enviado").feita, false);
 
   assert.ok(jornada.agora, "deveria ter uma tarefa 'agora'");
+  assert.equal(jornada.agora.passoId, "pedido");
+  assert.equal(jornada.agora.passoNumero, 2);
+  assert.equal(jornada.agora.tarefaId, "pedido_enviado");
+});
+
+test("Pedido enviado, robô ainda não: agora = passo 3 (robô), cardápio primeiro", () => {
+  const jornada = montarJornada({
+    franchise: FRANCHISE_OK,
+    config: CONFIG_SO_FISCAL,
+    facts: { first_order_at: "2026-11-29T20:00:00Z" },
+    items: {},
+  });
+  assert.equal(jornada.passos.find((p) => p.id === "pedido").pronto, true);
   assert.equal(jornada.agora.passoId, "robo");
-  assert.equal(jornada.agora.tarefaId, "p_whatsapp_ok");
+  assert.equal(jornada.agora.passoNumero, 3);
+  assert.equal(jornada.agora.tarefaId, "cardapio");
+});
+
+test("Robô e espaço prontos, pedido a caminho: agora = esperar a entrega (passo 4)", () => {
+  const jornada = montarJornada({
+    franchise: FRANCHISE_OK,
+    config: CONFIG_COMPLETA,
+    facts: { has_catalog: true, first_bot_reply_at: "2026-11-30T12:00:00Z", first_order_at: "2026-11-29T20:00:00Z" },
+    items: { p_whatsapp_ok: true, p_espaco_ok: true },
+  });
+  assert.equal(jornada.agora.passoId, "espaco");
+  assert.equal(jornada.agora.passoNumero, 4);
+  assert.equal(jornada.agora.tarefaId, "pedido_entregue");
+});
+
+test("ordem dos passos: dados, pedido, robô, espaço e chegada, lançamento", () => {
+  const jornada = montarJornada({ franchise: {}, config: {}, facts: {}, items: {} });
+  assert.deepEqual(jornada.passos.map((p) => `${p.numero}:${p.id}`), ["1:dados", "2:pedido", "3:robo", "4:espaco", "5:lancamento"]);
 });
 
 test("Uberaba: pedido enviado, ainda não entregue", () => {
@@ -110,10 +141,12 @@ test("Uberaba: pedido enviado, ainda não entregue", () => {
 
   const passoPedido = jornada.passos.find((p) => p.id === "pedido");
   assert.equal(passoPedido.tarefas.find((t) => t.id === "pedido_enviado").feita, true);
-  assert.equal(passoPedido.tarefas.find((t) => t.id === "pedido_entregue").feita, false);
+  // A chegada do pedido mora no passo 4 desde 29/11/2026.
+  const passoEspaco = jornada.passos.find((p) => p.id === "espaco");
+  assert.equal(passoEspaco.tarefas.find((t) => t.id === "pedido_entregue").feita, false);
 });
 
-test("Itapevi: primeira venda feita mas robô não; aviso de vincular cliente; agora aponta pro passo 2 (robô)", () => {
+test("Itapevi: primeira venda feita mas robô não; aviso de vincular cliente; agora aponta pro passo 3 (robô)", () => {
   const jornada = montarJornada({
     franchise: FRANCHISE_OK,
     config: CONFIG_SO_FISCAL, // wizard incompleto, sem catálogo subido no app
@@ -139,7 +172,7 @@ test("Itapevi: primeira venda feita mas robô não; aviso de vincular cliente; a
   assert.match(jornada.avisos[0], /vincul/i);
 
   assert.ok(jornada.agora);
-  assert.equal(jornada.agora.passoNumero, 2);
+  assert.equal(jornada.agora.passoNumero, 3);
 });
 
 test("SP20: tudo null/false com fiscal INCOMPLETO -> agora = passo 1 (fiscal)", () => {
@@ -156,7 +189,7 @@ test("SP20: tudo null/false com fiscal INCOMPLETO -> agora = passo 1 (fiscal)", 
   assert.equal(jornada.agora.tarefaId, "fiscal");
 });
 
-test("SP20: tudo null/false com fiscal completo -> agora = primeira tarefa contada do passo 2", () => {
+test("SP20: tudo null/false com fiscal completo -> agora = 1º pedido (passo 2)", () => {
   const jornada = montarJornada({
     franchise: FRANCHISE_OK,
     config: CONFIG_SO_FISCAL, // fiscal ok, mas nada do wizard/catálogo
@@ -169,7 +202,7 @@ test("SP20: tudo null/false com fiscal completo -> agora = primeira tarefa conta
 
   assert.ok(jornada.agora);
   assert.equal(jornada.agora.passoNumero, 2);
-  assert.equal(jornada.agora.tarefaId, "cardapio");
+  assert.equal(jornada.agora.tarefaId, "pedido_enviado");
 });
 
 test("legado: maxi_grupo entra pela chave antiga 4-4, marcado como legado", () => {

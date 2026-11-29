@@ -64,7 +64,7 @@ function StatusBadge({ status }) {
 export default function Onboarding() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { selectedFranchise: ctxFranchise } = useAuth();
+  const { selectedFranchise: ctxFranchise, user: usuarioLogado } = useAuth();
   const [currentUser, setCurrentUser] = useState(null);
   const [franchises, setFranchises] = useState([]);
   const [selectedFranchise, setSelectedFranchise] = useState(null);
@@ -814,6 +814,25 @@ export default function Onboarding() {
 
         {!isAdmin && selectedFranchise && checklist && (
           <>
+            {/* Saudação da unidade que está começando (29/11/2026): substitui a antiga tela de
+                boas-vindas, que ficava no meio do caminho entre a senha e a trilha. Some quando
+                o 2º passo (1º pedido) fica pronto. */}
+            {!jornada.completo && jornada.prontos <= 1 && (
+              <div className="mb-5 rounded-[22px] bg-ink text-white px-5 py-5 flex flex-col gap-2">
+                <span className="text-[13px] font-extrabold tracking-[0.12em] text-brand-gold">BOAS-VINDAS À MAXI</span>
+                <p className="font-plus-jakarta font-extrabold text-[22px] leading-tight">
+                  {(() => {
+                    const nome = String(usuarioLogado?.full_name || "");
+                    const primeiro = nome.includes("@") ? "" : nome.split(" ")[0];
+                    return primeiro ? `${primeiro}, sua unidade começa aqui.` : "Sua unidade começa aqui.";
+                  })()}
+                </p>
+                <p className="text-[15px] leading-relaxed text-white/85">
+                  A Maxi faz massa artesanal desde 1994, e mais de 60 unidades vendem com este mesmo app.
+                  São 5 passos até a primeira venda, e a equipe Maxi faz cada um com você.
+                </p>
+              </div>
+            )}
             <div className="flex flex-col gap-2 mb-5">
               <span className="text-sm font-semibold text-ink-3">
                 {selectedFranchise.franchise_name || selectedFranchise.owner_name}

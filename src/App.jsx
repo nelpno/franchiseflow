@@ -10,7 +10,6 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { ligarTelemetria, registrarEvento, definirFranquiaTelemetria, telaDe } from '@/lib/telemetria';
 import Login from './pages/Login';
 import SetPassword from './pages/SetPassword';
-import OnboardingWelcome from './pages/OnboardingWelcome';
 import ErrorBoundary from './components/ErrorBoundary';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import MaterialIcon from '@/components/ui/MaterialIcon';
@@ -168,11 +167,8 @@ function AppRoutes() {
         isAuthenticated ? <SetPassword /> :
         <Navigate to="/login" replace />
       } />
-      <Route path="/OnboardingWelcome" element={
-        !isAuthenticated ? <Navigate to="/login" replace /> :
-        needsPasswordSetup ? <Navigate to="/set-password" replace /> :
-        <OnboardingWelcome />
-      } />
+      {/* A tela de boas-vindas saiu em 29/11/2026: link antigo cai na trilha. */}
+      <Route path="/OnboardingWelcome" element={<Navigate to="/Onboarding" replace />} />
       <Route path="/*" element={
         !isAuthenticated ? <Navigate to="/login" replace /> :
         needsPasswordSetup ? <Navigate to="/set-password" replace /> :

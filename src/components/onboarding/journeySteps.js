@@ -1,6 +1,8 @@
 // Conteúdo (texto puro, sem JSX) dos 5 passos da trilha "Primeiros passos" — a ordem
-// AQUI é a ordem REAL do processo (o pedido à fábrica é um dos últimos, não o 6º de 9
-// blocos como no onboarding antigo). Nada do texto de ITEM_DETAILS.jsx foi perdido:
+// AQUI é a ordem REAL do processo. Desde 29/11/2026 o 1º pedido é o passo 2, logo depois
+// dos dados: a entrega leva de 4 a 6 dias e o robô (que leva ~8 dias para responder a 1ª
+// vez) se arruma enquanto o pedido não chega. Antes era o passo 4 e a trilha das 3 unidades
+// de 26-27/11 apontava para o robô no domingo do fechamento (docs/claude/jornada-onboarding-2026-11.md). Nada do texto de ITEM_DETAILS.jsx foi perdido:
 // cada item virou dica, material ou tarefa automática de algum passo — ver a tabela em
 // CLAUDE.md raiz do dashboard, seção "Primeiros passos (onboarding)".
 //
@@ -83,8 +85,40 @@ export const JOURNEY_STEPS = [
   },
 
   {
-    id: "robo",
+    id: "pedido",
     numero: 2,
+    titulo: "Primeiro pedido",
+    tarefas: [
+      {
+        id: "pedido_enviado",
+        tipo: "auto",
+        titulo: "Fazer o primeiro pedido",
+        resumo: "Já vem preenchido com o pedido modelo da Maxi. Mude o que quiser.",
+        texto:
+          "A tela já vem preenchida com o pedido modelo da Maxi: variedade de sabores para o primeiro mês. " +
+          "Mude o que quiser, toque em Enviar pedido, confira e toque em Confirmar e enviar.\n\n" +
+          "Os pedidos da semana fecham no domingo às 21h e a entrega leva de 4 a 6 dias. " +
+          "Você paga por Pix quando o pedido chegar, depois de conferir.\n\n" +
+          "Enquanto o pedido não chega, você arruma o robô vendedor e o seu espaço (próximos passos).",
+        destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&modelo=1&de=primeiros-passos", rotulo: "Ver pedido modelo" }],
+      },
+      {
+        id: "uniforme",
+        tipo: "dica",
+        titulo: "Uniforme",
+        resumo: "Custa R$ 60 e vai junto com o seu pedido.",
+        texto:
+          "O uniforme custa R$ 60 e vai junto com a entrega do seu pedido.\n\n" +
+          "Avise a equipe Maxi o tamanho e a quantidade antes do primeiro pedido.",
+        destinos: [],
+      },
+    ],
+    maxi: [],
+  },
+
+  {
+    id: "robo",
+    numero: 3,
     titulo: "Seu robô vendedor",
     tarefas: [
       {
@@ -224,8 +258,8 @@ export const JOURNEY_STEPS = [
 
   {
     id: "espaco",
-    numero: 3,
-    titulo: "Seu espaço e seus preços",
+    numero: 4,
+    titulo: "Seu espaço e a chegada do pedido",
     tarefas: [
       {
         id: "freezer",
@@ -269,16 +303,6 @@ export const JOURNEY_STEPS = [
         destinos: [{ tipo: "drive", href: DRIVE_SACOLA, rotulo: "Ver modelo, logo e fornecedor" }],
       },
       {
-        id: "uniforme",
-        tipo: "dica",
-        titulo: "Uniforme",
-        resumo: "Custa R$ 60 e vai junto com o seu pedido.",
-        texto:
-          "O uniforme custa R$ 60 e vai junto com a entrega do seu pedido.\n\n" +
-          "Avise a equipe Maxi o tamanho e a quantidade antes do primeiro pedido.",
-        destinos: [],
-      },
-      {
         id: "produtos",
         tipo: "dica",
         titulo: "Conheça os 28 produtos e prove pelo menos 3",
@@ -316,26 +340,6 @@ export const JOURNEY_STEPS = [
         texto: "Confirme quando o freezer, a organização e as sacolas estiverem prontos.",
         destinos: [],
       },
-    ],
-    maxi: [],
-  },
-
-  {
-    id: "pedido",
-    numero: 4,
-    titulo: "Primeiro pedido",
-    tarefas: [
-      {
-        id: "pedido_enviado",
-        tipo: "auto",
-        titulo: "Fazer o primeiro pedido",
-        resumo: "Já vem preenchido com o pedido modelo. Mude o que quiser.",
-        texto:
-          "A tela já vem preenchida com o pedido modelo da Maxi (225 unidades, com variedade). " +
-          "Mude o que quiser e toque em Enviar pedido.\n\n" +
-          "Os pedidos fecham no domingo e a entrega leva uns 10 dias.",
-        destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&modelo=1&de=primeiros-passos", rotulo: "Ver pedido modelo" }],
-      },
       {
         id: "pedido_entregue",
         tipo: "auto",
@@ -356,14 +360,6 @@ export const JOURNEY_STEPS = [
           "- as datas de validade.\n\n" +
           "Se algo vier errado, tire foto e avise a equipe Maxi. Você só paga depois de conferir, pelo PIX.",
         destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&de=primeiros-passos", rotulo: "Ver meu pedido" }],
-      },
-      {
-        id: "freezer_ligado",
-        tipo: "dica",
-        titulo: "Freezer ligado e frio",
-        resumo: "Ligue o freezer antes de o pedido chegar.",
-        texto: "Freezer ligado e a -18 °C antes de o pedido chegar.",
-        destinos: [],
       },
     ],
     maxi: [],
