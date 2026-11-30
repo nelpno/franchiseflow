@@ -60,7 +60,7 @@ npx supabase functions deploy <nome> --project-ref sulgicnqqopyhulglakd [--no-ve
 - **Chamar Uber** (`chamar_uber`): Edge `uber-link`, conta e preço da franqueada; no PC "chame pelo celular".
 - **Multi-unidade:** toda tela resolve por `resolveActiveFranchise(franchises, user, selectedFranchise)` (2+ unidades = `null` + `<FranchisePicker>`), nunca `managed_franchise_ids[0]`/`configs[0]`; listagem sem filtro de franquia vaza. Unidade na tela = `nomeDaUnidade()`, nunca `city`.
 - **Excluir franquia:** `delete_franchise_cascade` (com `p_dry_run`); `evolution_instance_id` é reutilizado pela cidade. → excluir-franquia
-- **Features removidas: NÃO recriar** (Acompanhamento/health score, Relatórios, BotIntelligence, SmartActions, onboarding de 9 blocos, shadcn órfãos). → historico-ondas
+- **Features removidas: NÃO recriar** (Acompanhamento/health score, Relatórios, BotIntelligence, SmartActions, onboarding de 9 blocos, shadcn órfãos, modelo do cardápio no Canva: saiu 29/11/2026, cardápio só pelo Gerar cardápio). → historico-ondas
 - **Telemetria:** evento novo = `registrarEvento("nome")` de `lib/telemetria.js` (Clarity + `app_eventos`), nunca `window.clarity`.
 
 ## Funções recentes (uma linha; casos, prévias e provas no shard)
