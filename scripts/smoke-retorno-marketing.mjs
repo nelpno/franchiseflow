@@ -62,10 +62,7 @@ console.log(`RPC get_marketing_attribution('${mes}') -> ${linhas.length} unidade
 // o bundle fica DENTRO do projeto: em os.tmpdir() o Node nao acha o pacote react
 const tmp = fs.mkdtempSync(path.join(RAIZ, ".tmp", "smoke-retorno-"));
 const stub = path.join(tmp, "entities-stub.js");
-fs.writeFileSync(
-  stub,
-  "export const getMarketingAttribution = async () => [];\nexport const getBiTrafegoAdmin = async () => null;\n"
-);
+fs.writeFileSync(stub, "export const getMarketingAttribution = async () => [];\n");
 const saida = path.join(tmp, "bundle.mjs");
 
 await build({
@@ -98,12 +95,11 @@ await build({
   // O banner da a ele um window minimo — nao precisamos de DOM, so de nao explodir no import.
   banner: {
     js: [
-      "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
       "globalThis.self ??= globalThis;",
       "globalThis.top ??= globalThis;",
       "globalThis.window ??= globalThis;",
       "globalThis.navigator ??= { userAgent: 'node' };",
-      "globalThis.document ??= { createElement: () => ({ style: {}, appendChild() {} }), createTextNode: () => ({}), head: { appendChild() {} }, getElementsByTagName: () => [{ appendChild() {} }], documentElement: { style: {} }, addEventListener() {}, removeEventListener() {} };",
+      "globalThis.document ??= { createElement: () => ({ style: {} }), documentElement: { style: {} }, addEventListener() {}, removeEventListener() {} };",
     ].join(" "),
   },
   logLevel: "silent",
@@ -113,7 +109,6 @@ const { RetornoDaVerba } = await import("file:///" + saida.replace(/\\/g, "/"));
 
 // ── 3. render + conferencias ─────────────────────────────────────────────────────────────
 const html = renderToStaticMarkup(React.createElement(RetornoDaVerba, { linhas, month: mes }));
-if (process.env.SMOKE_HTML) fs.writeFileSync(process.env.SMOKE_HTML, html);
 const conta = (sub) => html.split(sub).length - 1;
 
 const somaReceitaAnuncio = linhas.reduce((s, l) => s + (parseFloat(l.receita_anuncio) || 0), 0);
@@ -130,18 +125,17 @@ const provas = vazio
       ["nenhum NaN/undefined no estado vazio", !html.includes("NaN") && !html.includes("undefined")],
     ]
   : [
-  // a tela mostra as 15 primeiras (LINHAS_INICIAIS) e esconde o resto atras de "Ver as outras N unidades"
-  ["renderizou as 15 primeiras unidades (ou todas, se forem menos)", conta("<tr class=\"border-t") === Math.min(15, linhas.length)],
+  ["renderizou uma linha por unidade", conta("<tr class=\"border-t") === linhas.length],
   ["nenhum NaN na tela", !html.includes("NaN")],
   ["nenhum Infinity na tela", !html.includes("Infinity")],
   ["nenhum undefined na tela", !html.includes("undefined")],
   ["nenhum [object Object]", !html.includes("[object Object]")],
-  ["mostra o retorno da rede", roasRede == null || html.includes(`R$ ${roasRede.toFixed(2).replace(".", ",")}`)],
+  ["mostra o retorno da rede", roasRede == null || html.includes(`${roasRede.toFixed(1).replace(".", ",")}×`)],
   [
     "quem nao pagou verba aparece como 'sem verba', nao como 0×",
-    conta(">sem verba<") <= linhas.length - comVerba, // so as linhas visiveis entram na conta
+    conta(">sem verba<") === linhas.length - comVerba,
   ],
-  ["diz que a atribuicao e por contato (recompra conta)", html.includes("inclusive quem já era cliente e voltou a comprar")],
+  ["diz que a atribuicao e por contato (recompra conta)", html.includes("inclusive a recompra")],
   ["avisa que nao da para saber a campanha", html.includes("não chega no contato")],
   [
     "rotula mes em andamento so quando e o mes corrente",

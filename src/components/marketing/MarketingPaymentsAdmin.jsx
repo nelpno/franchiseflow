@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { MarketingPayment, MarketingMetaDeposit } from "@/entities/all";
 import ComprovanteLink from "@/components/marketing/ComprovanteLink";
 import { caminhoDoComprovante, BUCKET_COMPROVANTES } from "@/lib/comprovantes";
+import MarketingRetornoPanel from "@/components/marketing/MarketingRetornoPanel";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -76,7 +77,7 @@ const STATUS_CONFIG = {
 // `modoHistorico` (opcional): usado dentro da VerbaAlvoPanel — "Arrecadado" e "Não pagaram"
 // já estão no painel principal (achado "media" 26/09: os dois lugares mostravam o mesmo
 // número), então aqui escondemos esses dois e o filtro correspondente, deixando só o que É
-// exclusivo daqui: depósitos no Meta, falta subir e cancelar pagamento.
+// exclusivo daqui: depósitos no Meta, retorno de anúncio, falta subir e cancelar pagamento.
 export default function MarketingPaymentsAdmin({ franchises = [], onChanged, modoHistorico = false }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -388,6 +389,11 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
             {balance <= 0 && <p className="text-xs text-ok-ink mt-1">Tudo depositado</p>}
           </CardContent>
         </Card>
+      </div>
+
+      {/* Retorno da verba: o que o anuncio devolveu, por unidade */}
+      <div className="pt-2">
+        <MarketingRetornoPanel month={selectedMonth} />
       </div>
 
       {/* ─── Depositos Meta ─── */}

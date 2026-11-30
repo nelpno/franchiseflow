@@ -324,18 +324,6 @@ export async function getMarketingAttribution(yearMonth, franchiseId = null, { s
   if (error) throw error;
   return data || [];
 }
-// BI de tráfego pago (SÓ admin/gerente): conversas, compradores em 7 dias depois do clique, R$ por
-// comprador por unidade, massa, tipo e anúncio, mais os alertas da rotina do gestor de tráfego.
-// A RPC lê meta_ad_dia/meta_adset (sem RLS para o app) e confere o admin no corpo; sem permissão
-// devolve null. Só conta clique até D-7 (comprador leva 7 dias para aparecer): vem em `periodo`.
-// Supabase: supabase/2026-11-30-bi-trafego-admin.sql
-export async function getBiTrafegoAdmin(yearMonth, { signal } = {}) {
-  let query = supabase.rpc('get_bi_trafego_admin', { p_month: yearMonth });
-  if (signal) query = query.abortSignal(signal);
-  const { data, error } = await withTimeout(query, QUERY_TIMEOUT_MS * 3, signal);
-  if (error) throw error;
-  return data || null;
-}
 // Pulso do robô da unidade: quando foi a ÚLTIMA conversa e quantas houve em 7 dias.
 // Existe porque "robô ativo" no painel do franqueado significava apenas "existe linha em
 // franchise_configurations" — ou seja, nunca ficava falso. Medido em 07/09/2026: 8

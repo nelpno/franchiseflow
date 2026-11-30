@@ -1,6 +1,5 @@
 import PostagensDoMesCard from "./PostagensDoMesCard";
 import VerbaAlvoPanel from "./VerbaAlvoPanel";
-import MarketingRetornoPanel from "@/components/marketing/MarketingRetornoPanel";
 import { FILTRO_LABELS } from "./verbaHelpers";
 import { useAdminNetworkOverview } from "@/hooks/useAdminNetworkOverview";
 import { mesesVerba } from "@/lib/networkOverview";
@@ -26,8 +25,6 @@ export default function MarketingAdminHome({
 
   return (
     <div className="space-y-6">
-      {/* Inteligência do tráfego (BI): o que fazer agora por unidade; é o que mais pesa na decisão de verba */}
-      {!filtroValido && <MarketingRetornoPanel />}
       {!filtroValido && (
         <PostagensDoMesCard
           files={files}

@@ -42,7 +42,7 @@ import {
 
 // Painel "Verba do mês-alvo" — Fase 3 do redesenho (~/.claude/plans/admin-redesign-2026-09-26.md).
 // Foco em 4 filas acionáveis (a confirmar, falta subir, não pagaram, sem comprovante);
-// o resto (recusar, cancelar, depósitos Meta, histórico; o retorno de anúncio foi para o topo do Painel) fica em
+// o resto (recusar, cancelar, depósitos Meta, retorno de anúncio, histórico) fica em
 // "Mais ações", reaproveitando o MarketingPaymentsAdmin sem reescrever nada dele.
 export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro }) {
   const { user } = useAuth();
@@ -597,7 +597,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
             onClick={() => setMaisAcoes((v) => !v)}
             className="inline-flex min-h-10 items-center font-semibold text-brand-dark hover:underline"
           >
-            Histórico e cancelar pagamento: Mais ações {maisAcoes ? "▴" : "▾"}
+            Histórico, retorno de anúncio e cancelar pagamento: Mais ações {maisAcoes ? "▴" : "▾"}
           </button>
         </div>
       )}
