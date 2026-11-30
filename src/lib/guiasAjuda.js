@@ -705,7 +705,7 @@ export const GUIAS = [
     tempo: "2 minutos",
     icone: "menu_book",
     area: "Meu robô",
-    sinonimos: ["cardápio", "catálogo", "imagem do cardápio", "trocar cardápio", "gerar cardápio", "imprimir cardápio", "folheto", "qr code", "canva"],
+    sinonimos: ["cardápio", "catálogo", "imagem do cardápio", "trocar cardápio", "gerar cardápio", "imprimir cardápio", "folheto", "qr code", "canva", "arte própria"],
     dica: "O cardápio sai com os preços do Estoque, o seu WhatsApp e um QR: com o Cardápio digital ligado, o QR abre o seu cardápio digital; sem ele, abre o seu WhatsApp. Mudou preço ou produto? Gere de novo.",
     erroComum: "Imprimir um print da tela ou a imagem que veio pelo WhatsApp: perde qualidade e o QR pode não ler. Para imprimir, use o botão PDF para imprimir.",
     passos: [
@@ -714,7 +714,7 @@ export const GUIAS = [
       { titulo: "Use no robô", texto: "Toque em \"Usar no robô\". O robô passa a mandar esse cardápio aos clientes.", botao: "Usar no robô" },
       { titulo: "Baixe para o WhatsApp ou para imprimir", texto: "Na mesma tela: Baixar imagem é para mandar no WhatsApp e postar. PDF para imprimir sai em A4, com o QR nítido: é esse que vai para a impressora ou a gráfica." },
       { titulo: "Confira e siga", texto: "Espere aparecer \"Catálogo atualizado!\" e a imagem nova. Depois toque em Próximo.", botao: "Próximo", imagem: "/tutoriais/robo-cardapio-4.webp" },
-      { titulo: "Prefere a sua própria arte?", texto: "Toque em \"Prefere montar no Canva?\" para abrir o modelo. Com a imagem pronta, toque em Trocar (ou em \"clique para selecionar\") e escolha a imagem exportada do Canva, não um print.", botao: "Trocar", imagem: "/tutoriais/robo-cardapio-3.webp" },
+      { titulo: "Já tem uma arte sua?", texto: "Toque em Trocar (ou em \"clique para selecionar\") e escolha a imagem pronta, não um print. Lembre de trocar de novo quando mudar o preço.", botao: "Trocar", imagem: "/tutoriais/robo-cardapio-3.webp" },
     ],
     whatsapp: "O app monta o cardápio com os seus produtos e preços, para o robô e para imprimir. Veja como gerar.",
   },

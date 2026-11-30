@@ -4,7 +4,7 @@ import { ptBR } from "date-fns/locale";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { PASSO_ICONES } from "@/components/onboarding/journeySteps.js";
 
-const DESTINO_ABRE = { drive: "abre o Drive", canva: "abre o Canva", video: "abre o vídeo" };
+const DESTINO_ABRE = { drive: "abre o Drive", video: "abre o vídeo" };
 const TAREFA_ICON = { dica: "lightbulb", material: "folder_open" };
 
 function formatarData(iso) {
@@ -52,7 +52,7 @@ function DestinoBotao({ destino, onClick }) {
       </button>
     );
   }
-  // drive/canva/video: link real, abre em nova aba
+  // drive/video: link real, abre em nova aba
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <a

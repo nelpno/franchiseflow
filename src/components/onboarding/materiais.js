@@ -1,4 +1,4 @@
-// Fonte única dos links de materiais externos (Drive, Canva, vídeo de boas-vindas).
+// Fonte única dos links de materiais externos (Drive, vídeo de boas-vindas).
 // Usada pela trilha "Primeiros passos" (journeySteps.js), pelo CatalogUpload.jsx (wizard
 // "Meu Vendedor") e pelo guia de Tutoriais. Trocar um link é mudar aqui — um lugar só.
 // Ver CLAUDE.md raiz do dashboard, seção "Primeiros passos (onboarding)".
@@ -25,10 +25,8 @@ export const DRIVE_POSTAGENS = "https://drive.google.com/drive/folders/1r-0rojeu
 export const DRIVE_FOTOS_EMBALAGEM = "https://drive.google.com/drive/folders/1Z_HCMzCxZdgQ8BTQgupXb5hPoGIjPotN";
 export const DRIVE_CATALOGO_ROBO = "https://docs.google.com/document/d/1biJnHno8lr8_QvGITMPB0aSlw0fpE9il4kpoolfMUnI/edit?usp=sharing";
 
-// Link para a franqueada COPIAR o cardápio (Nelson, 17/09/2026). É um link de edição: a
-// trilha pede "Faça uma cópia do modelo" antes de trocar cidade e telefone. Se alguém
-// mexer no original, o "Link de modelo" do Canva (cópia automática) resolve.
-export const CANVA_CARDAPIO = "https://www.canva.com/design/DAHAY6s9N14/jD40oAe1dD47Ie-hEJ0adQ/edit?utm_content=DAHAY6s9N14&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton";
+// O modelo do cardápio no Canva saiu em 29/11/2026 (o link de edição passou a pedir acesso):
+// o cardápio é gerado pelo app (Meu robô › Vendedor › Gerar cardápio).
 
 // Vídeo de boas-vindas: o Short EH-zq8NzvjQ (tour do menu) NÃO é o vídeo certo para esta
 // tela (Nelson, 16/09/2026). Fica null até gravar o novo; a tela esconde o link.

@@ -11,7 +11,7 @@
 // deste conteúdo estático. Este arquivo é só dado — zero lógica.
 //
 // Cada tarefa: { id, tipo: 'auto'|'dica'|'material'|'confirmacao', titulo, texto, destinos }.
-// destinos: [{ tipo: 'app'|'drive'|'canva'|'video'|'acao', href?, acao?, rotulo }].
+// destinos: [{ tipo: 'app'|'drive'|'video'|'acao', href?, acao?, rotulo }].
 // tipo 'auto' e 'confirmacao' contam para o progresso do passo; 'dica' e 'material' não
 // (são conteúdo de apoio, sem sinal próprio).
 
@@ -22,7 +22,6 @@ import {
   DRIVE_SACOLA,
   DRIVE_META_BUSINESS,
   DRIVE_POSTAGENS,
-  CANVA_CARDAPIO,
   DRIVE_CATALOGO_ROBO,
   DRIVE_FOTOS_EMBALAGEM,
 } from "./materiais.js";
@@ -194,10 +193,9 @@ export const JOURNEY_STEPS = [
           '1. Toque no botão abaixo: abre o Meu robô na etapa Vendedor\n' +
           '2. Em "Imagem do catálogo", toque em "Gerar cardápio"\n' +
           '3. Confira a prévia e toque em "Usar no robô"\n\n' +
-          "Dá também para baixar a imagem (para mandar no WhatsApp) ou o PDF (para imprimir). Mudou preço no Estoque? Gere de novo. Prefere montar do seu jeito? Tem o modelo no Canva.",
+          "Dá também para baixar a imagem (para mandar no WhatsApp) ou o PDF (para imprimir). Mudou preço no Estoque? Gere de novo.",
         destinos: [
           { tipo: "app", href: "/FranchiseSettings?etapa=4&de=primeiros-passos", rotulo: "Gerar cardápio" },
-          { tipo: "canva", href: CANVA_CARDAPIO, rotulo: "Modelo no Canva" },
         ],
       },
       {

@@ -3,7 +3,6 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import { supabase } from "@/api/supabaseClient";
 import { toast } from "sonner";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
-import { CANVA_CARDAPIO } from "@/components/onboarding/materiais";
 import GerarCardapioDialog from "@/components/vendedor/GerarCardapioDialog";
 
 /**
@@ -61,7 +60,6 @@ export default function CatalogUpload({ value, onChange, franchiseId }) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadStep, setUploadStep] = useState("");
   const [dragOver, setDragOver] = useState(false);
-  const [canvaExpanded, setCanvaExpanded] = useState(false);
   const [gerarAberto, setGerarAberto] = useState(false);
   const inputRef = useRef(null);
 
@@ -156,7 +154,7 @@ export default function CatalogUpload({ value, onChange, franchiseId }) {
 
   return (
     <div className="space-y-3">
-      {/* Gerar cardápio (12/11/2026): monta a imagem com os produtos e preços do Estoque; o Canva vira alternativa */}
+      {/* Gerar cardápio (12/11/2026): monta a imagem com os produtos e preços do Estoque; o Canva saiu em 29/11/2026 (link pedia acesso; arte própria = Trocar) */}
       <div className="rounded-xl border border-brand-gold/30 bg-brand-gold/5 p-4 space-y-3">
         <div className="flex items-start gap-2">
           <MaterialIcon icon="auto_awesome" size={18} className="text-brand-gold-ink mt-0.5" />
@@ -174,45 +172,6 @@ export default function CatalogUpload({ value, onChange, franchiseId }) {
           <MaterialIcon icon="auto_awesome" size={16} />
           Gerar cardápio
         </button>
-        <button
-          type="button"
-          onClick={() => setCanvaExpanded(!canvaExpanded)}
-          className="flex items-center gap-1 text-xs font-semibold text-brand-gold-ink"
-        >
-          Prefere montar no Canva?
-          <MaterialIcon icon={canvaExpanded ? "expand_less" : "expand_more"} size={16} />
-        </button>
-        {canvaExpanded && (
-          <div className="space-y-3">
-            <ol className="space-y-2 text-sm text-ink-2">
-              <li className="flex gap-2">
-                <span className="font-bold text-brand-gold-ink">1.</span>
-                Abra o modelo no Canva (conta grátis). Não precisa pedir acesso
-              </li>
-              <li className="flex gap-2">
-                <span className="font-bold text-brand-gold-ink">2.</span>
-                Toque em "Arquivo" → "Fazer uma cópia"
-              </li>
-              <li className="flex gap-2">
-                <span className="font-bold text-brand-gold-ink">3.</span>
-                Na cópia, troque endereço e telefone (e o preço, se for diferente)
-              </li>
-              <li className="flex gap-2">
-                <span className="font-bold text-brand-gold-ink">4.</span>
-                Baixe em JPG ("Compartilhar" → "Baixar") e suba aqui embaixo
-              </li>
-            </ol>
-            <a
-              href={CANVA_CARDAPIO}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 border border-brand-gold-ink text-brand-gold-ink text-sm font-bold rounded-lg"
-            >
-              <MaterialIcon icon="open_in_new" size={16} />
-              Abrir modelo no Canva
-            </a>
-          </div>
-        )}
       </div>
       <GerarCardapioDialog
         open={gerarAberto}
