@@ -40,6 +40,16 @@ const MIN_AMOUNT = 200;
 const PIX_VERBA_MARKETING = "00.494.317/0001-21";
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+// Celular às vezes entrega o arquivo sem tipo (ou "application/octet-stream"): o PDF do banco
+// era recusado como "formato inválido" (Vila Mariana, 30/11/2026). Vale a extensão do nome.
+const TIPO_POR_EXTENSAO = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
+const EXTENSAO_POR_TIPO = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+
+function tipoDoArquivo(f) {
+  if (ALLOWED_TYPES.includes(f?.type)) return f.type;
+  const ext = (f?.name || "").split(".").pop().toLowerCase();
+  return TIPO_POR_EXTENSAO[ext] || null;
+}
 
 function getDefaultMonth() {
   return format(getMarketingTargetMonth(), "yyyy-MM");
@@ -130,7 +140,7 @@ export default function MarketingPaymentSection() {
   const handleFileChange = (e) => {
     const selected = e.target.files?.[0];
     if (!selected) return;
-    if (!ALLOWED_TYPES.includes(selected.type)) {
+    if (!tipoDoArquivo(selected)) {
       toast.error("Formato aceito: JPG, PNG, WebP ou PDF");
       return;
     }
@@ -174,11 +184,11 @@ export default function MarketingPaymentSection() {
     if (!file || !currentPayment) return;
     setSubmitting(true);
     try {
-      const ext = file.name.split(".").pop();
-      const filePath = `${evoId}/${selectedMonth}_${Date.now()}.${ext}`;
+      const tipo = tipoDoArquivo(file);
+      const filePath = `${evoId}/${selectedMonth}_${Date.now()}.${EXTENSAO_POR_TIPO[tipo]}`;
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file, { upsert: true, contentType: tipo });
       if (uploadError) throw uploadError;
       const { data: urlData } = supabase.storage.from(BUCKET).getPublicUrl(filePath);
 
@@ -209,11 +219,11 @@ export default function MarketingPaymentSection() {
     try {
       let proofUrl = null;
       if (file) {
-        const ext = file.name.split(".").pop();
-        const filePath = `${evoId}/${selectedMonth}_${Date.now()}.${ext}`;
+        const tipo = tipoDoArquivo(file);
+        const filePath = `${evoId}/${selectedMonth}_${Date.now()}.${EXTENSAO_POR_TIPO[tipo]}`;
         const { error: uploadError } = await supabase.storage
           .from(BUCKET)
-          .upload(filePath, file, { upsert: true });
+          .upload(filePath, file, { upsert: true, contentType: tipo });
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from(BUCKET).getPublicUrl(filePath);
         proofUrl = urlData.publicUrl;
