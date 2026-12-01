@@ -29,6 +29,7 @@ import {
   motivoDoCartao,
   ehCartaoManual,
   rotuloVoltaEm,
+  lerCartaoTrafego,
 } from "@/lib/csMural";
 import RegistrarSheet from "./RegistrarSheet";
 import CartaoAcoesDialog from "./CartaoAcoesDialog";
@@ -42,20 +43,50 @@ const MOTIVO_PARA_MENSAGEM = {
   sem_comprar: "stopped_buying",
 };
 
+// Cartão de tráfego (01/12/2026, Nelson: "direcionar sem perder tempo"): por quê, a causa que o
+// sistema leu nas conversas, até 2 tarefas e a mensagem pronta (o botão do WhatsApp leva ela).
+function BlocoTrafego({ t }) {
+  return (
+    <div className="mt-1 space-y-1.5">
+      {t.porque && <p className="text-sm text-ink-2"><span className="font-semibold text-ink">Por quê:</span> {t.porque}</p>}
+      {t.viu && <p className="rounded-lg bg-warn-soft px-2.5 py-1.5 text-sm text-ink-2"><span className="font-semibold text-ink">O que o sistema viu:</span> {t.viu}</p>}
+      {t.tarefas.length > 0 && (
+        <ol className="list-decimal space-y-0.5 pl-5 text-sm text-ink">
+          {t.tarefas.map((x) => <li key={x}>{x}</li>)}
+        </ol>
+      )}
+      {t.baloes.length > 0 && (
+        <div className="rounded-xl border border-surface-line bg-surface px-3 py-2">
+          <p className="mb-1 text-xs font-semibold text-ink-3">Mensagem pronta (o WhatsApp abre com ela; edite antes de enviar)</p>
+          {t.baloes.map((b, i) => <p key={i} className="text-sm text-ink [&:not(:last-child)]:mb-1">{b}</p>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Outro cartão aberto da MESMA unidade, mostrado dentro deste (juntarPorUnidade, 18/11/2026):
 // título, descrição quando aberto, e Registrar/Concluir que gravam no cartão dele.
-function ExtraDoCartao({ extra, nome, aberto, onMudou }) {
+function ExtraDoCartao({ extra, nome, aberto, onMudou, phone }) {
   const [registrar, setRegistrar] = useState(false);
   const [modo, setModo] = useState(null);
   const ev = (n, d) => registrarEvento(n, { detalhe: ["extra", d].filter(Boolean).join("|") });
+  const trafego = lerCartaoTrafego(extra);
+  const linkTrafego = trafego && phone ? getWhatsAppLink(phone, trafego.mensagem) : null;
   return (
     <div className="mt-2 rounded-xl border border-surface-line bg-surface/50 px-3 py-2">
       <p className="text-sm font-semibold text-ink">
         {extra.title || "Outro cartão"}
         {extra.lane === "estacionado" && <span className="font-normal text-ink-3"> · estacionado</span>}
       </p>
-      {aberto && extra.description && <p className="mt-0.5 line-clamp-3 text-sm text-ink-3">{extra.description}</p>}
+      {aberto && trafego && <BlocoTrafego t={trafego} />}
+      {aberto && !trafego && extra.description && <p className="mt-0.5 line-clamp-3 text-sm text-ink-3">{extra.description}</p>}
       <div className="mt-1 flex flex-wrap gap-3">
+        {aberto && linkTrafego && (
+          <a href={safeHref(linkTrafego)} target="_blank" rel="noopener noreferrer" className={LINK_ACAO} onClick={() => ev("mural_whatsapp", "trafego")}>
+            WhatsApp com esta mensagem
+          </a>
+        )}
         <button type="button" className={LINK_ACAO} onClick={() => { ev("mural_registrar_aberto"); setRegistrar(true); }}>Registrar</button>
         <button type="button" className={LINK_ACAO} onClick={() => { ev("mural_concluir_aberto"); setModo("concluir"); }}>Concluir</button>
       </div>
@@ -91,8 +122,9 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
   const linha = linhaVenda(card);
   const acordo = linhaAcordo(card.agreement);
   const combinado = linhaUltimoCombinado(card.last_event);
-  const motivo = motivoDoCartao(card);
-  const chipMotivo = MOTIVO_LABEL[motivo] || null;
+  const trafego = lerCartaoTrafego(card);
+  const motivo = trafego ? "trafego" : motivoDoCartao(card);
+  const chipMotivo = trafego ? "Tráfego" : MOTIVO_LABEL[motivo] || null;
   const hoje = linhaHoje(card);
   const risco = linhaRisco(card);
   const ligar = !["resolvidos", "com_nelson"].includes(lane) && precisaLigar(card);
@@ -101,7 +133,7 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
   // Telemetria do Mural (10/11/2026): nunca nome nem telefone; só raia e motivo.
   const evento = (nomeEvento, extra) => registrarEvento(nomeEvento, { detalhe: [lane, motivo, extra].filter(Boolean).join("|") });
 
-  const mensagem = montarMensagemFranqueado({
+  const mensagem = trafego?.mensagem || montarMensagemFranqueado({
     // o mesmo motivo do chip (revisão de 10/11): manual da Limeira abre a mensagem de "sem venda"
     motivo: MOTIVO_PARA_MENSAGEM[motivo] || "default",
     nome: card.owner_name,
@@ -180,10 +212,11 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
         </div>
       </div>
 
-      {!aberto && linhaCurta(card) && (
+      {!aberto && trafego && card.title && <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-ink">{card.title}</p>}
+      {!aberto && !trafego && linhaCurta(card) && (
         <p className="mt-0.5 line-clamp-1 text-sm text-ink-2">{hoje && card.motive_evidence ? "Abriu: " : ""}{linhaCurta(card)}</p>
       )}
-      {!aberto && temUnidade && ehManual && card.top_motivo_texto && card.title && (
+      {!aberto && !trafego && temUnidade && ehManual && card.top_motivo_texto && card.title && (
         <p className="mt-0.5 line-clamp-1 text-sm text-ink-3">Cartão: {card.title}</p>
       )}
       {hoje && <p className={`${aberto ? "mt-1" : "mt-0.5"} line-clamp-2 text-sm font-semibold text-ink`}>{hoje}</p>}
@@ -193,10 +226,16 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
 
       {aberto && (<>
 
-      {temUnidade && ehManual && card.top_motivo_texto && (
+      {trafego && (
+        <div className="mt-1">
+          {card.title && <p className="text-sm font-semibold text-ink">{card.title}</p>}
+          <BlocoTrafego t={trafego} />
+        </div>
+      )}
+      {!trafego && temUnidade && ehManual && card.top_motivo_texto && (
         <p className="mt-1 text-sm font-semibold text-err">{card.top_motivo_texto}</p>
       )}
-      {temUnidade && ehManual && (card.title || card.description) && (
+      {!trafego && temUnidade && ehManual && (card.title || card.description) && (
         <div className="mt-1">
           {card.title && <p className="text-sm font-semibold text-ink">{card.top_motivo_texto ? `Cartão: ${card.title}` : card.title}</p>}
           {card.description && <p className="text-sm text-ink-3 line-clamp-3">{card.description}</p>}
@@ -218,7 +257,7 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
       </>)}
 
       {(card.extras || []).map((x) => (
-        <ExtraDoCartao key={x.id} extra={x} nome={nome} aberto={aberto} onMudou={onMudou} />
+        <ExtraDoCartao key={x.id} extra={x} nome={nome} aberto={aberto} onMudou={onMudou} phone={card.phone} />
       ))}
 
       {!somenteLeitura && (

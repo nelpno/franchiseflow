@@ -106,6 +106,8 @@ export function juntarPorUnidade(cards) {
     if (g.length < 2) return;
     const [principal, ...extras] = [...g].sort((a, b) =>
       ORDEM_RAIA[a.lane] - ORDEM_RAIA[b.lane]
+      // cartão de tráfego vem na frente: traz a causa e a mensagem pronta (01/12/2026)
+      || (lerCartaoTrafego(b) ? 1 : 0) - (lerCartaoTrafego(a) ? 1 : 0)
       || (ehCartaoManual(a) ? 1 : 0) - (ehCartaoManual(b) ? 1 : 0)
       || String(a.created_at || "").localeCompare(String(b.created_at || "")));
     principalDe.set(fid, { ...principal, extras });
@@ -298,6 +300,26 @@ export const SEM_RESPOSTA_LIGAR = 3;
 
 export function ehCartaoManual(card) {
   return card?.motive_key === "manual" || card?.source === "manual";
+}
+
+// ---------- Cartão de tráfego (01/12/2026, cs-celso/cartoes-trafego/gerar-cartoes.mjs) ----------
+// A descrição vem no formato "Por quê: …\nO que o sistema viu: …\n1. …\n2. …\n---mensagem---\n<balões>".
+// Reconhecido pela marca (a RPC não devolve signal_key). Devolve null para qualquer outro cartão.
+export const MARCA_MENSAGEM = "---mensagem---";
+export function lerCartaoTrafego(card) {
+  const d = String(card?.description || "").replace(/\r\n/g, "\n");
+  const i = d.indexOf(`\n${MARCA_MENSAGEM}\n`);
+  if (i < 0) return null;
+  const linhas = d.slice(0, i).split("\n").map((l) => l.trim()).filter(Boolean);
+  const baloes = d.slice(i + MARCA_MENSAGEM.length + 2).split("\n").map((l) => l.trim()).filter(Boolean);
+  const campo = (rot) => (linhas.find((l) => l.startsWith(rot)) || "").slice(rot.length).trim() || null;
+  return {
+    porque: campo("Por quê:"),
+    viu: campo("O que o sistema viu:"),
+    tarefas: linhas.filter((l) => /^\d+\.\s/.test(l)).map((l) => l.replace(/^\d+\.\s+/, "")),
+    baloes,
+    mensagem: baloes.join("\n\n"),
+  };
 }
 
 /** Motivo que manda no chip: no manual com alarme, o alarme mais grave de hoje (D5). */

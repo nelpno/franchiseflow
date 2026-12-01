@@ -26,6 +26,7 @@ import {
   motivoDoCartao,
   SEM_RESPOSTA_LIGAR,
   FALAR_HOJE_VISIVEIS,
+  lerCartaoTrafego,
 } from "./csMural.js";
 import { formatBRLInteger } from "./formatters.js";
 
@@ -330,6 +331,23 @@ test("um cartão por unidade: Jardim Ipê com automático + pedido do cardápio 
   // resolvido não se junta; unidade com 1 cartão fica sem extras
   assert.deepEqual(g.resolvidos.map((c) => c.id), ["r1"]);
   assert.equal(g.falar_hoje[0].extras, undefined);
+});
+
+test("lerCartaoTrafego lê causa, tarefas e mensagem; cartão comum = null; tráfego vira principal", () => {
+  const description = "Por quê: Gastou R$ 659 e só 4 compraram.\r\nO que o sistema viu: 50% sem resposta.\n1. Mandar a mensagem\n2. Combinar horários\n---mensagem---\nOlá Orlando, tudo bem?\nDá para combinarmos?";
+  const t = lerCartaoTrafego({ description });
+  assert.equal(t.porque, "Gastou R$ 659 e só 4 compraram.");
+  assert.equal(t.viu, "50% sem resposta.");
+  assert.deepEqual(t.tarefas, ["Mandar a mensagem", "Combinar horários"]);
+  assert.equal(t.mensagem, "Olá Orlando, tudo bem?\n\nDá para combinarmos?");
+  assert.equal(lerCartaoTrafego({ description: "Oferecer o cardápio digital" }), null);
+  assert.equal(lerCartaoTrafego({}), null);
+  const g = agruparPorRaia([
+    { id: "a", franchise_id: "sp19", lane: "falar_hoje", source: "auto", created_at: "2026-11-01" },
+    { id: "t", franchise_id: "sp19", lane: "falar_hoje", source: "manual", description, created_at: "2026-12-01" },
+  ]);
+  assert.deepEqual(g.falar_hoje.map((c) => c.id), ["t"]);
+  assert.deepEqual(g.falar_hoje[0].extras.map((c) => c.id), ["a"]);
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);
