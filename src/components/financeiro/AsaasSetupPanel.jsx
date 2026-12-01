@@ -221,7 +221,8 @@ export default function AsaasSetupPanel() {
   const [cancellingSub, setCancellingSub] = useState(null); // franchise object | null
   const [isCancelling, setIsCancelling] = useState(false);
   // Atualizar valor (fica em "Mais ações" — #20)
-  const [monthlyValue, setMonthlyValue] = useState(150);
+  // R$ 250 desde 01/12/2026 para quem entra; a rede atual sobe nas cobranças de jan/2027 (Nelson)
+  const [monthlyValue, setMonthlyValue] = useState(250);
   const valorAntesDialogRef = useRef(null);
   const [showValueDialog, setShowValueDialog] = useState(false);
   const [applyToCurrent, setApplyToCurrent] = useState(false);

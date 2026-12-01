@@ -345,7 +345,8 @@ async function syncCustomerDocument(franchiseId: string) {
   };
 }
 
-async function createSubscription(franchiseId: string, value: number = 150) {
+// padrão R$ 250 desde 01/12/2026 (pacote de quem entra; a rede atual sobe nas cobranças de jan/2027)
+async function createSubscription(franchiseId: string, value: number = 250) {
   if (!Number.isFinite(value) || value < 5 || value > 5000) {
     throw new Error("Valor inválido (deve estar entre R$ 5 e R$ 5.000)");
   }
@@ -659,7 +660,7 @@ async function registerBatch(franchiseIds: string[]) {
   return ids.map((fid) => porId.get(fid));
 }
 
-async function subscribeBatch(value: number = 150, franchiseIds?: string[]) {
+async function subscribeBatch(value: number = 250, franchiseIds?: string[]) {
   // Find all with customer but no subscription. Optionally restrict to a specific subset
   // (UI "Criar Assinaturas" lets the admin remove rows — e.g. franquias de teste — before
   // confirming, sending only the kept franchise_ids).

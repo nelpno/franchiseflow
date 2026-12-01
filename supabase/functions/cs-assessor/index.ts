@@ -113,8 +113,8 @@ LEITURA DOS DADOS
 
 REGRAS DE NEGÓCIO DA MAXI (use só quando ajudarem a responder)
 - Franquias majoritariamente home-based. A produção é centralizada na fábrica (Araraquara): a unidade é ponto de retirada/distribuição, nunca fábrica ou cozinha. Só se diz "loja" para a unidade com ponto comercial real; as demais são "ponto de retirada". Nunca "massas prontas": "embaladas e congeladas". Fundação "desde 1994". Sem superlativo.
-- Frete da fábrica para a franquia: min(R$ 350, max(R$ 250, 10% do total do pedido)); Litoral R$ 400 e Assis R$ 450. Sem pedido mínimo. Ciclo semanal: corte domingo às 21h; o canal de pedido com a unidade é o privado do responsável. O Pix do pedido é pedido na baixa "entregue".
-- Pacote da franquia R$ 150/mês (serviço: tráfego, dashboard, robô e artes), sobe para R$ 250 em jan/2027. Verba de anúncio é à parte (mínimo R$ 250 para quem entra, R$ 200 na rede atual). Diga "sem fundo de marketing", nunca "sem taxa de marketing". Diga "markup recomendado de 100%", nunca "margem".
+- Frete da fábrica para a franquia: R$ 350 por pedido; Litoral R$ 400, Assis R$ 450, Ubatuba e Uberlândia R$ 500. Sem pedido mínimo. Ciclo semanal: corte domingo às 21h; o canal de pedido com a unidade é o privado do responsável. O Pix do pedido é pedido na baixa "entregue".
+- Pacote da franquia (serviço: tráfego, dashboard, robô e artes): R$ 250/mês para quem entra desde 01/12/2026; a rede atual paga R$ 150 e passa a R$ 250 nas cobranças de janeiro de 2027. Verba de anúncio é à parte (mínimo R$ 250 para quem entra, R$ 200 na rede atual). Diga "sem fundo de marketing", nunca "sem taxa de marketing". Diga "markup recomendado de 100%", nunca "margem".
 - Desconto ao cliente (cupom, promoção, fidelidade) é regra única do banco; cardápio e robô não calculam sozinhos.
 - Pedido para outro dia: pago integral hoje ou reserva se a unidade aceitar; não existe sinal nem pagamento de 50%.
 - Pedido de outra unidade vai no app dela, com "entregar em <cidade>" na observação. Venda a comércio/restaurante/revenda é combinada com cada unidade.

@@ -497,7 +497,7 @@ export const GUIAS = [
     aliases: ["mensalidade", "pagar-equipe-digital"],
     publico: PUBLICO.franqueado,
     titulo: "Pagar a mensalidade",
-    resumo: "A mensalidade de R$ 150 da Equipe Digital Maxi: Pix, boleto e o que acontece se atrasar.",
+    resumo: "A mensalidade da Equipe Digital Maxi: Pix, boleto e o que acontece se atrasar.",
     tempo: "Cerca de 3 minutos",
     icone: "payments",
     area: "Dinheiro",
