@@ -4,6 +4,20 @@ import { toast } from "sonner";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 
 /**
+ * Status da conferência (n8n `brmZAsAykq6hSMpL`, action check_status → {status, connected, loggedIn}).
+ * `connected` sozinho é só o socket aberto: com o QR na tela esperando leitura ele já vem true e o
+ * loggedIn false (status "connecting"). Antes disso o app mostrava "Conectado" e, 2,5 min depois, o QR
+ * vencia e voltava a "desconectado" (Osasco, 01/12/2026). Conectado = logado de verdade.
+ */
+export function statusDaConferencia(data) {
+  if (!data) return 'disconnected';
+  if (data.status === 'open' || data.status === 'connected') return 'connected';
+  if (data.connected === true && data.loggedIn === true) return 'connected';
+  if (data.status === 'connecting' || data.status === 'pending' || data.status === 'pending_qr' || data.qrCode || data.qr_code) return 'pending_qr';
+  return 'disconnected';
+}
+
+/**
  * Validates that required vendor wizard fields are filled before allowing WhatsApp connection.
  * Returns an array of missing field labels (empty = all valid).
  */
@@ -125,9 +139,7 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
     setIsCheckingStatus(true);
     try {
       const data = await checkWhatsappStatus({ instanceName: selectedConfigForWhatsApp.franchise_evolution_instance_id });
-      let newStatus = 'disconnected';
-      if (data.status === 'open' || data.connected === true) newStatus = 'connected';
-      else if (data.status === 'connecting' || data.status === 'pending' || data.status === 'pending_qr' || data.qrCode || data.qr_code) newStatus = 'pending_qr';
+      const newStatus = statusDaConferencia(data);
       if (modalData) setModalData({ ...modalData, status: newStatus });
       updateConfigurationStatus(selectedConfigForWhatsApp.id, { whatsapp_status: newStatus });
     } catch (error) {
@@ -150,9 +162,7 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
     setCheckingStatusFor(config.id);
     try {
       const data = await checkWhatsappStatus({ instanceName: config.franchise_evolution_instance_id });
-      let newStatus = 'disconnected';
-      if (data.status === 'open' || data.connected === true) newStatus = 'connected';
-      else if (data.status === 'connecting' || data.status === 'pending' || data.status === 'pending_qr' || data.qrCode || data.qr_code) newStatus = 'pending_qr';
+      const newStatus = statusDaConferencia(data);
       updateConfigurationStatus(config.id, { whatsapp_status: newStatus });
     } catch (error) {
       console.error("Erro ao verificar status do badge:", error);
