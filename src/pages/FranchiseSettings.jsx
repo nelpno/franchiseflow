@@ -25,7 +25,7 @@ import PaymentMatrix from "@/components/vendedor/PaymentMatrix";
 import ValeBandeiras from "@/components/vendedor/ValeBandeiras";
 import { valesMarcados, mexeuEmVale, normalizarBandeiras } from "@/lib/vales";
 import ComoRoboResponde from "@/components/vendedor/ComoRoboResponde";
-import EntregaCard from "@/components/vendedor/EntregaCard";
+import EntregaCard, { QuemEntrega } from "@/components/vendedor/EntregaCard";
 import HorarioEspecialCard from "@/components/vendedor/HorarioEspecialCard";
 import { hojeBRT, normalizarHorarioEspecial, normalizarInstagram } from "@/lib/horarioEspecial";
 import HelpTip from "@/components/shared/HelpTip";
@@ -59,6 +59,7 @@ const initialFormData = {
   horario_especial: [],
   max_delivery_radius_km: null,
   min_order_value: null,
+  delivery_method: null,
   avg_prep_time_minutes: null,
   welcome_message: '',
   // New wizard fields (may not exist in DB yet)
@@ -435,6 +436,7 @@ function FranchiseSettingsContent() {
       working_days: config.working_days || '',
       max_delivery_radius_km: config.max_delivery_radius_km ?? null,
       min_order_value: config.min_order_value ?? null,
+      delivery_method: config.delivery_method ?? null,
       avg_prep_time_minutes: config.avg_prep_time_minutes ?? null,
       welcome_message: config.welcome_message || '',
       has_delivery: config.has_delivery ?? true,
@@ -726,7 +728,8 @@ function FranchiseSettingsContent() {
   // Horários de entrega e o que ainda é derivado deles: opening_hours e working_days (robô e checagem do QR)
   // e delivery_fee_rules (venda manual, 1º grupo). "Cobra frete" = algum grupo cobra: antes vinha só do
   // 1º grupo, e um grupo grátis anunciava frete grátis para a semana toda.
-  // delivery_start_time, order_cutoff_time e delivery_method saíram do formData (S8.4, 28/09/2026):
+  // delivery_start_time e order_cutoff_time saíram do formData (S8.4, 28/09/2026); delivery_method voltou em 03/12/2026
+  // ("Quem leva os pedidos?", o robô lê: Suzano entrega por Uber/99 e o robô dizia "terceirizado, não por Uber"):
   // não tinham leitor nenhum e a tela parou de gravar neles em 12/09. operating_hours continua no
   // formData só como reserva do editor de retirada de unidade sem entrega (unidade com dado antigo; code review 10/11/2026).
   const handleScheduleChange = (val) => {
@@ -1170,6 +1173,8 @@ function FranchiseSettingsContent() {
                     estruturado={modoFrete === 'estruturado'}
                     minOrder={formData.min_order_value}
                     onMinOrderChange={(v) => handleInputChange('min_order_value', v)}
+                    quemEntrega={formData.delivery_method}
+                    onQuemEntregaChange={(v) => handleInputChange('delivery_method', v)}
                     problemas={problemasFrete}
                     semHorarioSalvo={semHorarioSalvo}
                     onUsarSugestao={() => handleFreteChange(modeloFrete)}
@@ -1184,6 +1189,7 @@ function FranchiseSettingsContent() {
                       Seu frete está em texto livre ("por modalidade"). O cartão novo, com tipos de entrega e bairros com taxa própria, entra quando o suporte passar o seu frete para o formato novo com você.
                     </p>
                   </div>
+                  <QuemEntrega value={formData.delivery_method} onChange={(v) => handleInputChange('delivery_method', v)} />
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className={labelClass}>Raio máximo (km)<RequiredDot /></label>

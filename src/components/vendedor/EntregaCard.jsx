@@ -525,7 +525,30 @@ function TesteRapido({ modelo, estruturado }) {
   );
 }
 
-export default function EntregaCard({ modelo, onChange, estruturado, minOrder, onMinOrderChange, problemas = [], semHorarioSalvo, onUsarSugestao }) {
+// Quem leva os pedidos (franchise_configurations.delivery_method). O robô lê: com "app" diz que vai por Uber/99;
+// com app ou motoboy de fora e nada recebido na porta, explica que o entregador não recebe (Suzano, 03/12/2026).
+const QUEM_ENTREGA = [
+  ["own_fleet", "Eu ou minha equipe"],
+  ["app", "App (Uber, 99)"],
+  ["third_party", "Motoboy de fora"],
+  ["both", "Mais de um jeito"],
+];
+
+export function QuemEntrega({ value, onChange }) {
+  return (
+    <div>
+      <span className={rotulo}>Quem leva os pedidos?</span>
+      <div className="flex flex-wrap gap-1.5">
+        {QUEM_ENTREGA.map(([v, txt]) => (
+          <button key={v} type="button" aria-pressed={value === v} className={pill(value === v)} onClick={() => onChange(v)}>{txt}</button>
+        ))}
+      </div>
+      <p className={dica}>O robô usa isso quando o cliente pergunta como o pedido chega ou se dá para pagar na entrega.</p>
+    </div>
+  );
+}
+
+export default function EntregaCard({ modelo, onChange, estruturado, minOrder, onMinOrderChange, quemEntrega, onQuemEntregaChange, problemas = [], semHorarioSalvo, onUsarSugestao }) {
   const marcas = useMemo(() => new Set(problemas.map((p) => p.chave)), [problemas]);
   const setGrupo = (gi, g) => onChange({ ...modelo, grupos: modelo.grupos.map((x, j) => (j === gi ? g : x)) });
   const removerGrupo = (gi) => onChange({ ...modelo, grupos: modelo.grupos.filter((_, j) => j !== gi) });
@@ -579,6 +602,7 @@ export default function EntregaCard({ modelo, onChange, estruturado, minOrder, o
           </span>
         </p>
       )}
+      {onQuemEntregaChange && <QuemEntrega value={quemEntrega} onChange={onQuemEntregaChange} />}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className={rotulo}>Raio máximo de entrega (km)</label>

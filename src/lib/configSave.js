@@ -48,8 +48,8 @@ export function findConflicts(loadedRow, currentRow, patch) {
 
 // Campos que o wizard grava juntos: se um deles bateu de frente com outra pessoa, o rascunho perde
 // o grupo inteiro (a cópia antiga de delivery_fee_rules sobrescreveria a nova, por exemplo).
-// delivery_start_time, order_cutoff_time e delivery_method saíram do formData do wizard
-// (S8.4, 28/09/2026) — nunca aparecem num patch, então saíram daqui também.
+// delivery_start_time e order_cutoff_time saíram do formData do wizard (S8.4, 28/09/2026) — nunca aparecem
+// num patch, então saíram daqui também. delivery_method voltou em 03/12/2026 (campo solto, fora dos grupos).
 const GRUPOS = [
   ["delivery_schedule", "delivery_fee_rules",
     "charges_delivery_fee", "operating_hours", "opening_hours", "working_days",
@@ -82,6 +82,7 @@ const NOME_CAMPO = {
   vale_bandeiras: "bandeiras de vale",
   max_delivery_radius_km: "raio de entrega",
   min_order_value: "pedido mínimo",
+  delivery_method: "quem leva os pedidos",
   avg_prep_time_minutes: "tempo de entrega",
   pickup_schedule: "horário de retirada",
   horario_especial: "horário especial",
