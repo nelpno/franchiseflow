@@ -39,7 +39,7 @@
 - `purchase_order_items` FK: `order_id` (NÃO purchase_order_id)
 - `contacts.telefone` nullable — unique parcial. Enviar `null` (NÃO string vazia)
 - `sales.contact_phone` é o telefone denormalizado da venda (NÃO `customer_phone` — coluna inexistente; typo corrigido em salesExport.js 16/06)
-- `operating_hours` (jsonb) EXISTE mas ninguém lê — o wizard parou de gravar em 12/09/2026, junto com `delivery_start_time`/`order_cutoff_time`/`delivery_method`. Horário vivo = `opening_hours` + `working_days`, derivados do `delivery_schedule`
+- `operating_hours` (jsonb) EXISTE mas ninguém lê — o wizard parou de gravar em 12/09/2026, junto com `delivery_start_time`/`order_cutoff_time` (`delivery_method` VOLTOU em 03/12/2026: "Quem leva os pedidos?" no cartão Entrega, valores `own_fleet`/`app`/`third_party`/`both`, o robô lê). Horário vivo = `opening_hours` + `working_days`, derivados do `delivery_schedule`
 - `payment_delivery`/`payment_pickup` são TEXT[], NÃO JSONB
 - `unit_address` é computado no save (NÃO editar direto) — e **quem precisa do endereço NÃO deve lê-lo cru**: use `resolveDeliveryAddress(franchise, config)` ([addressUtils.js](src/lib/addressUtils.js)), que monta pelos COMPONENTES (`franchises.address_number/address_complement/neighborhood/city` + `franchise_configurations.street_address/cep/neighborhood/city`) e cai no `unit_address` só como fallback. Ver o gotcha da ficha de separação abaixo
 - `onboarding_checklists` NÃO tem total_items, started_at, user_id. TEM `approved_at` (timestamptz) e `approved_by` (text)
