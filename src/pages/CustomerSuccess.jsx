@@ -225,7 +225,8 @@ export default function CustomerSuccess() {
   };
 
   const grupos = agruparPorRaia(mural?.cards);
-  const contagemHoje = mural?.counts?.falar_hoje ?? grupos.falar_hoje.length;
+  // 04/12/2026: conta unidades como a raia (o counts do banco conta cartões: dizia 50 com 29 na raia)
+  const contagemHoje = grupos.falar_hoje.length;
 
   return (
     <div className={PAGINA_LARGA}>
