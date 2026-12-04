@@ -75,7 +75,7 @@ export const RAIAS_EXTRA = [
  * Agrupa os cartões da RPC get_cs_mural (campo `lane` de cada card) nas raias fixas.
  * `resolveu_sozinho` some da lista "Resolvidos" e vira grupo à parte (nunca vitória do CS).
  */
-export function agruparPorRaia(cards) {
+export function agruparPorRaia(cards, agora = new Date()) {
   const porRaia = { falar_hoje: [], esperando: [], resolvidos: [], resolveu_sozinho: [], com_nelson: [], estacionado: [] };
   juntarPorUnidade(cards).forEach((c) => {
     if (c.lane === "resolvidos" && c.closed_reason === "resolveu_sozinho") {
@@ -84,6 +84,11 @@ export function agruparPorRaia(cards) {
     }
     if (porRaia[c.lane]) porRaia[c.lane].push(c);
   });
+  // Cartão manual criado HOJE vai para o topo de "Falar hoje" (Celso, 04/12/2026: "abri o cartão
+  // e não apareceu"). Sem R$ em risco, ele caía no fim da raia, atrás do "Ver mais".
+  const hoje = hojeSP(agora);
+  const novoHoje = (c) => [c, ...(c.extras || [])].some((x) => ehCartaoManual(x) && x.created_at && hojeSP(new Date(x.created_at)) === hoje);
+  porRaia.falar_hoje = [...porRaia.falar_hoje.filter(novoHoje), ...porRaia.falar_hoje.filter((c) => !novoHoje(c))];
   return porRaia;
 }
 

@@ -350,4 +350,21 @@ test("lerCartaoTrafego lê causa, tarefas e mensagem; cartão comum = null; trá
   assert.deepEqual(g.falar_hoje[0].extras.map((c) => c.id), ["a"]);
 });
 
+test("agruparPorRaia: manual criado hoje sobe ao topo de Falar hoje (Celso 04/12)", () => {
+  const agora = new Date("2026-12-04T11:00:00Z");
+  const g = agruparPorRaia([
+    { id: "risco", franchise_id: "a", lane: "falar_hoje", source: "auto", created_at: "2026-12-01T11:00:00Z" },
+    { id: "ontem", franchise_id: "b", lane: "falar_hoje", source: "manual", created_at: "2026-12-03T17:40:00Z" },
+    { id: "novo", franchise_id: "c", lane: "falar_hoje", source: "manual", created_at: "2026-12-04T10:52:00Z" },
+    // 23h30 de 03/12 em SP = 02h30 UTC de 04/12: é ONTEM, não sobe
+    { id: "noite", franchise_id: "d", lane: "falar_hoje", source: "manual", created_at: "2026-12-04T02:30:00Z" },
+    // novo de hoje dentro do cartão de outra unidade: o cartão junto sobe
+    { id: "auto_e", franchise_id: "e", lane: "falar_hoje", source: "auto", created_at: "2026-11-01T11:00:00Z" },
+    { id: "extra_e", franchise_id: "e", lane: "falar_hoje", source: "manual", created_at: "2026-12-04T10:49:00Z" },
+    { id: "esp", franchise_id: "f", lane: "esperando", source: "manual", created_at: "2026-12-04T10:00:00Z" },
+  ], agora);
+  assert.deepEqual(g.falar_hoje.map((c) => c.id), ["novo", "auto_e", "risco", "ontem", "noite"]);
+  assert.deepEqual(g.esperando.map((c) => c.id), ["esp"]);
+});
+
 console.log(`csMural.test.mjs: ${n} testes OK`);

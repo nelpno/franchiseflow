@@ -308,7 +308,7 @@ export default function CustomerSuccess() {
         onOpenChange={setQuickAddOpen}
         userId={user?.id}
         franchises={franchisesForAdd}
-        onCreated={() => { toast.success("Cartão criado."); reload(); }}
+        onCreated={() => { toast.success("Cartão criado. Ele fica no topo de Falar hoje."); reload(); }}
       />
     </div>
   );
