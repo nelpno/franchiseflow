@@ -984,6 +984,37 @@ export const PERGUNTAS_FREQUENTES = [
     resposta: "Em Mais › Meu robô, toque em Conectado ou Não conectado, no alto, para conferir. Se não, leia o QR Code de novo: precisa de duas telas. Sem outra tela, fale com a Maxi.",
     guiaSlug: "reconectar-whatsapp",
   },
+  // Robô (04/12/2026): dúvidas que chegaram de Embu, Jundiaí, Santo André e Mogi no mesmo dia.
+  {
+    pergunta: "Posso mudar o jeito do robô responder?",
+    resposta: "O jeito de atender é o mesmo na rede toda, e a Maxi ajusta pelos números de todas as conversas. Horário, entrega, frete e pagamento você muda em Meu robô; o preço, em Estoque. Ideia para o atendimento, mande à Maxi.",
+  },
+  {
+    pergunta: "Por que o robô demora um pouco para responder?",
+    resposta: "É de propósito: ele espera uns 25 segundos para juntar o que o cliente manda em várias mensagens. Se respondesse antes, atropelaria o cliente no meio.",
+  },
+  {
+    pergunta: "Por que o catálogo chega antes do bom-dia?",
+    resposta: "O catálogo mostra sabores, fotos e preços de uma vez, sem o robô digitar lista. Ele sai antes do texto, e a saudação vem logo depois.",
+  },
+  {
+    pergunta: "Testei e o robô respondeu diferente. Por quê?",
+    resposta: "Ele lembra a conversa de cada número por 7 dias: quem já recebeu o catálogo não recebe de novo. Para testar como cliente novo, use um número que nunca falou com a unidade.",
+  },
+  {
+    pergunta: "Escrevi na conversa e o robô parou. É normal?",
+    resposta: "Sim. Quando você escreve, ele fica quieto 15 minutos para não atropelar você, e guarda o que você falou.",
+  },
+  {
+    pergunta: "O robô cobra um preço diferente do meu cardápio.",
+    resposta: "O robô e o Cardápio digital usam o preço do Estoque. Cardápio antigo em PDF ou imagem não muda sozinho: mude o preço em Estoque e mande o link do Cardápio digital.",
+    guiaSlug: "mudar-preco",
+  },
+  {
+    pergunta: "O robô recusou pagamento em dinheiro.",
+    resposta: "Ele só aceita as formas que você marcou para entrega e para retirada em Meu robô › Pagamento.",
+    guiaSlug: "robo-pagamento",
+  },
   {
     pergunta: "O link do e-mail venceu. E agora?",
     resposta: "Peça outro na tela de entrada, em \"Primeiro acesso ou esqueceu a senha?\". O link vale 24 horas e serve uma vez.",
