@@ -48,8 +48,11 @@ function BotaoAbrirTodos({ compacto, onChange }) {
 
 // `limite` (10/11/2026): "Falar hoje" vem do banco ordenado por R$ em risco e a tela mostra os
 // 8 primeiros; o resto fica atrás do "Ver mais" (o banco não corta nada).
+// 04/12/2026: o "Ver mais" fica lembrado neste aparelho (o Celso abria toda vez: 20 cliques em 7 dias).
+const PREF_VER_TODOS = "cs_mural_ver_todos";
 function Coluna({ titulo, cards, vazioTexto, onMudou, lane, compacto, porMotivo = false, limite = null, recolhida = false, onRecolher, onCompacto }) {
-  const [todos, setTodos] = useState(false);
+  const [todos, setTodos] = useState(() => lerPref(PREF_VER_TODOS, false));
+  const verTodos = (v) => { gravarPref(PREF_VER_TODOS, v); setTodos(v); };
   if (recolhida) {
     return (
       <button
@@ -97,10 +100,20 @@ function Coluna({ titulo, cards, vazioTexto, onMudou, lane, compacto, porMotivo 
               ))}
             </div>
           ))}
+          {limite && todos && cards.length > limite && (
+            <button
+              type="button"
+              onClick={() => verTodos(false)}
+              className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold text-ink-3 hover:bg-surface"
+            >
+              Mostrar só os {limite} primeiros
+              <MaterialIcon icon="expand_less" size={18} aria-hidden="true" />
+            </button>
+          )}
           {cortar && (
             <button
               type="button"
-              onClick={() => { registrarEvento("mural_ver_mais", { detalhe: lane }); setTodos(true); }}
+              onClick={() => { registrarEvento("mural_ver_mais", { detalhe: lane }); verTodos(true); }}
               className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border border-surface-line bg-white px-3 text-sm font-semibold text-ink-2 hover:bg-surface"
             >
               Ver mais {cards.length - limite}
