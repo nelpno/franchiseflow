@@ -39,7 +39,7 @@ test("rótulos têm as chaves do contrato", () => {
   assert.equal(RESULTADO_LABEL.vai_fazer, "Respondeu e vai fazer");
   assert.equal(DESFECHO_LABEL.vai_para_nelson, "Vai para o Nelson");
   assert.equal(MOTIVO_LABEL.sem_venda, "Sem venda");
-  assert.equal(Object.keys(MOTIVO_LABEL).length, 6);
+  assert.equal(Object.keys(MOTIVO_LABEL).length, 7); // + sem_verba (04/12/2026)
 });
 
 test("agruparPorRaia separa resolveu_sozinho de resolvidos", () => {

@@ -35,12 +35,13 @@ export const MOTIVO_LABEL = {
   nao_lanca: "Não lança venda",
   robo_parado: "Robô parado",
   sem_comprar: "Sem comprar da fábrica",
+  sem_verba: "Sem verba",
   manual: "Cartão manual",
 };
 
 // Ordem de prioridade dentro de "Falar hoje" (seção 1 do contrato — usada só como
 // desempate no front; a RPC já entrega ordenado, isto é só para agrupar por motivo na UI).
-export const ORDEM_MOTIVOS = ["sem_venda", "caiu", "nao_lanca", "robo_parado", "sem_comprar", "manual"];
+export const ORDEM_MOTIVOS = ["sem_venda", "caiu", "nao_lanca", "robo_parado", "sem_comprar", "sem_verba", "manual"];
 
 // "Voltar em": chips do passo 3 da folha Registrar.
 export const VOLTAR_EM_OPCOES = [
@@ -380,7 +381,7 @@ export function linhaHoje(card) {
 
 /** Cor/tom do chip de motivo (classes do padrão visual — tokens, sem cor crua). */
 export function motivoChipClasse(motivo) {
-  if (motivo === "sem_venda" || motivo === "caiu") return "border-err/40 bg-err/10 text-err";
+  if (motivo === "sem_venda" || motivo === "caiu" || motivo === "sem_verba") return "border-err/40 bg-err/10 text-err";
   if (motivo === "robo_parado" || motivo === "nao_lanca") return "border-warn/40 bg-warn-soft text-warn-ink";
   return "border-surface-line bg-surface text-ink-2";
 }

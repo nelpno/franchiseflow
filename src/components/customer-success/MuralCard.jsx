@@ -41,6 +41,7 @@ const MOTIVO_PARA_MENSAGEM = {
   caiu: "caiu",
   robo_parado: "robo_parado",
   sem_comprar: "stopped_buying",
+  sem_verba: "sem_verba",
 };
 
 // Cartão de tráfego (01/12/2026, Nelson: "direcionar sem perder tempo"): por quê, a causa que o
@@ -66,38 +67,29 @@ function BlocoTrafego({ t }) {
 }
 
 // Outro cartão aberto da MESMA unidade, mostrado dentro deste (juntarPorUnidade, 18/11/2026):
-// título, descrição quando aberto, e Registrar/Concluir que gravam no cartão dele.
-function ExtraDoCartao({ extra, nome, aberto, onMudou, phone }) {
-  const [registrar, setRegistrar] = useState(false);
+// uma linha com o título e o Concluir (04/12/2026: sem Registrar próprio; o Registrar do cartão
+// remarca todos os da unidade desde 01/12 e o de dentro teve 2 cliques em 60 dias).
+function ExtraDoCartao({ extra, aberto, onMudou, phone }) {
   const [modo, setModo] = useState(null);
   const ev = (n, d) => registrarEvento(n, { detalhe: ["extra", d].filter(Boolean).join("|") });
   const trafego = lerCartaoTrafego(extra);
   const linkTrafego = trafego && phone ? getWhatsAppLink(phone, trafego.mensagem) : null;
   return (
-    <div className="mt-2 rounded-xl border border-surface-line bg-surface/50 px-3 py-2">
-      <p className="text-sm font-semibold text-ink">
-        {extra.title || "Outro cartão"}
-        {extra.lane === "estacionado" && <span className="font-normal text-ink-3"> · estacionado</span>}
-      </p>
-      {aberto && trafego && <BlocoTrafego t={trafego} />}
-      {aberto && !trafego && extra.description && <p className="mt-0.5 line-clamp-3 text-sm text-ink-3">{extra.description}</p>}
-      <div className="mt-1 flex flex-wrap gap-3">
+    <div className="mt-1.5 border-l-2 border-surface-line pl-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-ink-2">
+          {extra.title || "Outro cartão"}
+          {extra.lane === "estacionado" && <span className="text-ink-3"> · estacionado</span>}
+        </p>
         {aberto && linkTrafego && (
           <a href={safeHref(linkTrafego)} target="_blank" rel="noopener noreferrer" className={LINK_ACAO} onClick={() => ev("mural_whatsapp", "trafego")}>
             WhatsApp com esta mensagem
           </a>
         )}
-        <button type="button" className={LINK_ACAO} onClick={() => { ev("mural_registrar_aberto"); setRegistrar(true); }}>Registrar</button>
-        <button type="button" className={LINK_ACAO} onClick={() => { ev("mural_concluir_aberto"); setModo("concluir"); }}>Concluir</button>
+        <button type="button" className={`${LINK_ACAO} shrink-0`} onClick={() => { ev("mural_concluir_aberto"); setModo("concluir"); }}>Concluir</button>
       </div>
-      <RegistrarSheet
-        open={registrar}
-        onOpenChange={setRegistrar}
-        franchiseId={extra.franchise_id}
-        taskId={extra.id}
-        nomeUnidade={nome}
-        onSalvo={() => { ev("mural_registrado"); toast.success("Conversa registrada."); onMudou?.(); }}
-      />
+      {aberto && trafego && <BlocoTrafego t={trafego} />}
+      {aberto && !trafego && extra.description && <p className="mt-0.5 line-clamp-3 text-sm text-ink-3">{extra.description}</p>}
       <CartaoAcoesDialog
         modo={modo}
         open={!!modo}
@@ -125,6 +117,9 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
   const trafego = lerCartaoTrafego(card);
   const motivo = trafego ? "trafego" : motivoDoCartao(card);
   const chipMotivo = trafego ? "Tráfego" : MOTIVO_LABEL[motivo] || null;
+  // 04/12/2026: a verba não paga aparece em todo cartão da unidade, não só no de motivo "Sem verba"
+  // (um cartão por unidade: quem já tem cartão aberto não ganha outro). Vem dos alarmes vivos.
+  const verbaPendente = motivo !== "sem_verba" && (card.alarms || []).some((a) => String(a).startsWith("Verba de") && !String(a).includes("(tem acordo)"));
   const hoje = linhaHoje(card);
   const risco = linhaRisco(card);
   const ligar = !["resolvidos", "com_nelson"].includes(lane) && precisaLigar(card);
@@ -139,6 +134,8 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
     nome: card.owner_name,
     franchiseName: card.franchise_name,
     dias: card.days_since_last_sale,
+    // mês da verba: o Mural não traz; o do calendário em SP serve (nos últimos 5 dias o alvo é o seguinte, raro aqui)
+    mes: card.marketing_month || new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date()),
   });
   const linkWhats = card.phone ? getWhatsAppLink(card.phone, mensagem) : null;
   const { to: toFicha, state: stateFicha } = linkFicha(card.franchise_id, {
@@ -170,6 +167,8 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
   const podeIrAoNelson = !somenteLeitura && lane !== "com_nelson";
   const abrirAcao = (modo) => { evento(`mural_${modo}_aberto`); setModoAcao(modo); };
   const acoes = [
+    linkWhats && !trafego && { label: "WhatsApp da franqueada", icon: "chat", onClick: () => { evento("mural_whatsapp"); window.open(safeHref(linkWhats), "_blank", "noopener"); } },
+    podeIrAoNelson && { label: "Vai para o Nelson", icon: "arrow_forward", onClick: () => abrirAcao("nelson") },
     !somenteLeitura && { label: "Concluir", icon: "check_circle", onClick: () => abrirAcao("concluir") },
     !somenteLeitura && lane !== "estacionado" && { label: "Estacionar (pausar até uma data)", icon: "schedule", onClick: () => abrirAcao("estacionar") },
     lane === "estacionado" && { label: "Retomar agora", icon: "play_circle", onClick: retomar },
@@ -200,6 +199,11 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
               {chipMotivo}
             </span>
           )}
+          {verbaPendente && !somenteLeitura && (
+            <span className={`min-h-6 shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${motivoChipClasse("sem_verba")}`}>
+              Sem verba
+            </span>
+          )}
           <button
             type="button"
             onClick={() => { if (!aberto) evento("mural_cartao_aberto"); setAbertoAqui(!aberto); }}
@@ -213,13 +217,10 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
       </div>
 
       {!aberto && trafego && card.title && <p className="mt-0.5 line-clamp-2 text-sm font-semibold text-ink">{card.title}</p>}
-      {!aberto && !trafego && linhaCurta(card) && (
-        <p className="mt-0.5 line-clamp-1 text-sm text-ink-2">{hoje && card.motive_evidence ? "Abriu: " : ""}{linhaCurta(card)}</p>
+      {!aberto && !trafego && (hoje || linhaCurta(card)) && (
+        <p className="mt-0.5 line-clamp-1 text-sm font-semibold text-ink">{hoje || linhaCurta(card)}</p>
       )}
-      {!aberto && !trafego && temUnidade && ehManual && card.top_motivo_texto && card.title && (
-        <p className="mt-0.5 line-clamp-1 text-sm text-ink-3">Cartão: {card.title}</p>
-      )}
-      {hoje && <p className={`${aberto ? "mt-1" : "mt-0.5"} line-clamp-2 text-sm font-semibold text-ink`}>{hoje}</p>}
+      {aberto && hoje && <p className="mt-1 line-clamp-2 text-sm font-semibold text-ink">{hoje}</p>}
       {risco && !somenteLeitura && <p className="mt-0.5 text-sm font-semibold text-err">{risco}</p>}
       {!aberto && acordoNelson && <p className="mt-0.5 line-clamp-2 text-sm text-ink-3">{acordoNelson}</p>}
       {!aberto && lane === "esperando" && card.next_at && <p className="mt-0.5 text-sm font-semibold text-ink-2">{rotuloVoltaEm(card.next_at)}</p>}
@@ -257,55 +258,46 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
       </>)}
 
       {(card.extras || []).map((x) => (
-        <ExtraDoCartao key={x.id} extra={x} nome={nome} aberto={aberto} onMudou={onMudou} phone={card.phone} />
+        <ExtraDoCartao key={x.id} extra={x} aberto={aberto} onMudou={onMudou} phone={card.phone} />
       ))}
 
       {!somenteLeitura && (
-        <div className={`${aberto ? "mt-3" : "mt-2"} grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center`}>
-          {linkWhats ? (
+        <div className={`${aberto ? "mt-3" : "mt-2"} flex flex-wrap items-center gap-2`}>
+          {trafego && linkWhats && (
             <a
               href={safeHref(linkWhats)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => evento("mural_whatsapp")}
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-ok-ink px-3 text-sm font-semibold text-white hover:bg-ok-ink/90 sm:px-4"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-ok-ink px-3 text-sm font-semibold text-white hover:bg-ok-ink/90"
             >
               <MaterialIcon icon="chat" size={18} aria-hidden="true" />
-              <span className="sm:hidden">WhatsApp</span>
-              <span className="hidden sm:inline">Chamar no WhatsApp</span>
+              WhatsApp com a mensagem
             </a>
-          ) : temUnidade ? (
-            <Link to={toFicha} state={stateFicha} className={LINK_ACAO}>
-              Cadastrar telefone →
-            </Link>
-          ) : null}
+          )}
           <button
             type="button"
             onClick={() => { evento("mural_registrar_aberto"); setRegistrarAberto(true); }}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-surface-line bg-white px-3 text-sm font-semibold text-ink-2 hover:bg-surface sm:px-4"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
           >
             <MaterialIcon icon="edit" size={18} aria-hidden="true" />
             Registrar
           </button>
-          {podeIrAoNelson && (
-            <button
-              type="button"
-              onClick={() => abrirAcao("nelson")}
-              className="col-span-2 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-surface-line bg-white px-3 text-sm font-semibold text-ink-2 hover:bg-surface sm:col-span-1 sm:px-4"
+          {temUnidade && (
+            <Link
+              to={toFicha}
+              state={stateFicha}
+              onClick={() => evento("mural_ficha_aberta", "botao")}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-surface-line bg-white px-3 text-sm font-semibold text-ink-2 hover:bg-surface"
             >
-              <MaterialIcon icon="arrow_forward" size={18} aria-hidden="true" />
-              Vai para o Nelson
-            </button>
+              <MaterialIcon icon="storefront" size={18} aria-hidden="true" />
+              Ficha
+            </Link>
           )}
-          {aberto && acoes.length > 0 && <MaisAcoesMenu actions={acoes} />}
-        </div>
-      )}
-
-      {aberto && temUnidade && (
-        <div className="mt-2">
-          <Link to={toFicha} state={stateFicha} onClick={() => evento("mural_ficha_aberta", "link")} className={LINK_ACAO}>
-            Abrir ficha →
-          </Link>
+          {!temUnidade || card.phone ? null : (
+            <Link to={toFicha} state={stateFicha} className={LINK_ACAO}>Cadastrar telefone →</Link>
+          )}
+          {acoes.length > 0 && <MaisAcoesMenu actions={acoes} rotulo="Mais" />}
         </div>
       )}
 
