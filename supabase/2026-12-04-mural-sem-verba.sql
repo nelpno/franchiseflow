@@ -89,8 +89,7 @@ d as (
               then to_char(x.hoje + interval '1 month', 'YYYY-MM')
               else to_char(x.hoje, 'YYYY-MM') end as mkt_alvo,
          (array['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'])
-           [case when extract(day from x.hoje) > extract(day from (date_trunc('month', x.hoje) + interval '1 month - 1 day')) - 5
-                 then extract(month from x.hoje + interval '1 month') else extract(month from x.hoje) end] as mkt_alvo_nome
+           [extract(month from x.hoje)] as mkt_alvo_nome  -- mês corrente: quem não pagou nem ele deve ele (revisão 04/12)
   from (select public.cs_hoje() as hoje, public.cs_agora() as agora) x
 ),
 fr as (
