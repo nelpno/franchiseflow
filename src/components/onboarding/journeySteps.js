@@ -11,7 +11,7 @@
 // deste conteúdo estático. Este arquivo é só dado — zero lógica.
 //
 // Cada tarefa: { id, tipo: 'auto'|'dica'|'material'|'confirmacao', titulo, texto, destinos }.
-// destinos: [{ tipo: 'app'|'drive'|'video'|'acao', href?, acao?, rotulo }].
+// destinos: [{ tipo: 'app'|'drive'|'video'|'pdf'|'acao', href?, acao?, rotulo }].
 // tipo 'auto' e 'confirmacao' contam para o progresso do passo; 'dica' e 'material' não
 // (são conteúdo de apoio, sem sinal próprio).
 
@@ -289,16 +289,18 @@ export const JOURNEY_STEPS = [
         id: "sacolas",
         tipo: "material",
         titulo: "Sacolas e embalagens",
-        resumo: "Sacola boca de palhaço, 30×40 ou 35×45.",
+        resumo: "Sacola boca de palhaço, 30×40 ou 35×45, com o adesivo da Maxi.",
         texto:
-          "Use sacolas Boca de Palhaço para boa apresentação e segurança dos produtos.\n\n" +
-          "Tamanhos recomendados:\n" +
-          "• 30×40 — pacote com cerca de 350 unidades\n" +
-          "• 35×45 — pacote com cerca de 265 unidades\n\n" +
-          "Você encontra em papelarias, lojas de embalagens ou pela internet. No Drive estão o contato do " +
-          "fornecedor recomendado, o logo para a sacola e fotos de exemplo, e você também pode comprar perto de você.\n\n" +
+          "Use sacolas Boca de Palhaço, 30×40 ou 35×45. A cor e o modelo ficam por sua conta.\n\n" +
+          "Compre aos poucos, no Mercado Livre ou numa loja de embalagens da sua cidade, para não " +
+          "ficar com muito volume parado. No Drive estão fotos de exemplo e o contato de um fornecedor, se preferir.\n\n" +
+          "Adesivo \"Seu pedido chegou!\": imprima o modelo pronto em papel adesivo (9 por folha A4), " +
+          "cole na sacola e escreva o nome do cliente no espaço branco.\n\n" +
           "Dica: coloque um panfleto ou cartão de visita na sacola — gera indicações!",
-        destinos: [{ tipo: "drive", href: DRIVE_SACOLA, rotulo: "Ver modelo, logo e fornecedor" }],
+        destinos: [
+          { tipo: "pdf", href: "/materiais/adesivo-seu-pedido-chegou.pdf", rotulo: "Baixar o adesivo" },
+          { tipo: "drive", href: DRIVE_SACOLA, rotulo: "Ver exemplos e fornecedor" },
+        ],
       },
       {
         id: "produtos",
