@@ -140,6 +140,7 @@ export default function ReviewSummary({ formData, onGoToStep }) {
           ...(hasPickup
             ? [
                 { label: "Tipo", value: formData.pickup_is_store ? "Loja / ponto físico" : "Retirada simples" },
+                ...(formData.pickup_is_store ? [{ label: "Vir sem pedir antes", value: formData.pickup_walk_in ? "Sim" : "Não" }] : []),
                 { label: "Hora combinada", value: formData.pickup_requires_scheduling !== false ? "Sim" : "Não" },
                 { label: "Paga", value: formData.pickup_pay_on_pickup ? "Na hora da retirada" : "Antes, para reservar (Pix)" },
                 { label: "Pix no cardápio", value: formData.pix_no_cardapio ? "Sim" : "Não" },

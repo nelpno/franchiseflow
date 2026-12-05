@@ -67,6 +67,7 @@ const initialFormData = {
   has_pickup: false,
   pickup_requires_scheduling: true,
   pickup_is_store: false,
+  pickup_walk_in: false,
   pickup_address: '',
   accepts_reservation_without_payment: false,
   pix_on_delivery: false,
@@ -192,6 +193,8 @@ function buildDbPayload(form) {
     finalData.has_custom_pickup_hours = false;
     finalData.pickup_schedule = [];
   }
+  // "Vir comprar sem pedir antes" só existe em loja
+  if (!finalData.pickup_is_store) finalData.pickup_walk_in = false;
   // Instagram: só o usuário (sem @ nem URL); o robô monta o link instagram.com/<usuário> na confirmação
   finalData.social_media_links = { ...(dbFields.social_media_links || {}), instagram: normalizarInstagram(dbFields.social_media_links?.instagram) };
   // Horário especial: vencido (até < hoje) sai ao salvar; "vale" vira ambos quando só há uma modalidade
@@ -459,6 +462,7 @@ function FranchiseSettingsContent() {
       has_custom_pickup_hours: config.has_custom_pickup_hours ?? false,
       pickup_requires_scheduling: config.pickup_requires_scheduling ?? true,
       pickup_is_store: config.pickup_is_store ?? false,
+      pickup_walk_in: config.pickup_walk_in ?? false,
       pickup_address: config.pickup_address || '',
       accepts_reservation_without_payment: config.accepts_reservation_without_payment ?? false,
       pix_on_delivery: config.pix_on_delivery ?? false,
@@ -1235,9 +1239,19 @@ function FranchiseSettingsContent() {
                     <RadioCards
                       options={PICKUP_TYPES}
                       value={formData.pickup_is_store ? 'store' : 'simple'}
-                      onChange={(val) => handleInputChange('pickup_is_store', val === 'store')}
+                      onChange={(val) => aplicarCampos(val === 'store' ? { pickup_is_store: true } : { pickup_is_store: false, pickup_walk_in: false })}
                     />
                   </div>
+                  {/* Pedido da Nathallie (São Miguel, 05/12/2026): cliente mais velho acha golpe pedir antes e desiste. Só loja; padrão desligado. */}
+                  {formData.pickup_is_store && (
+                    <ToggleCard
+                      icon="storefront"
+                      label="Cliente pode vir comprar sem pedir antes"
+                      description="O robô diz que o cliente pode vir no horário e escolher o que tiver. Ele oferece separar pelo WhatsApp para garantir o sabor."
+                      checked={formData.pickup_walk_in ?? false}
+                      onChange={(val) => handleInputChange('pickup_walk_in', val)}
+                    />
+                  )}
                   <ToggleCard
                     icon="calendar_clock"
                     label="Só com hora combinada"

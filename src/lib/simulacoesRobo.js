@@ -246,6 +246,8 @@ export function montarSimulacoes(form, hoje) {
     partes.push(form?.pickup_requires_scheduling !== false
       ? `Pode buscar sim, com horário combinado aqui pelo WhatsApp${onde}.`
       : `Pode buscar sim, é só vir no horário${onde}.`);
+    // Loja com "vir sem pedir antes" (pickup_walk_in, 05/12/2026)
+    if (form?.pickup_is_store && form?.pickup_walk_in) partes.push("Se preferir, pode vir direto no horário da loja e escolher na hora o que tiver; para garantir um sabor, separo pra você aqui.");
   } else if (temEntrega) {
     partes.push("Por enquanto a gente só faz entrega.");
   }
