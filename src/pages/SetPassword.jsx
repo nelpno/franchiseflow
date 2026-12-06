@@ -58,9 +58,15 @@ export default function SetPassword() {
     setIsLoading(true);
     try {
       const { error } = await supabase.auth.updateUser({ password, data: { password_set: true } });
-      if (error) throw error;
+      // Digitou a senha que já tem (Sertãozinho, 06/12/2026: link velho do e-mail caiu aqui com a
+      // sessão ainda viva, e o 422 "same_password" prendia na tela). A senha está certa: segue.
+      const mesmaSenha = error && (error.code === 'same_password' || /different from the old password/i.test(error.message || ''));
+      if (error && !mesmaSenha) throw error;
 
-      toast.success(isRecovery ? 'Senha redefinida com sucesso!' : 'Senha criada! Boas-vindas à Maxi Massas.');
+      toast.success(
+        mesmaSenha ? 'Essa já é a sua senha. Entrando…'
+          : isRecovery ? 'Senha redefinida com sucesso!' : 'Senha criada! Boas-vindas à Maxi Massas.'
+      );
       clearPasswordSetup();
       sessionStorage.removeItem('password_setup_type');
       // Franqueada de unidade em Primeiros passos cai DIRETO na trilha (29/11/2026): a tela de
