@@ -15,7 +15,7 @@ import ErrorState from "@/components/shared/ErrorState";
 import { PAGINA_LARGA, CHIP, CHIP_ATIVO, CHIP_INATIVO, H3_CARTAO } from "@/components/shared/adminUi";
 import { getCsMural } from "@/entities/csMural";
 import { getFranchiseHealthCache } from "@/entities/all";
-import { agruparPorRaia, agruparPorMotivo, RAIAS, FALAR_HOJE_VISIVEIS } from "@/lib/csMural";
+import { agruparPorRaia, agruparPorMotivo, cartoesEmFoco, raiaDoCartao, RAIAS, FALAR_HOJE_VISIVEIS } from "@/lib/csMural";
 import { registrarEvento } from "@/lib/telemetria";
 import { contarFiltros } from "@/lib/networkOverview";
 import { useAdminNetworkOverview } from "@/hooks/useAdminNetworkOverview";
@@ -166,6 +166,40 @@ function BlocoPequeno({ titulo, cards, lane, onMudou, compacto }) {
   );
 }
 
+// Mural aberto pela ficha da unidade (?task= ou ?unidade=): só os cartões dela, abertos,
+// sem o resto da rede (Celso, 07/12/2026: "Abrir o cartão" voltava ao Mural inteiro).
+function Foco({ cards, porTarefa, nomeUnidade, onSair, onMudou }) {
+  const nome = cards[0]?.franchise_name || nomeUnidade;
+  const titulo = porTarefa ? "Cartão" : "Cartões";
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className={H3_CARTAO}>{nome ? `${titulo} de ${nome}` : titulo}</h2>
+        <button
+          type="button"
+          onClick={onSair}
+          className="inline-flex min-h-10 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-brand-dark hover:bg-surface"
+        >
+          Ver o Mural inteiro <MaterialIcon icon="arrow_forward" size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {cards.length === 0 ? (
+        <div className="rounded-2xl border border-surface-line bg-white px-4 py-6 text-center text-sm text-ink-3">
+          {porTarefa
+            ? "Esse cartão não está mais no Mural (resolvido há mais de 30 dias)."
+            : "Nenhum cartão desta unidade no Mural (resolvidos só dos últimos 30 dias)."}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+          {cards.map((c) => (
+            <MuralCard key={c.id} card={c} lane={raiaDoCartao(c)} onMudou={onMudou} compacto={false} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 const VAZIO_TEXTO = {
   falar_hoje: "Ninguém para falar hoje.",
   esperando: "Ninguém esperando resposta.",
@@ -224,6 +258,17 @@ export default function CustomerSuccess() {
     setSearchParams(next, { replace: true });
   };
 
+  const taskFoco = searchParams.get("task");
+  const unidadeFoco = searchParams.get("unidade");
+  const foco = cartoesEmFoco(mural?.cards, { task: taskFoco, unidade: unidadeFoco });
+  const sairDoFoco = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("task");
+    next.delete("unidade");
+    setSearchParams(next);
+  };
+  const nomeUnidadeFoco = unidadeFoco ? franchisesForAdd.find((f) => f.franchise_id === unidadeFoco)?.franchise_name : null;
+
   const grupos = agruparPorRaia(mural?.cards);
   // 04/12/2026: conta unidades como a raia (o counts do banco conta cartões: dizia 50 com 29 na raia)
   const contagemHoje = grupos.falar_hoje.length;
@@ -259,6 +304,8 @@ export default function CustomerSuccess() {
         </div>
       ) : error ? (
         <ErrorState texto={error} onTentarNovamente={load} cartao />
+      ) : foco ? (
+        <Foco cards={foco} porTarefa={!!taskFoco} nomeUnidade={nomeUnidadeFoco} onSair={sairDoFoco} onMudou={reload} />
       ) : !mural || (mural.cards || []).length === 0 ? (
         <EmptyState icone="task_alt" titulo="Ninguém para falar hoje" texto="Sem cartão aberto no momento." cartao />
       ) : (

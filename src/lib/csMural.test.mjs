@@ -27,6 +27,8 @@ import {
   SEM_RESPOSTA_LIGAR,
   FALAR_HOJE_VISIVEIS,
   lerCartaoTrafego,
+  cartoesEmFoco,
+  raiaDoCartao,
 } from "./csMural.js";
 import { formatBRLInteger } from "./formatters.js";
 
@@ -365,6 +367,23 @@ test("agruparPorRaia: manual criado hoje sobe ao topo de Falar hoje (Celso 04/12
   ], agora);
   assert.deepEqual(g.falar_hoje.map((c) => c.id), ["novo", "auto_e", "risco", "ontem", "noite"]);
   assert.deepEqual(g.esperando.map((c) => c.id), ["esp"]);
+});
+
+test("cartoesEmFoco: ?task abre só o cartão, ?unidade todos da unidade (Celso 07/12)", () => {
+  const cards = [
+    { id: "a1", franchise_id: "araras", lane: "esperando", created_at: "2026-12-03T17:40:00Z" },
+    { id: "a0", franchise_id: "araras", lane: "resolvidos", created_at: "2026-10-07T11:15:00Z" },
+    { id: "b1", franchise_id: "maua", lane: "falar_hoje", source: "auto", created_at: "2026-11-01T11:00:00Z" },
+    { id: "b2", franchise_id: "maua", lane: "esperando", source: "manual", created_at: "2026-12-01T11:00:00Z" },
+  ];
+  assert.equal(cartoesEmFoco(cards, {}), null);
+  assert.deepEqual(cartoesEmFoco(cards, { task: "a1" }).map((c) => c.id), ["a1"]);
+  // o cartão pedido foi juntado no de outra raia: abre o principal que o tem
+  assert.deepEqual(cartoesEmFoco(cards, { task: "b2" }).map((c) => c.id), ["b1"]);
+  assert.deepEqual(cartoesEmFoco(cards, { unidade: "araras" }).map((c) => c.id), ["a1", "a0"]);
+  assert.deepEqual(cartoesEmFoco(cards, { task: "sumiu" }), []);
+  assert.equal(raiaDoCartao({ lane: "esperando" }), "esperando");
+  assert.equal(raiaDoCartao({ lane: "resolvidos", closed_reason: "resolveu_sozinho" }), "resolvidos");
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);

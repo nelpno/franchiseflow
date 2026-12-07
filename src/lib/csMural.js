@@ -93,6 +93,22 @@ export function agruparPorRaia(cards, agora = new Date()) {
   return porRaia;
 }
 
+// Mural aberto a partir da ficha da unidade (Celso, 07/12/2026: "Abrir o cartão" voltava ao Mural
+// inteiro). `?task=<id>` mostra só esse cartão (ou o cartão juntado que o tem nos `extras`);
+// `?unidade=<evo>` mostra todos os cartões da unidade, abertos e resolvidos. Sem nenhum: null.
+export function cartoesEmFoco(cards, { task, unidade } = {}) {
+  if (!task && !unidade) return null;
+  return juntarPorUnidade(cards).filter((c) =>
+    task
+      ? c.id === task || (c.extras || []).some((x) => x.id === task)
+      : c.franchise_id === unidade);
+}
+
+// Raia em que o cartão aparece no foco (resolveu sozinho entra como resolvido: só leitura).
+export function raiaDoCartao(c) {
+  return c?.lane === "resolvidos" || !c?.lane ? "resolvidos" : c.lane;
+}
+
 // Um cartão por unidade (Celso, 18/11/2026: "tem cartões duplicados"). Unidade com 2+ cartões
 // ABERTOS (ex.: o automático "Cuidar da…" + o pedido "Oferecer o cardápio digital") vira um só:
 // fica o da raia mais urgente (empate: o automático, depois o mais antigo) e os outros entram
