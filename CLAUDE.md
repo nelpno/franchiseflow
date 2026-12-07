@@ -8,7 +8,7 @@
 npm run dev     # Vite :5173 — no Windows/OneDrive NÃO imprime o banner, mas sobe
 npm run build   # só imprime `> vite build`: confiar em EXIT=0 + timestamp de dist/index.html (~10-20 s)
 npm run lint:undef   # antes de deployar: o `npm run lint` tem no-undef DESLIGADO (símbolo não importado = tela branca)
-npm run icons:check  # ícone fora do subset aparece como PALAVRA na tela
+npm run icons:check  # ícone fora do subset aparece como PALAVRA na tela; qualquer string entre aspas com nome de ícone ("task") reprova
 node src/lib/financialCalcs.test.mjs   # dinheiro (DRE, taxa repassada × absorvida)
 node src/lib/franchiseUtils.test.mjs   # multi-unidade
 npm run test:unit   # para no 1º que falha. Todos um a um: for f in $(grep -o 'node [^ &"]*' package.json | awk '{print $2}'); do node "$f" >/dev/null 2>&1 || echo "FALHA $f"; done
