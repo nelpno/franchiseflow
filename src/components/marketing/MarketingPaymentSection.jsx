@@ -73,10 +73,14 @@ function fotoParaJpeg(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
-    img.onload = () => {
+    // celular com pouca memória pode travar no decode/canvas: desiste em 15 s
+    const limite = setTimeout(() => { URL.revokeObjectURL(url); reject(new Error("tempo")); }, 15000);
+    const ok = (f) => { clearTimeout(limite); resolve(f); };
+    const falha = (m) => { clearTimeout(limite); reject(new Error(m)); };
+    img.onload = () => { try {
       URL.revokeObjectURL(url);
       let { width, height } = img;
-      if (!width || !height) return reject(new Error("imagem vazia"));
+      if (!width || !height) return falha("imagem vazia");
       const k = Math.min(1, LADO_MAX / Math.max(width, height));
       width = Math.round(width * k);
       height = Math.round(height * k);
@@ -84,16 +88,17 @@ function fotoParaJpeg(file) {
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d");
+      if (!ctx) return falha("sem canvas");
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
       canvas.toBlob(
-        (b) => (b ? resolve(new File([b], "comprovante.jpg", { type: "image/jpeg" })) : reject(new Error("toBlob vazio"))),
+        (b) => (b ? ok(new File([b], "comprovante.jpg", { type: "image/jpeg" })) : falha("toBlob vazio")),
         "image/jpeg",
         0.85
       );
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("não abriu a imagem")); };
+    } catch (err) { falha(err?.message || "canvas"); } };
+    img.onerror = () => { URL.revokeObjectURL(url); falha("não abriu a imagem"); };
     img.src = url;
   });
 }
@@ -184,33 +189,42 @@ export default function MarketingPaymentSection() {
     monthOptions.find((m) => m.value === selectedMonth)?.label || selectedMonth
   );
 
+  // Escolha em andamento: conversão que termina depois de Cancelar/trocar de modo ou de
+  // outra escolha mais nova é descartada (limparArquivo e cada escolha avançam o contador).
+  const escolhaRef = useRef(0);
+  const [convertendo, setConvertendo] = useState(false);
+  const limparArquivo = () => { escolhaRef.current += 1; setConvertendo(false); setFile(null); };
+
   const handleFileChange = async (e) => {
     const selected = e.target.files?.[0];
+    if (!selected) return;
     e.target.value = ""; // escolher o mesmo arquivo de novo dispara o onChange
-    if (!selected) {
-      registrarEvento("comprovante_sem_arquivo");
-      return;
-    }
+    const minha = ++escolhaRef.current;
     const resumo = resumoArquivo(selected);
     registrarEvento("comprovante_escolhido", { detalhe: resumo });
 
     let pronto = selected;
+    let convFalhou = "";
     if (pareceImagem(selected)) {
+      setConvertendo(true);
       try {
         pronto = await fotoParaJpeg(selected);
       } catch (err) {
         // não abriu no navegador (ex.: HEIC no Android): segue com o original se ele já serve
-        registrarEvento("comprovante_conversao_falhou", { detalhe: `${resumo} ${err?.message || ""}` });
+        convFalhou = err?.message || "erro";
+        registrarEvento("comprovante_conversao_falhou", { detalhe: `${convFalhou} | ${resumo}` });
         pronto = selected;
       }
+      if (minha !== escolhaRef.current) return;
+      setConvertendo(false);
     }
     if (!tipoDoArquivo(pronto)) {
-      registrarEvento("comprovante_recusado", { detalhe: `formato ${resumo}` });
+      registrarEvento("comprovante_recusado", { detalhe: `formato${convFalhou ? " conv-falhou" : ""} | ${resumo}` });
       toast.error("Não consegui abrir esse arquivo. Tire um print da tela do comprovante e anexe o print.");
       return;
     }
     if (pronto.size > MAX_FILE_SIZE) {
-      registrarEvento("comprovante_recusado", { detalhe: `tamanho ${resumo}` });
+      registrarEvento("comprovante_recusado", { detalhe: `tamanho | ${resumo}` });
       toast.error("Arquivo muito grande (máx. 5 MB). Tire um print da tela do comprovante e anexe o print.");
       return;
     }
@@ -261,14 +275,14 @@ export default function MarketingPaymentSection() {
       await MarketingPayment.update(currentPayment.id, { proof_url: urlData.publicUrl });
 
       toast.success("Comprovante anexado!");
-      setFile(null);
+      limparArquivo();
       setAttachOnly(false);
       await loadPayments();
 
       // Notificação por RPC removida (26/09/2026): "Pendências" na home do admin
       // (get_admin_pending_counts) substitui as notificações de pedido/pagamento.
     } catch (err) {
-      registrarEvento("comprovante_upload_erro", { detalhe: `${resumoArquivo(file)} ${err?.message || ""}` });
+      registrarEvento("comprovante_upload_erro", { detalhe: `${err?.message || "erro"} | ${resumoArquivo(file)}` });
       toast.error(safeErrorMessage(err, "Não foi possível anexar o comprovante."));
     } finally {
       setSubmitting(false);
@@ -321,7 +335,7 @@ export default function MarketingPaymentSection() {
 
       toast.success(extraMode ? "Valor adicional registrado!" : "Pagamento registrado!");
       setAmount("");
-      setFile(null);
+      limparArquivo();
       setEditMode(false);
       setExtraMode(false);
       await loadPayments();
@@ -330,7 +344,7 @@ export default function MarketingPaymentSection() {
       // (get_admin_pending_counts) substitui as notificações de pedido/pagamento.
     } catch (err) {
       console.error("Erro ao registrar pagamento:", err);
-      registrarEvento("comprovante_upload_erro", { detalhe: `${file ? resumoArquivo(file) : "sem arquivo"} ${err?.message || ""}` });
+      registrarEvento("comprovante_upload_erro", { detalhe: `${err?.message || "erro"} | ${file ? resumoArquivo(file) : "sem arquivo"}` });
       toast.error(
         err instanceof TypeError
           ? "Falha de conexão. Verifique sua internet e tente novamente."
@@ -372,7 +386,7 @@ export default function MarketingPaymentSection() {
               setAttachOnly(false);
               setEditMode(false);
               setExtraMode(false);
-              setFile(null);
+              limparArquivo();
               setAmount("");
             }}
           >
@@ -476,7 +490,7 @@ export default function MarketingPaymentSection() {
                   size="sm"
                   variant="outline"
                   className="h-8 text-xs"
-                  onClick={() => { setEditMode(true); setAmount(String(currentPayment.amount)); setFile(null); }}
+                  onClick={() => { setEditMode(true); setAmount(String(currentPayment.amount)); limparArquivo(); }}
                 >
                   <MaterialIcon icon={currentPayment.proof_url ? "edit" : "attach_file"} size={14} className="mr-1" />
                   {currentPayment.proof_url ? "Editar / trocar comprovante" : "Anexar comprovante"}
@@ -498,7 +512,7 @@ export default function MarketingPaymentSection() {
                   size="sm"
                   variant="outline"
                   className="h-8 text-xs"
-                  onClick={() => { setAttachOnly(true); setFile(null); }}
+                  onClick={() => { setAttachOnly(true); limparArquivo(); }}
                 >
                   <MaterialIcon icon="attach_file" size={14} className="mr-1" />
                   Anexar comprovante
@@ -539,7 +553,7 @@ export default function MarketingPaymentSection() {
                 size="sm"
                 variant="ghost"
                 className="mt-2 h-8 text-xs text-brand"
-                onClick={() => { setExtraMode(true); setAmount(""); setFile(null); }}
+                onClick={() => { setExtraMode(true); setAmount(""); limparArquivo(); }}
               >
                 <MaterialIcon icon="add" size={14} className="mr-1" />
                 Mandar valor adicional
@@ -562,7 +576,7 @@ export default function MarketingPaymentSection() {
               <Label className="text-xs text-ink-2">Comprovante do PIX</Label>
               <label className="flex items-center gap-1.5 h-9 px-3 border border-dashed border-ink-4 rounded-md cursor-pointer hover:bg-surface text-xs text-ink-2 mt-0.5">
                 <MaterialIcon icon="attach_file" size={14} />
-                <span className="truncate">{file ? file.name : "Escolher arquivo"}</span>
+                <span className="truncate">{convertendo ? "Preparando…" : file ? file.name : "Escolher arquivo"}</span>
                 <input
                   type="file"
                   accept={ACCEPT_COMPROVANTE}
@@ -575,7 +589,7 @@ export default function MarketingPaymentSection() {
             <div className="flex gap-2">
               <Button
                 onClick={handleAttachOnly}
-                disabled={submitting || !file}
+                disabled={submitting || convertendo || !file}
                 className="flex-1 h-9 bg-brand hover:bg-brand-dark text-white text-sm font-medium"
               >
                 {submitting ? (
@@ -591,7 +605,7 @@ export default function MarketingPaymentSection() {
                 variant="outline"
                 size="sm"
                 className="h-9 text-xs"
-                onClick={() => { setAttachOnly(false); setFile(null); }}
+                onClick={() => { setAttachOnly(false); limparArquivo(); }}
               >
                 Cancelar
               </Button>
@@ -624,7 +638,7 @@ export default function MarketingPaymentSection() {
                 <Label className="text-xs text-ink-2">Comprovante do PIX</Label>
                 <label className="flex items-center gap-1.5 h-9 px-3 border border-dashed border-ink-4 rounded-md cursor-pointer hover:bg-surface text-xs text-ink-2 mt-0.5">
                   <MaterialIcon icon="attach_file" size={14} />
-                  <span className="truncate">{file ? file.name : "Anexar"}</span>
+                  <span className="truncate">{convertendo ? "Preparando…" : file ? file.name : "Anexar"}</span>
                   <input
                     type="file"
                     accept={ACCEPT_COMPROVANTE}
@@ -643,7 +657,7 @@ export default function MarketingPaymentSection() {
             <div className="flex gap-2">
               <Button
                 onClick={handleRegisterClick}
-                disabled={submitting}
+                disabled={submitting || convertendo}
                 className="flex-1 h-9 bg-brand hover:bg-brand-dark text-white text-sm font-medium"
               >
                 {submitting ? (
@@ -660,7 +674,7 @@ export default function MarketingPaymentSection() {
                   variant="outline"
                   size="sm"
                   className="h-9 text-xs"
-                  onClick={() => { setEditMode(false); setExtraMode(false); setAmount(""); setFile(null); }}
+                  onClick={() => { setEditMode(false); setExtraMode(false); setAmount(""); limparArquivo(); }}
                 >
                   Cancelar
                 </Button>
