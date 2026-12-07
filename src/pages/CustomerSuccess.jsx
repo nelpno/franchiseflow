@@ -171,6 +171,8 @@ function BlocoPequeno({ titulo, cards, lane, onMudou, compacto }) {
 function Foco({ cards, porTarefa, nomeUnidade, onSair, onMudou }) {
   const nome = cards[0]?.franchise_name || nomeUnidade;
   const titulo = porTarefa ? "Cartão" : "Cartões";
+  const abertos = cards.filter((c) => raiaDoCartao(c) !== "resolvidos");
+  const resolvidos = cards.filter((c) => raiaDoCartao(c) === "resolvidos");
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -183,18 +185,28 @@ function Foco({ cards, porTarefa, nomeUnidade, onSair, onMudou }) {
           Ver o Mural inteiro <MaterialIcon icon="arrow_forward" size={18} aria-hidden="true" />
         </button>
       </div>
-      {cards.length === 0 ? (
+      {abertos.length === 0 ? (
         <div className="rounded-2xl border border-surface-line bg-white px-4 py-6 text-center text-sm text-ink-3">
           {porTarefa
-            ? "Esse cartão não está mais no Mural (resolvido há mais de 30 dias)."
-            : "Nenhum cartão desta unidade no Mural (resolvidos só dos últimos 30 dias)."}
+            ? "Esse cartão já foi resolvido."
+            : "Nenhum cartão aberto desta unidade."}
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
-          {cards.map((c) => (
+          {abertos.map((c) => (
             <MuralCard key={c.id} card={c} lane={raiaDoCartao(c)} onMudou={onMudou} compacto={false} />
           ))}
         </div>
+      )}
+      {resolvidos.length > 0 && (
+        <details className="rounded-2xl border border-surface-line bg-white px-4 py-3">
+          <summary className="cursor-pointer text-sm font-semibold text-ink-3">Resolvidos nos últimos 30 dias · {resolvidos.length}</summary>
+          <div className="mt-3 flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+            {resolvidos.map((c) => (
+              <MuralCard key={c.id} card={c} lane="resolvidos" onMudou={onMudou} compacto />
+            ))}
+          </div>
+        </details>
       )}
     </section>
   );
@@ -267,6 +279,20 @@ export default function CustomerSuccess() {
     next.delete("unidade");
     setSearchParams(next);
   };
+  // Celso 07/12 09:48: registrou "resolvido"/"causa conhecida" e o cartão seguiu na tela (o foco
+  // mostrava o cartão já fechado), achou que não tinha ido e concluiu de novo. Agora: o cartão
+  // aberto pela ficha que sai de Falar hoje/Esperando/Com o Nelson leva de volta ao Mural inteiro.
+  const laneInicialRef = useRef({});
+  const cartaoFoco = taskFoco && foco ? foco[0] : null;
+  useEffect(() => {
+    if (!cartaoFoco) return;
+    const antes = laneInicialRef.current[taskFoco];
+    if (antes === undefined) { laneInicialRef.current[taskFoco] = cartaoFoco.lane; return; }
+    const saiu = ["falar_hoje", "esperando", "com_nelson"].includes(antes) && ["resolvidos", "estacionado"].includes(cartaoFoco.lane);
+    if (!saiu) return;
+    sairDoFoco(); // o aviso do Registrar/Concluir já diz para onde o cartão foi
+  }, [cartaoFoco?.lane, taskFoco]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const nomeUnidadeFoco = unidadeFoco ? franchisesForAdd.find((f) => f.franchise_id === unidadeFoco)?.franchise_name : null;
 
   const grupos = agruparPorRaia(mural?.cards);
