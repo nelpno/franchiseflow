@@ -32,6 +32,7 @@ import {
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
 import { formatBRL } from "@/lib/formatters";
+import { registrarEvento } from "@/lib/telemetria";
 
 const BUCKET = "marketing-comprovantes";
 const MIN_AMOUNT = 200;
@@ -49,6 +50,52 @@ function tipoDoArquivo(f) {
   if (ALLOWED_TYPES.includes(f?.type)) return f.type;
   const ext = (f?.name || "").split(".").pop().toLowerCase();
   return TIPO_POR_EXTENSAO[ext] || null;
+}
+
+// 07/12/2026 (Itatiba: "sempre não consigo anexar", nada chegou ao storage e nenhum erro gravado).
+// 1) `accept` com MIME abre galeria/câmera no Android (só extensões abria o gerenciador de arquivos);
+// 2) foto vira JPEG de até 1600 px (foto grande e HEIC do iPhone deixam de ser recusadas);
+// 3) toda escolha/recusa/falha grava em app_eventos com tipo, extensão e tamanho.
+const ACCEPT_COMPROVANTE = "image/*,application/pdf,.pdf";
+const LADO_MAX = 1600;
+
+function resumoArquivo(f) {
+  const ext = (f?.name || "").includes(".") ? f.name.split(".").pop().toLowerCase().slice(0, 8) : "sem-ext";
+  return `${f?.type || "sem-tipo"} ${ext} ${Math.round((f?.size || 0) / 1024)}KB`;
+}
+
+function pareceImagem(f) {
+  if ((f?.type || "").startsWith("image/")) return true;
+  return /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f?.name || "");
+}
+
+function fotoParaJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (!width || !height) return reject(new Error("imagem vazia"));
+      const k = Math.min(1, LADO_MAX / Math.max(width, height));
+      width = Math.round(width * k);
+      height = Math.round(height * k);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (b) => (b ? resolve(new File([b], "comprovante.jpg", { type: "image/jpeg" })) : reject(new Error("toBlob vazio"))),
+        "image/jpeg",
+        0.85
+      );
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("não abriu a imagem")); };
+    img.src = url;
+  });
 }
 
 function getDefaultMonth() {
@@ -137,18 +184,37 @@ export default function MarketingPaymentSection() {
     monthOptions.find((m) => m.value === selectedMonth)?.label || selectedMonth
   );
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const selected = e.target.files?.[0];
-    if (!selected) return;
-    if (!tipoDoArquivo(selected)) {
-      toast.error("Formato aceito: JPG, PNG, WebP ou PDF");
+    e.target.value = ""; // escolher o mesmo arquivo de novo dispara o onChange
+    if (!selected) {
+      registrarEvento("comprovante_sem_arquivo");
       return;
     }
-    if (selected.size > MAX_FILE_SIZE) {
-      toast.error("Arquivo muito grande (max 5MB)");
+    const resumo = resumoArquivo(selected);
+    registrarEvento("comprovante_escolhido", { detalhe: resumo });
+
+    let pronto = selected;
+    if (pareceImagem(selected)) {
+      try {
+        pronto = await fotoParaJpeg(selected);
+      } catch (err) {
+        // não abriu no navegador (ex.: HEIC no Android): segue com o original se ele já serve
+        registrarEvento("comprovante_conversao_falhou", { detalhe: `${resumo} ${err?.message || ""}` });
+        pronto = selected;
+      }
+    }
+    if (!tipoDoArquivo(pronto)) {
+      registrarEvento("comprovante_recusado", { detalhe: `formato ${resumo}` });
+      toast.error("Não consegui abrir esse arquivo. Tire um print da tela do comprovante e anexe o print.");
       return;
     }
-    setFile(selected);
+    if (pronto.size > MAX_FILE_SIZE) {
+      registrarEvento("comprovante_recusado", { detalhe: `tamanho ${resumo}` });
+      toast.error("Arquivo muito grande (máx. 5 MB). Tire um print da tela do comprovante e anexe o print.");
+      return;
+    }
+    setFile(pronto);
   };
 
   // Comprovante faltando = sem arquivo novo E sem comprovante já anexado (edição)
@@ -202,6 +268,7 @@ export default function MarketingPaymentSection() {
       // Notificação por RPC removida (26/09/2026): "Pendências" na home do admin
       // (get_admin_pending_counts) substitui as notificações de pedido/pagamento.
     } catch (err) {
+      registrarEvento("comprovante_upload_erro", { detalhe: `${resumoArquivo(file)} ${err?.message || ""}` });
       toast.error(safeErrorMessage(err, "Não foi possível anexar o comprovante."));
     } finally {
       setSubmitting(false);
@@ -263,6 +330,7 @@ export default function MarketingPaymentSection() {
       // (get_admin_pending_counts) substitui as notificações de pedido/pagamento.
     } catch (err) {
       console.error("Erro ao registrar pagamento:", err);
+      registrarEvento("comprovante_upload_erro", { detalhe: `${file ? resumoArquivo(file) : "sem arquivo"} ${err?.message || ""}` });
       toast.error(
         err instanceof TypeError
           ? "Falha de conexão. Verifique sua internet e tente novamente."
@@ -497,7 +565,7 @@ export default function MarketingPaymentSection() {
                 <span className="truncate">{file ? file.name : "Escolher arquivo"}</span>
                 <input
                   type="file"
-                  accept=".jpg,.jpeg,.png,.webp,.pdf"
+                  accept={ACCEPT_COMPROVANTE}
                   onChange={handleFileChange}
                   className="hidden"
                 />
@@ -559,7 +627,7 @@ export default function MarketingPaymentSection() {
                   <span className="truncate">{file ? file.name : "Anexar"}</span>
                   <input
                     type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    accept={ACCEPT_COMPROVANTE}
                     onChange={handleFileChange}
                     className="hidden"
                   />
