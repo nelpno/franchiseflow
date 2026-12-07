@@ -57,7 +57,7 @@ export const HELP_TIPS = {
   horarioEspecial: {
     titulo: "Horário especial",
     texto:
-      "Para um dia ou período fora do normal: feriado, viagem, evento. Vale só nessas datas: o horário da semana não muda e, depois da data, o especial some sozinho. Fechado: o robô não oferece esse dia, e quem pede para ele recebe outro dia aberto. Horário diferente: naquele dia o robô usa só o horário novo. Vale para entrega, retirada ou as duas. O motivo é opcional: com ele, o robô conta ao cliente por que o horário mudou (feriado, férias, evento externo), para ele saber que é só nessas datas. Não escreva horário em Promoções ativas.",
+      "Para um dia ou período fora do normal: feriado, viagem, evento. Vale só nessas datas: o horário da semana não muda e, depois da data, o especial some sozinho. Fechado: o robô não oferece esse dia, e quem pede para ele recebe outro dia aberto. Horário diferente: nesses dias o robô usa só o horário novo (pode ser um dia ou vários dias seguidos). Vale para entrega, retirada ou as duas. O motivo é opcional: com ele, o robô conta ao cliente por que o horário mudou (feriado, férias, evento externo), para ele saber que é só nessas datas. Não escreva horário em Promoções ativas.",
     exemplo: "Sexta 06/11 com horário diferente das 9h às 15h, motivo Evento externo: nessa sexta o robô diz que fecha às 15h porque a unidade está num evento; na sexta seguinte volta ao normal.",
   },
   // 06/11/2026: a linha vai no texto fixo da confirmação do pedido (EnviaPedidoFechado › Prepare Sale Data), só quando

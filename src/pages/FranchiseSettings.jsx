@@ -27,7 +27,7 @@ import { valesMarcados, mexeuEmVale, normalizarBandeiras } from "@/lib/vales";
 import ComoRoboResponde from "@/components/vendedor/ComoRoboResponde";
 import EntregaCard, { QuemEntrega } from "@/components/vendedor/EntregaCard";
 import HorarioEspecialCard from "@/components/vendedor/HorarioEspecialCard";
-import { hojeBRT, normalizarHorarioEspecial, normalizarInstagram } from "@/lib/horarioEspecial";
+import { hojeBRT, normalizarHorarioEspecial, agruparHorarioDiferente, normalizarInstagram } from "@/lib/horarioEspecial";
 import HelpTip from "@/components/shared/HelpTip";
 import OperatingHoursEditor from "@/components/vendedor/OperatingHoursEditor";
 import CatalogUpload from "@/components/vendedor/CatalogUpload";
@@ -434,7 +434,8 @@ function FranchiseSettingsContent() {
       address_reference: config.address_reference || '',
       // as outras chaves do jsonb ficam (salvar o Instagram não pode apagá-las)
       social_media_links: { ...(config.social_media_links && typeof config.social_media_links === 'object' ? config.social_media_links : {}), instagram: config.social_media_links?.instagram || '' },
-      horario_especial: Array.isArray(config.horario_especial) ? config.horario_especial : [],
+      // dias seguidos de "horário diferente" aparecem como um período (o banco guarda um item por dia)
+      horario_especial: agruparHorarioDiferente(Array.isArray(config.horario_especial) ? config.horario_especial : []),
       franchise_name: config.franchise_name || '',
       working_days: config.working_days || '',
       max_delivery_radius_km: config.max_delivery_radius_km ?? null,

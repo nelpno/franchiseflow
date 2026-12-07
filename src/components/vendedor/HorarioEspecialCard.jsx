@@ -5,6 +5,7 @@ import { hojeBRT, novoItem, vencido, MOTIVOS_HORARIO_ESPECIAL, MAX_MOTIVO } from
 /**
  * Horário especial com data (06/11/2026): feriado, viagem, evento. Vale só nas datas; o horário da semana não muda.
  * Formato e regras: src/lib/horarioEspecial.js (o robô lê a mesma coluna, franchise_configurations.horario_especial).
+ * "Horário diferente" aceita período De/Até (07/12/2026, Suzano): ao salvar vira um item por dia no banco (horarioEspecial.js).
  * Item vencido aparece riscado e sai ao salvar (buildDbPayload).
  * Motivo (26/11/2026, Suzano): opcional; o robô conta ao cliente ("nesse dia estamos em evento externo"). "_outro" é só da
  * tela (abre o campo de texto) e some no normalizar.
@@ -33,22 +34,20 @@ export default function HorarioEspecialCard({ value, onChange, hasDelivery, hasP
         return (
           <div key={i} className={`rounded-xl bg-surface p-2.5 grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-2 sm:gap-3 ${passou ? "opacity-60" : ""}`}>
             <label className="min-w-0">
-              <span className={rotulo}>{horario ? "Dia" : "De"}</span>
+              <span className={rotulo}>De</span>
               <input type="date" className={`${campo} w-full sm:w-40`} min={passou ? undefined : hoje} value={x.de || ""}
-                onChange={(e) => { const de = e.target.value; set(i, { de, ate: horario || !x.ate || x.ate < de ? de : x.ate }); }} />
+                onChange={(e) => { const de = e.target.value; set(i, { de, ate: !x.ate || x.ate < de ? de : x.ate }); }} />
             </label>
-            {!horario && (
-              <label className="min-w-0">
-                <span className={rotulo}>Até</span>
-                <input type="date" className={`${campo} w-full sm:w-40`} min={x.de || hoje} value={x.ate || x.de || ""}
-                  onChange={(e) => set(i, { ate: e.target.value })} />
-              </label>
-            )}
+            <label className="min-w-0">
+              <span className={rotulo}>Até</span>
+              <input type="date" className={`${campo} w-full sm:w-40`} min={x.de || hoje} value={x.ate || x.de || ""}
+                onChange={(e) => set(i, { ate: e.target.value })} />
+            </label>
             <label className="min-w-0 col-span-2 sm:col-span-1">
               <span className={rotulo}>Como fica</span>
               <select className={`${campo} w-full sm:w-44`} value={horario ? "horario" : "fechado"}
                 onChange={(e) => (e.target.value === "horario"
-                  ? set(i, { tipo: "horario", ate: x.de, abre: x.abre || "09:00", fecha: x.fecha || "13:00" })
+                  ? set(i, { tipo: "horario", abre: x.abre || "09:00", fecha: x.fecha || "13:00" })
                   : set(i, { tipo: "fechado", abre: undefined, fecha: undefined }))}>
                 <option value="fechado">Fechado</option>
                 <option value="horario">Horário diferente</option>

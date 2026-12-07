@@ -1,6 +1,6 @@
 // node src/lib/horarioEspecial.test.mjs
 import assert from "node:assert/strict";
-import { hojeBRT, normalizarHorarioEspecial, problemasHorarioEspecial, normalizarInstagram, instagramValido, novoItem, vencido } from "./horarioEspecial.js";
+import { hojeBRT, normalizarHorarioEspecial, agruparHorarioDiferente, problemasHorarioEspecial, normalizarInstagram, instagramValido, novoItem, vencido } from "./horarioEspecial.js";
 import * as MOD from "./horarioEspecial.js";
 
 const H = "2026-11-06";
@@ -21,6 +21,9 @@ t("normalizar: tira vencido, completa até/vale, limpa abre/fecha do fechado, or
   const a = normalizarHorarioEspecial(lista, H);
   assert.deepEqual(a, [
     { de: "2026-11-06", ate: "2026-11-06", tipo: "horario", vale: "retirada", abre: "09:00", fecha: "15:00" },
+    { de: "2026-11-07", ate: "2026-11-07", tipo: "horario", vale: "retirada", abre: "09:00", fecha: "15:00" },
+    { de: "2026-11-08", ate: "2026-11-08", tipo: "horario", vale: "retirada", abre: "09:00", fecha: "15:00" },
+    { de: "2026-11-09", ate: "2026-11-09", tipo: "horario", vale: "retirada", abre: "09:00", fecha: "15:00" },
     { de: "2026-11-20", ate: "2026-11-20", tipo: "fechado", vale: "ambos" },
   ]);
   assert.deepEqual(normalizarHorarioEspecial(a, H), a);
@@ -29,6 +32,45 @@ t("normalizar: tira vencido, completa até/vale, limpa abre/fecha do fechado, or
   assert.deepEqual(normalizarHorarioEspecial([{ de: H, tipo: "fechado", vale: "retirada" }], H, { hasDelivery: true, hasPickup: false }), []);
   assert.deepEqual(normalizarHorarioEspecial([{ de: H, tipo: "fechado", vale: "entrega" }], H, { hasDelivery: false, hasPickup: true }), []);
   assert.deepEqual(normalizarHorarioEspecial(undefined, H), []);
+});
+
+ t("horário diferente com período: desdobra por dia, agrupa de volta, idempotente e sem diff ao abrir/salvar", () => {
+  const per = [{ de: "2026-11-10", ate: "2026-11-12", tipo: "horario", abre: "09:00", fecha: "13:00", vale: "ambos", motivo: "Evento externo" }];
+  const dias = normalizarHorarioEspecial(per, H);
+  assert.equal(dias.length, 3);
+  assert.ok(dias.every((d) => d.de === d.ate && d.abre === "09:00" && d.motivo === "Evento externo"));
+  assert.deepEqual(dias.map((d) => d.de), ["2026-11-10", "2026-11-11", "2026-11-12"]);
+  assert.deepEqual(agruparHorarioDiferente(dias), [{ ...dias[0], ate: "2026-11-12" }]);
+  // abrir (agrupa) e salvar sem mexer = mesmo que o banco: sem diff
+  assert.deepEqual(normalizarHorarioEspecial(agruparHorarioDiferente(dias), H), dias);
+  assert.deepEqual(normalizarHorarioEspecial(dias, H), dias);
+  // virada de mês e ano
+  assert.deepEqual(normalizarHorarioEspecial([{ de: "2026-12-30", ate: "2027-01-02", tipo: "horario", abre: "09:00", fecha: "12:00" }], H).map((d) => d.de), ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+  // não junta: dia pulado, horário/vale/motivo diferentes, fechado
+  const mix = [
+    { de: "2026-11-10", ate: "2026-11-10", tipo: "horario", abre: "09:00", fecha: "13:00", vale: "ambos" },
+    { de: "2026-11-12", ate: "2026-11-12", tipo: "horario", abre: "09:00", fecha: "13:00", vale: "ambos" },
+    { de: "2026-11-13", ate: "2026-11-13", tipo: "horario", abre: "10:00", fecha: "13:00", vale: "ambos" },
+    { de: "2026-11-14", ate: "2026-11-14", tipo: "horario", abre: "10:00", fecha: "13:00", vale: "entrega" },
+    { de: "2026-11-15", ate: "2026-11-15", tipo: "fechado", vale: "ambos" },
+    { de: "2026-11-16", ate: "2026-11-16", tipo: "fechado", vale: "ambos" },
+  ];
+  assert.equal(agruparHorarioDiferente(mix).length, 6);
+  assert.deepEqual(normalizarHorarioEspecial(agruparHorarioDiferente(mix), H), normalizarHorarioEspecial(mix, H));
+  // mesmo dia, vales diferentes: mantém e não gera diff
+  const par = [{ de: "2026-11-10", ate: "2026-11-10", tipo: "horario", abre: "09:00", fecha: "12:00", vale: "retirada" }, { de: "2026-11-10", ate: "2026-11-10", tipo: "horario", abre: "09:00", fecha: "12:00", vale: "entrega" }, { de: "2026-11-11", ate: "2026-11-11", tipo: "horario", abre: "09:00", fecha: "12:00", vale: "entrega" }];
+  const np = normalizarHorarioEspecial(par, H);
+  assert.deepEqual(normalizarHorarioEspecial(agruparHorarioDiferente(np), H), np);
+  // sem passar de 62 dias por item
+  const longo = Array.from({ length: 70 }, (_, k) => ({ de: new Date(Date.UTC(2026, 11, 1 + k)).toISOString().slice(0, 10), tipo: "horario", abre: "09:00", fecha: "12:00", vale: "ambos" }));
+  const g = agruparHorarioDiferente(longo);
+  assert.equal(g.length, 2);
+  assert.deepEqual(problemasHorarioEspecial(g, H), []);
+  assert.deepEqual(normalizarHorarioEspecial(g, H), normalizarHorarioEspecial(longo, H));
+  // problemas com período de horário: sobreposição com fechado, fim antes do início, hora inválida
+  assert.match(problemasHorarioEspecial([{ de: "2026-11-10", ate: "2026-11-12", tipo: "horario", abre: "09:00", fecha: "12:00" }, { de: "2026-11-12", tipo: "fechado" }], H)[0], /mesmo dia \(12\/11\)/);
+  assert.match(problemasHorarioEspecial([{ de: "2026-11-12", ate: "2026-11-10", tipo: "horario", abre: "09:00", fecha: "12:00" }], H)[0], /data final vem antes/);
+  assert.match(problemasHorarioEspecial([{ de: "2026-11-10", ate: "2026-11-12", tipo: "horario", abre: "13:00", fecha: "12:00" }], H)[0], /depois da de abrir/);
 });
 
 t("problemas: data, ordem, período, horas, mesmo dia", () => {
