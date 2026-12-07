@@ -329,7 +329,8 @@ export const JOURNEY_STEPS = [
         resumo: "Já vem com o dobro do custo; ajuste se quiser.",
         texto:
           "Seus preços de revenda já vêm pré-configurados com margem de 100% sobre o custo (preço de venda = custo x 2). " +
-          "Confira e ajuste se necessário em Gestão → Estoque.",
+          "Confira e ajuste se necessário em Gestão → Estoque.\n\n" +
+          "As quantidades ficam zeradas até o seu pedido chegar, e não precisa digitar nada: quando a Maxi marca o pedido como Entregue, os produtos entram sozinhos no estoque. Até lá, cada produto mostra o que está a caminho.",
         destinos: [{ tipo: "app", href: "/Gestao?tab=estoque&de=primeiros-passos", rotulo: "Abrir Estoque" }],
       },
       {

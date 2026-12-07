@@ -360,7 +360,7 @@ export const GUIAS = [
     tempo: "5 a 10 minutos",
     icone: "local_shipping",
     area: "Estoque e pedido à fábrica",
-    sinonimos: ["reposição", "pedir produto", "repor estoque", "pedido à fábrica"],
+    sinonimos: ["reposição", "pedir produto", "repor estoque", "pedido à fábrica", "pedido em estoque", "estoque zerado", "dar entrada no estoque"],
     dica: "O app usa suas vendas para sugerir quanto pedir: cobre até a entrega seguinte, mais uma semana, e já conta o estoque e o que está a caminho. O frete é R$ 350 por pedido, de qualquer tamanho.",
     erroComum: "Apareceu \"Já tem um pedido enviado há pouco\"? O app achou um pedido recente da unidade: confira no Histórico antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido no histórico, toque em \"Cancelar Pedido\" e confirme em \"Sim, cancelar\".",
     passos: [
@@ -935,6 +935,11 @@ export const PERGUNTAS_FREQUENTES = [
     guiaSlug: "vendas",
   },
   {
+    pergunta: "Como o pedido à fábrica entra no meu Estoque?",
+    resposta: "Sozinho. Quando a Maxi marca o pedido como Entregue, os produtos entram no Estoque, sem você digitar nada. Até lá, cada produto mostra o que está a caminho.",
+    guiaSlug: "pedido-fabrica",
+  },
+  {
     pergunta: "A venda \"A receber\" conta no meu mês?",
     resposta: "Sim, no mês da data da venda. Quando o dinheiro entrar, toque em Recebi: isso só confirma o seu caixa.",
     guiaSlug: "venda-recebida",
@@ -1003,7 +1008,13 @@ export const PERGUNTAS_FREQUENTES = [
   },
   {
     pergunta: "Escrevi na conversa e o robô parou. É normal?",
-    resposta: "Sim. Quando você escreve, ele fica quieto 15 minutos para não atropelar você, e guarda o que você falou.",
+    resposta: "Sim. Quando você escreve, ele fica quieto 15 minutos para não atropelar você. A venda fica com você: o robô não lança. Fechou com o cliente, lance em Nova venda, até pedido do Cardápio digital.",
+    guiaSlug: "vendas",
+  },
+  {
+    pergunta: "O pedido do cardápio não apareceu em Vendas.",
+    resposta: "O pedido do Cardápio digital chega no WhatsApp do robô e só vira venda quando o robô fecha com o cliente. Se você entrou na conversa no meio, o robô parou e a venda é sua: lance em Nova venda.",
+    guiaSlug: "vendas",
   },
   {
     pergunta: "O robô cobra um preço diferente do meu cardápio.",
