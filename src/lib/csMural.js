@@ -94,7 +94,7 @@ export function agruparPorRaia(cards, agora = new Date()) {
 }
 
 // Mural aberto a partir da ficha da unidade (Celso, 07/12/2026: "Abrir o cartão" voltava ao Mural
-// inteiro). `?task=<id>` mostra só esse cartão (ou o cartão juntado que o tem nos `extras`);
+// inteiro). `?cartao=<id>` mostra só esse cartão (ou o cartão juntado que o tem nos `extras`);
 // `?unidade=<evo>` mostra todos os cartões da unidade, abertos e resolvidos. Sem nenhum: null.
 export function cartoesEmFoco(cards, { task, unidade } = {}) {
   if (!task && !unidade) return null;
@@ -400,4 +400,47 @@ export function motivoChipClasse(motivo) {
   if (motivo === "sem_venda" || motivo === "caiu" || motivo === "sem_verba") return "border-err/40 bg-err/10 text-err";
   if (motivo === "robo_parado" || motivo === "nao_lanca") return "border-warn/40 bg-warn-soft text-warn-ink";
   return "border-surface-line bg-surface text-ink-2";
+}
+
+// ---------- Pauta do dia (07/12/2026) ----------
+// Medido em 07/12: "Falar hoje" com 61 cartões em 29 unidades, o Celso faz ~5 por dia e pergunta
+// "O que faço hoje?" ao Assessor em 6 manhãs. A pauta = até 8 unidades de "Falar hoje" (ordem do
+// banco), uma por linha; quem ele já trabalhou hoje fica marcado e a vaga vai para a próxima da fila.
+export const PAUTA_TAMANHO = 8;
+/** A unidade (cartão juntado) teve evento de gente ou cartão concluído por gente hoje (SP)?
+ * O Mural traz só o último evento do cartão: conta qualquer um feito por pessoa (registro, estacionar,
+ * concluir), não só contact/meeting, para um "estacionei depois de falar" não tirar a unidade das feitas. */
+export function feitoHoje(card, agora = new Date()) {
+  const hoje = hojeSP(agora);
+  const ehHoje = (iso) => !!iso && hojeSP(new Date(iso)) === hoje;
+  return [card, ...(card?.extras || [])].some((x) => {
+    const e = x?.last_event;
+    if (e && e.author_name && e.author_name !== "Sistema" && ehHoje(e.created_at)) return true;
+    return x?.lane === "resolvidos" && !!x.closed_reason && x.closed_reason !== "resolveu_sozinho" && ehHoje(x.resolved_at);
+  });
+}
+
+/** { pendentes, feitos, fila }: pendentes na ordem de "Falar hoje", feitos = unidades trabalhadas hoje. */
+export function montarPauta(cards, agora = new Date(), tamanho = PAUTA_TAMANHO) {
+  const juntos = juntarPorUnidade(cards);
+  const feitos = [];
+  const vistos = new Set();
+  // o cartão aberto da unidade representa ela (resolvido só se não houver outro)
+  const ordenados = [...juntos].sort((a, b) => (a.lane === "resolvidos") - (b.lane === "resolvidos"));
+  for (const c of ordenados) {
+    if (!c?.franchise_id || vistos.has(c.franchise_id) || !feitoHoje(c, agora)) continue;
+    vistos.add(c.franchise_id);
+    feitos.push(c);
+  }
+  const falarHoje = agruparPorRaia(cards, agora).falar_hoje.filter((c) => c.franchise_id && !vistos.has(c.franchise_id));
+  const pendentes = falarHoje.slice(0, Math.max(0, tamanho - feitos.length));
+  return { pendentes, feitos, fila: falarHoje.length - pendentes.length };
+}
+
+/** Os assuntos da unidade numa lista curta: o do cartão principal e o título de cada cartão junto. */
+export function assuntosDaUnidade(card) {
+  const principal = lerCartaoTrafego(card) || ehCartaoManual(card)
+    ? card?.title
+    : linhaHoje(card) || linhaCurta(card);
+  return [principal, ...(card?.extras || []).map((x) => x?.title)].filter(Boolean);
 }

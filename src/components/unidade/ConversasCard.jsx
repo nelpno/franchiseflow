@@ -69,7 +69,7 @@ export default function ConversasCard({ cs, franchiseId }) {
                   {t.assignee_name ? ` · cuidando: ${t.assignee_name}` : " · ninguém cuidando"}
                 </span>
                 <Link
-                  to={`/CustomerSuccess?task=${encodeURIComponent(t.id)}`}
+                  to={`/CustomerSuccess?cartao=${encodeURIComponent(t.id)}`}
                   className="font-semibold text-brand-dark hover:underline text-right shrink-0"
                 >
                   Abrir o cartão →

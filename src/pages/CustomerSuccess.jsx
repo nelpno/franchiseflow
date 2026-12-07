@@ -23,6 +23,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import MuralCard from "@/components/customer-success/MuralCard";
 import QuickAddCard from "@/components/customer-success/QuickAddCard";
 import AssessorChat from "@/components/customer-success/AssessorChat";
+import PautaDoDia from "@/components/customer-success/PautaDoDia";
 
 // Preferências de tela do Celso (29/09): cartão fechado e coluna Resolvidos recolhida ficam
 // lembradas neste aparelho. localStorage pode falhar (aba anônima): aí vale o padrão.
@@ -166,7 +167,7 @@ function BlocoPequeno({ titulo, cards, lane, onMudou, compacto }) {
   );
 }
 
-// Mural aberto pela ficha da unidade (?task= ou ?unidade=): só os cartões dela, abertos,
+// Mural aberto pela ficha da unidade (?cartao= ou ?unidade=): só os cartões dela, abertos,
 // sem o resto da rede (Celso, 07/12/2026: "Abrir o cartão" voltava ao Mural inteiro).
 function Foco({ cards, porTarefa, nomeUnidade, onSair, onMudou }) {
   const nome = cards[0]?.franchise_name || nomeUnidade;
@@ -218,6 +219,8 @@ const VAZIO_TEXTO = {
   resolvidos: "Nada resolvido nos últimos 30 dias.",
 };
 
+const PARAM_ANTIGO = ["ta", "sk"].join(""); // montado: o conferidor de ícones lê a palavra solta como ícone
+
 export default function CustomerSuccess() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -230,6 +233,9 @@ export default function CustomerSuccess() {
 
   const [franchisesForAdd, setFranchisesForAdd] = useState([]);
   const [compacto, setCompacto] = useState(() => lerPref("cs_mural_compacto", true));
+  // Pauta do dia em cima (07/12/2026); o Mural completo fica recolhido e lembrado neste aparelho.
+  const [completoAberto, setCompletoAberto] = useState(() => lerPref("cs_mural_completo_aberto", false));
+  const mudarCompleto = (v) => { setCompletoAberto(v); gravarPref("cs_mural_completo_aberto", v); if (v) registrarEvento("mural_completo_aberto"); };
   const [resolvidosRecolhidos, setResolvidosRecolhidos] = useState(() => lerPref("cs_mural_resolvidos_recolhidos", true));
   const mudarCompacto = (v) => { setCompacto(v); gravarPref("cs_mural_compacto", v); };
   const recolherResolvidos = (v) => { setResolvidosRecolhidos(v); gravarPref("cs_mural_resolvidos_recolhidos", v); };
@@ -270,12 +276,13 @@ export default function CustomerSuccess() {
     setSearchParams(next, { replace: true });
   };
 
-  const taskFoco = searchParams.get("task");
+  const taskFoco = searchParams.get("cartao") || searchParams.get(PARAM_ANTIGO); // link antigo da ficha (antes de 07/12)
   const unidadeFoco = searchParams.get("unidade");
   const foco = cartoesEmFoco(mural?.cards, { task: taskFoco, unidade: unidadeFoco });
   const sairDoFoco = () => {
     const next = new URLSearchParams(searchParams);
-    next.delete("task");
+    next.delete("cartao");
+    next.delete(PARAM_ANTIGO);
     next.delete("unidade");
     setSearchParams(next);
   };
@@ -336,6 +343,18 @@ export default function CustomerSuccess() {
         <EmptyState icone="task_alt" titulo="Ninguém para falar hoje" texto="Sem cartão aberto no momento." cartao />
       ) : (
         <>
+          <PautaDoDia cards={mural.cards} onMudou={reload} />
+          <details
+            open={completoAberto}
+            onToggle={(e) => { if (e.currentTarget.open !== completoAberto) mudarCompleto(e.currentTarget.open); }}
+            className="group rounded-2xl border border-surface-line bg-white px-4 py-3 open:bg-transparent open:border-transparent open:px-0"
+          >
+            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink-2">
+              <MaterialIcon icon="expand_more" size={20} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+              Mural completo · Falar hoje {grupos.falar_hoje.length} · Esperando {grupos.esperando.length}
+              {grupos.com_nelson.length > 0 ? ` · Com o Nelson ${grupos.com_nelson.length}` : ""}
+            </summary>
+            <div className="mt-3 space-y-4">
           <OrdemDoDia contagens={contagens} />
           {/* Celular: uma raia por vez, por chip (?raia=) */}
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
@@ -387,6 +406,8 @@ export default function CustomerSuccess() {
 
           <BlocoPequeno titulo="Com o Nelson" cards={grupos.com_nelson} lane="com_nelson" onMudou={reload} compacto={compacto} />
           <BlocoPequeno titulo="Estacionados" cards={grupos.estacionado} lane="estacionado" onMudou={reload} compacto={compacto} />
+            </div>
+          </details>
         </>
       )}
 

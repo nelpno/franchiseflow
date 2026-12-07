@@ -327,6 +327,7 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
         open={!!modoAcao}
         onOpenChange={(v) => { if (!v) setModoAcao(null); }}
         task={card}
+        juntos={modoAcao === "concluir" ? card.extras || [] : []}
         onFeito={(modo, desfecho) => { evento(`mural_${modo || "acao"}_feito`, desfecho); onMudou?.(); }}
       />
     </div>

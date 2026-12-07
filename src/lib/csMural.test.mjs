@@ -29,6 +29,9 @@ import {
   lerCartaoTrafego,
   cartoesEmFoco,
   raiaDoCartao,
+  feitoHoje,
+  montarPauta,
+  assuntosDaUnidade,
 } from "./csMural.js";
 import { formatBRLInteger } from "./formatters.js";
 
@@ -384,6 +387,34 @@ test("cartoesEmFoco: ?task abre só o cartão, ?unidade todos da unidade (Celso 
   assert.deepEqual(cartoesEmFoco(cards, { task: "sumiu" }), []);
   assert.equal(raiaDoCartao({ lane: "esperando" }), "esperando");
   assert.equal(raiaDoCartao({ lane: "resolvidos", closed_reason: "resolveu_sozinho" }), "resolvidos");
+});
+
+test("montarPauta: até 8 de Falar hoje, trabalhada hoje marca feita e libera a vaga (07/12)", () => {
+  const agora = new Date("2026-12-07T13:00:00Z"); // 10h em SP
+  const hojeCedo = "2026-12-07T12:00:00Z";
+  const ontem = "2026-12-06T12:00:00Z";
+  const cards = [];
+  for (let i = 0; i < 10; i++) cards.push({ id: "f" + i, franchise_id: "u" + i, lane: "falar_hoje", source: "auto", created_at: ontem });
+  // u20 registrou hoje e foi para Esperando; u21 concluída hoje pelo Celso; u22 fechou sozinha hoje (não conta)
+  cards.push({ id: "e", franchise_id: "u20", lane: "esperando", source: "auto", created_at: ontem, last_event: { event_type: "contact", created_at: hojeCedo, author_name: "Celso" } });
+  cards.push({ id: "r", franchise_id: "u21", lane: "resolvidos", closed_reason: "resolvido", resolved_at: hojeCedo, created_at: ontem });
+  cards.push({ id: "s", franchise_id: "u22", lane: "resolvidos", closed_reason: "resolveu_sozinho", resolved_at: hojeCedo, created_at: ontem });
+  // evento automático de hoje não conta
+  cards.push({ id: "a", franchise_id: "u23", lane: "esperando", source: "auto", created_at: ontem, last_event: { event_type: "auto_open", created_at: hojeCedo, author_name: "Sistema" } });
+  const p = montarPauta(cards, agora);
+  assert.deepEqual(p.feitos.map((c) => c.franchise_id).sort(), ["u20", "u21"]);
+  assert.equal(p.pendentes.length, 6);
+  assert.equal(p.pendentes[0].franchise_id, "u0");
+  assert.equal(p.fila, 4);
+  assert.equal(feitoHoje({ last_event: { event_type: "contact", created_at: "2026-12-07T02:30:00Z", author_name: "Celso" } }, agora), false); // 23h30 de ontem em SP
+  // 8 feitas: nenhuma pendente
+  const muitos = Array.from({ length: 8 }, (_, i) => ({ id: "d" + i, franchise_id: "d" + i, lane: "esperando", created_at: ontem, last_event: { event_type: "contact", created_at: hojeCedo, author_name: "Celso" } }));
+  assert.equal(montarPauta([...cards, ...muitos], agora).pendentes.length, 0);
+});
+
+test("assuntosDaUnidade: principal + títulos dos cartões juntos", () => {
+  const c = { franchise_id: "x", source: "manual", title: "Oferecer o cardápio digital", extras: [{ title: "Preencher o prazo de entrega no Meu robô" }] };
+  assert.deepEqual(assuntosDaUnidade(c), ["Oferecer o cardápio digital", "Preencher o prazo de entrega no Meu robô"]);
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);

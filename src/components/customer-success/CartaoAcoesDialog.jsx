@@ -30,7 +30,11 @@ function Chip({ ativo, onClick, children }) {
  *   <CartaoAcoesDialog modo="concluir" open task={task} onOpenChange onFeito={reload} />
  * `modo`: "concluir" | "nelson" | "estacionar" | null (null/undefined não abre nada).
  */
-export default function CartaoAcoesDialog({ modo, open, onOpenChange, task, onFeito }) {
+// `juntos` (07/12/2026, Celso em Americana: "concluí e continuou aparecendo"): os outros cartões abertos
+// da unidade que a tela juntou neste. Concluir o cartão da unidade conclui todos com o mesmo desfecho.
+export default function CartaoAcoesDialog({ modo, open, onOpenChange, task, onFeito, juntos = [] }) {
+  // só o que está esperando ação do CS: "Com o Nelson" e estacionado ficam como estão
+  const fechaJunto = (juntos || []).filter((j) => j?.id && (j.lane === "falar_hoje" || j.lane === "esperando"));
   const [desfecho, setDesfecho] = useState("resolvido");
   const [texto, setTexto] = useState("");
   const [ate, setAte] = useState("");
@@ -60,7 +64,13 @@ export default function CartaoAcoesDialog({ modo, open, onOpenChange, task, onFe
     try {
       if (modo === "concluir") {
         await concluirCsCartao(task.id, desfecho, texto.trim() || null);
-        toast.success(`Cartão marcado como "${DESFECHO_LABEL[desfecho]}".`);
+        const r = await Promise.allSettled(fechaJunto.map((x) => concluirCsCartao(x.id, desfecho, texto.trim() || null)));
+        const falhou = fechaJunto.filter((_, i) => r[i].status === "rejected");
+        const ok = fechaJunto.length - falhou.length;
+        toast.success(ok
+          ? `Cartão e mais ${ok} ${ok === 1 ? "assunto" : "assuntos"} da unidade marcados como "${DESFECHO_LABEL[desfecho]}".`
+          : `Cartão marcado como "${DESFECHO_LABEL[desfecho]}".`);
+        if (falhou.length) toast.error(`Não consegui concluir: ${falhou.map((x) => x.title).join(" · ")}. Conclua pelo Mural.`);
       } else if (modo === "nelson") {
         await concluirCsCartao(task.id, "vai_para_nelson", texto.trim());
         toast.success("Enviado para a lista de decisões do Nelson.");
@@ -84,6 +94,9 @@ export default function CartaoAcoesDialog({ modo, open, onOpenChange, task, onFe
           <DialogTitle>{titulo}{task?.franchise_name ? ` — ${task.franchise_name}` : ""}</DialogTitle>
         </DialogHeader>
 
+        {modo === "concluir" && fechaJunto.length > 0 && (
+          <p className="text-sm text-ink-2">Conclui também: {fechaJunto.map((j) => j.title).filter(Boolean).join(" · ")}.</p>
+        )}
         {modo === "concluir" && (
           <div role="radiogroup" aria-label="Desfecho" className="flex flex-wrap gap-2">
             {DESFECHOS_CONCLUIR.map((d) => (
