@@ -120,6 +120,18 @@ function linhaPreco(ctx, { x, y, w, rotulo, preco, tam, lh, desenhar = true, cor
   return linhas.length * lh;
 }
 
+// Selo da gramagem: pílula ouro com o peso em Roboto 900 vinho, na altura do nome (6,2 mm).
+function seloPeso(ctx, txt, x, yTopoNome, _maxW) {
+  const tam = 4.6, padX = 2.4, h = 7.2;
+  fonte(ctx, tam, 900);
+  const w = ctx.measureText(txt).width + padX * 2;
+  const y = yTopoNome - 0.4;
+  ctx.fillStyle = COR.ouro; retanguloArredondado(ctx, x, y, w, h, h / 2); ctx.fill();
+  ctx.fillStyle = COR.vinho; ctx.textBaseline = "middle";
+  ctx.fillText(txt, x + padX, y + h / 2 + 0.25);
+  ctx.textBaseline = "top";
+}
+
 // ---------- layout ----------
 
 function alturaGrupo(ctx, g, colW, k) {
@@ -229,7 +241,7 @@ export function desenharCardapio(canvas, dados, rec, pxPorMm) {
 
   // massas recheadas
   if (plano.linhas.length) {
-    olho(ctx, "Massas recheadas · 700 g · servem de 2 a 3 pessoas", X0, 53, 3.3, COR.vinho, X1 - X0);
+    olho(ctx, "Massas recheadas · servem de 2 a 3 pessoas", X0, 53, 3.3, COR.vinho, X1 - X0);
     plano.linhas.forEach((p, i) => {
       const { h: fh, w: fw } = fotoDe(plano.base);
       const tx = plano.linhasX;
@@ -237,6 +249,9 @@ export function desenharCardapio(canvas, dados, rec, pxPorMm) {
       if (foto) fotoCobrindo(ctx, foto, X0, p.y, fw, fh, 2.4);
       fonte(ctx, 6.2, 900); ctx.fillStyle = COR.vinho; ctx.textBaseline = "top";
       ctx.fillText(p.nome.toUpperCase(), tx, p.y + 1.2);
+      // gramagem em destaque ao lado do nome (pedido de Cotia, 07/12/2026): selo ouro com o peso do dado do produto;
+      // linha com mais de um peso mostra todos ("500 g · 1 kg")
+      if (p.pesos?.length) seloPeso(ctx, p.pesos.join(" · "), tx + ctx.measureText(p.nome.toUpperCase()).width + 3.4, p.y + 1.2, X1 - tx);
       let ly = p.y + 9.4;
       for (const l of p.linhas) ly += linhaPreco(ctx, { x: tx, y: ly, w: X1 - tx, rotulo: l.rotulo, preco: l.preco, tam: 4.0, lh: 5.2 });
       if (i < plano.linhas.length - 1) { ctx.fillStyle = COR.linha; ctx.fillRect(tx, p.y + p.altura - 1.8, X1 - tx, 0.3); }

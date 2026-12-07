@@ -156,7 +156,7 @@ export function escondidosDaArte(produtos, { incluirOutros = false, agora = new 
 
 /**
  * Monta o cardápio a partir de cardapio_painel.produtos.
- * @returns {{ principais: Array<{chave,nome,foto,linhas}>, destaques: Array<{chave,titulo,texto,foto,linhas}>,
+ * @returns {{ principais: Array<{chave,nome,foto,linhas,pesos}>, destaques: Array<{chave,titulo,texto,foto,linhas}>,
  *   grupos: Array<{chave,titulo,tipo,linhas}>, outros: number, total: number }}
  */
 export function montarCardapio(produtos, { incluirOutros = false, agora = new Date() } = {}) {
@@ -172,19 +172,28 @@ export function montarCardapio(produtos, { incluirOutros = false, agora = new Da
     const itens = lista.filter((p) => !ehPropria(p) && fam.re.test(String(p.produto || "").trim()));
     itens.forEach((p) => usados.add(p));
     const principal = [];
+    const pesosPrincipal = new Map(); // gramas -> "700 g": o peso que cada sabor da linha traz no nome
     const resto = new Map(); // variante + peso -> itens
     for (const p of itens) {
       const peso = pesoDe(p.produto);
       const variante = varianteDe(p.produto);
       const item = { sabor: saborDe(p.produto, fam.re), preco: p.preco };
-      if ((peso?.gramas === 700 || !peso) && variante !== "fatiado") principal.push(item);
+      if ((peso?.gramas === 700 || !peso) && variante !== "fatiado") {
+        principal.push(item);
+        // sem peso no nome vale o 700 g da linha (mesma regra do filtro acima); o selo do desenho mostra todos
+        const g = peso?.gramas || 700;
+        if (!pesosPrincipal.has(g)) pesosPrincipal.set(g, peso?.texto || "700 g");
+      }
       else {
         const k = `${variante || ""}|${peso?.texto || ""}`;
         if (!resto.has(k)) resto.set(k, { variante, peso, itens: [] });
         resto.get(k).itens.push(item);
       }
     }
-    if (principal.length) principais.push({ chave: fam.chave, nome: fam.nome, foto: fam.foto, linhas: linhasPorPreco(principal, "Tradicional") });
+    if (principal.length) principais.push({
+      chave: fam.chave, nome: fam.nome, foto: fam.foto, linhas: linhasPorPreco(principal, "Tradicional"),
+      pesos: [...pesosPrincipal.entries()].sort((a, b) => a[0] - b[0]).map(([, t]) => t),
+    });
     for (const r of resto.values()) {
       const titulo = [fam.nome, r.variante, r.peso?.texto].filter(Boolean).join(" ");
       gruposRecheada.push({ chave: `${fam.chave}-${r.variante || ""}-${r.peso?.gramas || ""}`, titulo, tipo: "lista", linhas: linhasPorPreco(r.itens, "Tradicional") });

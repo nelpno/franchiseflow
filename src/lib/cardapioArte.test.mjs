@@ -10,6 +10,13 @@ let n = 0; const t = (nome, f) => { f(); n++; };
 const AGORA = new Date("2026-11-12T15:00:00Z");
 const P = (produto, preco, extra = {}) => ({ produto, preco, visivel: true, zerado: false, zerado_desde: null, ...extra });
 
+t("principais traz os pesos de cada linha (do nome do produto; sem peso vale 700 g)", () => {
+  const c = montarCardapio([P("Rondelli 4 Queijos - 700g", 45.8), P("Rondelli Presunto e Mussarela", 39.8), P("Rondelli 4 Queijos - 500g Fatiado", 30)], { agora: AGORA });
+  assert.deepEqual(c.principais.find((x) => x.chave === "rondelli").pesos, ["700 g"]);
+  const k = montarCardapio([P("Canelone Frango - 700g", 41.9)], { agora: AGORA });
+  assert.deepEqual(k.principais[0].pesos, ["700 g"]);
+});
+
 t("peso: g, kg, kl, ml, sem peso", () => {
   assert.equal(A.pesoDe("Nhoque de Batata - 1kg").texto, "1 kg", "espaço fixo entre número e unidade");
   assert.deepEqual(pesoDe("Sofioli 4 Queijos - 700g")?.gramas, 700);
