@@ -120,15 +120,41 @@ function linhaPreco(ctx, { x, y, w, rotulo, preco, tam, lh, desenhar = true, cor
   return linhas.length * lh;
 }
 
-// Selo da gramagem: pílula ouro com o peso em Roboto 900 vinho, na altura do nome (6,2 mm).
-function seloPeso(ctx, txt, x, yTopoNome, _maxW) {
-  const tam = 4.6, padX = 2.4, h = 7.2;
-  fonte(ctx, tam, 900);
-  const w = ctx.measureText(txt).width + padX * 2;
-  const y = yTopoNome - 0.4;
-  ctx.fillStyle = COR.ouro; retanguloArredondado(ctx, x, y, w, h, h / 2); ctx.fill();
-  ctx.fillStyle = COR.vinho; ctx.textBaseline = "middle";
-  ctx.fillText(txt, x + padX, y + h / 2 + 0.25);
+// Selo da gramagem ao lado do nome (6,2 mm, Roboto 900). Variante B (pílula vinho chapado, texto creme) é a padrão;
+// A (só rótulo espaçado em caixa alta com fio) e C (pílula só com contorno) ficam para comparar (dados.varianteSelo).
+const VARIANTE_SELO = "B";
+function seloPeso(ctx, txt, x, yTopoNome, variante = VARIANTE_SELO) {
+  // cap do nome medido na própria fonte: tudo se alinha pela base e pelo centro das maiúsculas do nome
+  fonte(ctx, 6.2, 900); ctx.textBaseline = "top";
+  const m = ctx.measureText("H"); // com baseline "top": ascent é negativo (topo da maiúscula abaixo do topo da caixa)
+  const base = yTopoNome + m.actualBoundingBoxDescent; // linha de base do nome
+  const altCap = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  const meio = base - altCap / 2;
+  ctx.textBaseline = "alphabetic";
+  if (variante === "A") {
+    // rótulo espaçado como "MASSAS RECHEADAS", dourado escurecido para ler no creme, fio fino separando do nome
+    const cor = "#9A6B00", tam = 4.1, esp = tam * 0.16, t = txt.toUpperCase();
+    ctx.fillStyle = COR.ponto; ctx.fillRect(x, base - altCap, 0.35, altCap);
+    fonte(ctx, tam, 700); ctx.fillStyle = cor;
+    let cx = x + 3.2;
+    for (const ch of t) { ctx.fillText(ch, cx, base); cx += ctx.measureText(ch).width + esp; }
+  } else {
+    const h = altCap * 1.32, tam = h * 0.6, padX = h * 0.5;
+    fonte(ctx, tam, 900);
+    const w = ctx.measureText(txt).width + padX * 2;
+    const y = meio - h / 2;
+    if (variante === "C") {
+      const lw = 0.36;
+      ctx.lineWidth = lw; ctx.strokeStyle = COR.vinho;
+      retanguloArredondado(ctx, x + lw / 2, y + lw / 2, w - lw, h - lw, (h - lw) / 2); ctx.stroke();
+      ctx.fillStyle = COR.vinho;
+    } else {
+      ctx.fillStyle = COR.vinho; retanguloArredondado(ctx, x, y, w, h, h / 2); ctx.fill();
+      ctx.fillStyle = COR.creme;
+    }
+    const d = ctx.measureText("0"); // centra pelos algarismos (o "g" desce, não conta)
+    ctx.fillText(txt, x + padX, meio + (d.actualBoundingBoxAscent - d.actualBoundingBoxDescent) / 2);
+  }
   ctx.textBaseline = "top";
 }
 
@@ -251,7 +277,7 @@ export function desenharCardapio(canvas, dados, rec, pxPorMm) {
       ctx.fillText(p.nome.toUpperCase(), tx, p.y + 1.2);
       // gramagem em destaque ao lado do nome (pedido de Cotia, 07/12/2026): selo ouro com o peso do dado do produto;
       // linha com mais de um peso mostra todos ("500 g · 1 kg")
-      if (p.pesos?.length) seloPeso(ctx, p.pesos.join(" · "), tx + ctx.measureText(p.nome.toUpperCase()).width + 3.4, p.y + 1.2, X1 - tx);
+      if (p.pesos?.length) seloPeso(ctx, p.pesos.join(" · "), tx + ctx.measureText(p.nome.toUpperCase()).width + 3.4, p.y + 1.2, dados.varianteSelo);
       let ly = p.y + 9.4;
       for (const l of p.linhas) ly += linhaPreco(ctx, { x: tx, y: ly, w: X1 - tx, rotulo: l.rotulo, preco: l.preco, tam: 4.0, lh: 5.2 });
       if (i < plano.linhas.length - 1) { ctx.fillStyle = COR.linha; ctx.fillRect(tx, p.y + p.altura - 1.8, X1 - tx, 0.3); }
