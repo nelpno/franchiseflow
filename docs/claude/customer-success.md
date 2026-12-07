@@ -62,4 +62,5 @@ Fila priorizada de saúde da rede pro papel `customer_success` (Celso): quem pre
 ## 07/12/2026 — Mural aberto pela ficha da unidade (`79c7aa3`)
 - Celso (áudio 07/12, Araras): "Abrir o cartão" na ficha voltava ao Mural inteiro. Os links `?task=<id>` e `?unidade=<evo>` do `ConversasCard` existiam, mas a página nunca lia os dois.
 - Agora `cartoesEmFoco` (`lib/csMural.js`, com teste) mostra só o cartão pedido (ou o cartão juntado que o tem em `extras`), aberto, ou todos os da unidade (abertos + resolvidos dos 30 dias que a RPC devolve), com "Ver o Mural inteiro". Prévia: `.tmp/harness-mural/prints-foco-0712.mjs`.
+- 2ª rodada no mesmo dia (Celso 09:48: "finalizo e ele não vai"): o foco mostrava o cartão já fechado/estacionado e ele concluiu de novo (Ubatuba: a causa conhecida se perdeu, mas o reabrir fica travado 14 dias pelo manual fechado). Agora o cartão de `?task=` que sai de Falar hoje/Esperando/Com o Nelson volta ao Mural inteiro, e no `?unidade=` os resolvidos ficam recolhidos embaixo.
 - ⏳ Prova: `mural_registrar*` do Celso vindo de URL com `?task=` (ou ele dizer que abriu).
