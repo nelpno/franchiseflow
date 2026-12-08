@@ -36,3 +36,21 @@ export function blocosDoResultado({ hasData }) {
     "historico",
   ];
 }
+
+/**
+ * A conta em uma frase, para quem não é de gestão (08/12/2026, Nelson: "fácil para quem não
+ * entende de gestão"). "De cada R$ 100 que entraram, sobraram R$ 18." Sem "margem" (palavra da
+ * casa é markup, e aqui nem é isso). Entrou zero: sem frase.
+ */
+export function fraseDeCada100({ entrou, sobrou }) {
+  if (!(entrou > 0)) return null;
+  if (sobrou < -0.005) return `Saiu mais do que entrou: faltaram ${formatBRL(-sobrou)}.`;
+  const cada = Math.round((sobrou / entrou) * 100);
+  if (cada <= 0) return "Tudo o que entrou saiu de novo: não sobrou nada.";
+  return `De cada R$ 100 que entraram, sobraram R$ ${cada}.`;
+}
+
+/** Chave do grupo de um gasto no "Saiu", igual à de `resumirLinhas` (monthlyReport). */
+export function chaveDoGrupoDeGasto(e) {
+  return e?.source === "purchase_order" ? "__fabrica__" : e?.category || "outros";
+}

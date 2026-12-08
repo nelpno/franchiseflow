@@ -1,7 +1,7 @@
 // P3 S17 (itens 2 e 4): regras de exibição da tela nova do Resultado. node src/lib/resultadoTela.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { textoComparacaoSobrou, blocosDoResultado } from "./resultadoTela.js";
+import { textoComparacaoSobrou, blocosDoResultado, fraseDeCada100, chaveDoGrupoDeGasto } from "./resultadoTela.js";
 import { montarResultadoMes } from "./monthlyReport.js";
 
 const nb = (s) => s.replace(/ /g, " ");
@@ -36,4 +36,17 @@ test("item 4: mês vazio troca só os blocos do mês; Estoque, O que mudou, por 
   assert.ok(!vazio.includes("planilhaVendas"));
   const cheio = blocosDoResultado({ hasData: true });
   assert.ok(cheio.includes("doMes") && !cheio.includes("vazio"));
+});
+
+test("frase de cada R$ 100: lucro, empate, prejuízo e mês sem entrada", () => {
+  assert.equal(fraseDeCada100({ entrou: 1000, sobrou: 180 }), "De cada R$ 100 que entraram, sobraram R$ 18.");
+  assert.equal(fraseDeCada100({ entrou: 1000, sobrou: 2 }), "Tudo o que entrou saiu de novo: não sobrou nada.");
+  assert.equal(nb(fraseDeCada100({ entrou: 1000, sobrou: -250 })), "Saiu mais do que entrou: faltaram R$ 250,00.");
+  assert.equal(fraseDeCada100({ entrou: 0, sobrou: -50 }), null);
+});
+
+test("grupo do gasto: pedido à fábrica junta, o resto pela categoria", () => {
+  assert.equal(chaveDoGrupoDeGasto({ source: "purchase_order", category: "compra_produto" }), "__fabrica__");
+  assert.equal(chaveDoGrupoDeGasto({ source: "manual", category: "aluguel" }), "aluguel");
+  assert.equal(chaveDoGrupoDeGasto({ source: "manual" }), "outros");
 });

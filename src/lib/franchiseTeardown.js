@@ -22,6 +22,7 @@ const ROTULOS = {
   bot_conversations: "conversas do robô",
   conversation_messages: "mensagens do robô",
   expenses: "despesas",
+  dono_movimentos: "aportes e retiradas do dono",
   purchase_orders: "pedidos à fábrica",
   purchase_order_items: "itens de pedido",
   inventory_items: "produtos no estoque",

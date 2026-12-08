@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Sale, SaleItem, Expense, InventoryItem, AuditLog, PurchaseOrder, getMarketingAttribution, getFranchiseFunnelStats } from "@/entities/all";
+import { Sale, SaleItem, Expense, InventoryItem, AuditLog, PurchaseOrder, DonoMovimento, getMarketingAttribution, getFranchiseFunnelStats } from "@/entities/all";
+import { resumirDono } from "@/lib/donoMovimentos";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -842,6 +843,11 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   // P3 S17 (item 3): a leitura dos pedidos FALHOU (≠ ainda carregando) — a tela e o PDF dizem
   // que não deu para conferir, nunca silêncio.
   const [pedidosFalharam, setPedidosFalharam] = useState(false);
+  // Dinheiro do dono (08/12/2026): aporte e retirada, fora do Sobrou. Poucas linhas por unidade:
+  // busca tudo (o acumulado é desde o começo). null = ainda não veio; falhou = a seção avisa.
+  const [donoMovs, setDonoMovs] = useState(null);
+  const [donoFalhou, setDonoFalhou] = useState(false);
+  const [donoVersao, setDonoVersao] = useState(0);
 
   // S8.2 (28/09/2026): antes buscava TODO o histórico de vendas/despesas da franquia
   // (fetchAll sem data) só pra mostrar 1 mês + evolução de 6 meses + acumulado do ano —
@@ -984,6 +990,22 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
       .catch(() => { if (!controller.signal.aborted) { setPurchaseOrders(null); setPedidosFalharam(true); } });
     return () => controller.abort();
   }, [uiV2, franchiseId, pedidosVersao, buscarPedidos]);
+
+  useEffect(() => {
+    // Trocou de unidade (ou recarregou): some a seção até a resposta nova, nunca os números da anterior.
+    setDonoMovs(null);
+    setDonoFalhou(false);
+    if (!uiV2 || !franchiseId) return undefined;
+    const controller = new AbortController();
+    DonoMovimento.filter({ franchise_id: franchiseId }, null, null, {
+      columns: "id, tipo, valor, data, descricao, created_at",
+      fetchAll: true,
+      signal: controller.signal,
+    })
+      .then((rows) => { if (!controller.signal.aborted) { setDonoMovs(rows); setDonoFalhou(false); } })
+      .catch(() => { if (!controller.signal.aborted) { setDonoMovs([]); setDonoFalhou(true); } });
+    return () => controller.abort();
+  }, [uiV2, franchiseId, donoVersao]);
 
   // Lookup de contatos para resolver nome do cliente no export
   const contactsMap = useMemo(() => {
@@ -1201,6 +1223,13 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   const handleAplicarDatas = ({ start, end }) => {
     setPeriodo({ modo: MODO_PERSONALIZADO, de: format(start, "yyyy-MM-dd"), ate: format(end, "yyyy-MM-dd") });
   };
+  // Toque numa barra de "Quanto sobrou por mês": abre aquele mês (no período, volta ao modo Mês).
+  const handleIrParaMes = (chave) => {
+    const d = parseISO(`${chave}-01`);
+    if (Number.isNaN(d.getTime()) || d > new Date()) return;
+    setPeriodo({ modo: MODO_MES });
+    setSelectedMonth(d);
+  };
   const handleLancarDespesa = () => { setEditingExpense(null); setExpenseDialogOpen(true); };
   const handleEditExpense = (exp) => { setEditingExpense(exp); setExpenseDialogOpen(true); };
   const handleExpenseSaved = () => { setExpenseDialogOpen(false); setEditingExpense(null); loadData({ force: true }); setPedidosVersao((v) => v + 1); };
@@ -1417,6 +1446,19 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
     />
   );
 
+  const recorteDono = periodoDe
+    ? { de: periodoDe, ate: periodoAte }
+    : { de: format(startOfMonth(selectedMonth), "yyyy-MM-dd"), ate: format(endOfMonth(selectedMonth), "yyyy-MM-dd") };
+  const dono = uiV2 && donoMovs !== null
+    ? {
+        resumo: resumirDono(donoMovs, recorteDono),
+        carregou: !donoFalhou,
+        franchiseId,
+        currentUser,
+        onMudou: () => setDonoVersao((v) => v + 1),
+      }
+    : null;
+
   if (uiV2 && modeloPeriodo) {
     return (
       <>
@@ -1458,6 +1500,8 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           pedidosNaoConferidos={false}
           onEscolherModo={handleEscolherModo}
           onAbrirPersonalizado={() => setDatasAbertas(true)}
+          onIrParaMes={handleIrParaMes}
+          dono={dono}
         />
         {dialogos}
         {folhaDatas}
@@ -1505,6 +1549,8 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           mostrarDicaClientes={!hideFranchiseeLinks}
           pedidosNaoConferidos={pedidosFalharam}
           onEscolherModo={handleEscolherModo}
+          onIrParaMes={handleIrParaMes}
+          dono={dono}
         />
         {dialogos}
         {folhaDatas}

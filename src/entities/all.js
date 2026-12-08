@@ -267,6 +267,8 @@ export const Notification = createEntity('notifications');
 export const FranchiseInvite = createEntity('franchise_invites');
 export const SaleItem = createEntity('sale_items');
 export const Expense = createEntity('expenses');
+// Dinheiro do dono (08/12/2026): aporte e retirada, fora do Sobrou (lib/donoMovimentos.js).
+export const DonoMovimento = createEntity('dono_movimentos');
 export const PurchaseOrder = createEntity('purchase_orders');
 export const PurchaseOrderItem = createEntity('purchase_order_items');
 // Encomendas (17/11/2026): pedido do cliente para data futura; não mexe em estoque nem faturamento (lib/encomendas.js)

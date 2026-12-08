@@ -11,10 +11,11 @@ import ExportButtons from "@/components/shared/ExportButtons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatBRL, formatBRLCompactResultado } from "@/lib/formatters";
 import { getCategoryMeta, ehEstoqueInicial } from "@/lib/expenseCategories";
-import { textoComparacaoSobrou, blocosDoResultado } from "@/lib/resultadoTela";
+import { textoComparacaoSobrou, blocosDoResultado, fraseDeCada100, chaveDoGrupoDeGasto } from "@/lib/resultadoTela";
 import { buildProductsExportRows, productsExportColumns, produtosComPercentual } from "@/lib/productsExport";
 import { limitesDoMes, validarPeriodo, rotuloPeriodo } from "@/lib/periodoProdutos";
 import { CARTAO, H2, TOM_ATENCAO, BTN_SECUNDARIO, BTN_PRIMARIO } from "@/components/shared/adminUi";
+import DinheiroDoDono from "@/components/minha-loja/resultado/DinheiroDoDono";
 
 const LBL = "text-xs font-bold uppercase tracking-wide text-ink-3";
 const CAP = "text-xs text-ink-3";
@@ -117,7 +118,7 @@ function Topo({ modelo, monthLabel, isCurrentMonth, onPrevMonth, onNextMonth, on
             <Barra pct={(saiu / maior) * 100} cor="bg-brand" />
             <span className={`${VAL} text-sm`}>{formatBRL(saiu)}</span>
           </div>
-          <span className={CAP}>O que entrou menos o que saiu {periodo ? "no período" : "no mês"}. Venda ainda a receber já conta; o estoque não entra nessa conta.</span>
+          <span className="text-sm text-ink-2">{fraseDeCada100({ entrou, sobrou }) || `O que entrou menos o que saiu ${periodo ? "no período" : "no mês"}.`}</span>
         </div>
       </div>
 
@@ -175,78 +176,151 @@ function AvisoFabrica({ aviso, naoConferido }) {
   );
 }
 
-// --------------------------------------------------------------- De onde veio
-function DeOndeVeio({ modelo }) {
-  const { deOndeVeio, mes } = modelo;
-  const temRobo = mes.porOrigem.robo.n > 0;
+// --------------------------------------------------------------- A conta (Entrou − Saiu = Sobrou)
+// 08/12/2026 (Nelson: "mais simples e fácil para quem não entende de gestão"): os blocos "De onde
+// veio" e "Para onde foi" viraram UMA conta lida de cima para baixo, como a de padaria. Cada
+// linha do Saiu abre os gastos dela: as franqueadas tocavam nas linhas e nada acontecia
+// (`clique_sem_resposta` na tela, 60 dias).
+function LinhaConta({ rotulo, detalhe, valor, negativo = false, forte = false }) {
   return (
-    <section className="flex flex-col gap-2.5" aria-label="De onde veio">
-      <h2 className={H2}>De onde veio</h2>
-      <div className={LISTA}>
-        {deOndeVeio.map((l) => (
-          <div key={l.chave} className={LINHA}>
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-ink">{l.rotulo}</div>
-              {l.chave === "vendas" && (
-                <div className={CAP}>
-                  {l.n} venda{l.n === 1 ? "" : "s"}{l.n > 0 ? ` · valor médio ${formatBRL(mes.valorMedio)}` : ""}
-                </div>
-              )}
-              {l.chave === "frete" && <div className={CAP}>{l.n} entrega{l.n === 1 ? "" : "s"}</div>}
-            </div>
-            <span className={`${VAL} text-sm ${l.valor < 0 ? "text-err" : ""}`}>
-              {l.valor < 0 ? `- ${formatBRL(-l.valor)}` : formatBRL(l.valor)}
+    <div className="flex items-baseline gap-3 py-1.5">
+      <div className="min-w-0 flex-1">
+        <span className={`text-sm ${forte ? "font-semibold text-ink" : "text-ink"}`}>{rotulo}</span>
+        {detalhe && <span className={`${CAP} block`}>{detalhe}</span>}
+      </div>
+      <span className={`${VAL} shrink-0 text-sm ${negativo ? "!text-brand-dark" : ""}`}>
+        {negativo ? `- ${formatBRL(Math.abs(valor))}` : formatBRL(valor)}
+      </span>
+    </div>
+  );
+}
+
+function GrupoSaiu({ grupo, entrou, itens }) {
+  const [aberto, setAberto] = useState(false);
+  const pct = entrou > 0 ? Math.round((grupo.valor / entrou) * 100) : null;
+  const detalhe = [
+    grupo.chave === "__fabrica__" && grupo.pedidos > 0 ? `${grupo.pedidos} pedido${grupo.pedidos === 1 ? "" : "s"}, com frete` : null,
+    grupo.chave === "__taxas__" ? "cobradas pela maquininha" : null,
+    pct !== null ? `R$ ${pct} de cada R$ 100 que entraram` : null,
+  ].filter(Boolean).join(" · ");
+  const temItens = itens.length > 0;
+  const cabeca = (
+    <>
+      <div className="min-w-0 flex-1 text-left">
+        <span className="flex items-center gap-1 text-sm text-ink">
+          {grupo.rotulo}
+          {temItens && <MaterialIcon icon={aberto ? "expand_less" : "expand_more"} size={18} className="text-ink-3" aria-hidden="true" />}
+        </span>
+        {detalhe && <span className={`${CAP} block`}>{detalhe}</span>}
+      </div>
+      <span className={`${VAL} shrink-0 text-sm !text-brand-dark`}>- {formatBRL(grupo.valor)}</span>
+    </>
+  );
+  return (
+    <div>
+      {temItens ? (
+        <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
+          className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-baseline gap-3 rounded-lg px-2 py-1.5 hover:bg-surface">
+          {cabeca}
+        </button>
+      ) : (
+        <div className="flex items-baseline gap-3 py-1.5">{cabeca}</div>
+      )}
+      {aberto && (
+        <ul className="mb-1.5 ml-1 border-l-2 border-surface-line pl-3">
+          {itens.map((e) => (
+            <li key={e.id} className="flex items-baseline gap-2 py-1 text-xs text-ink-2">
+              <span className="w-11 shrink-0 tabular-nums">{e.expense_date ? format(parseISO(e.expense_date), "dd/MM") : "—"}</span>
+              <span className="min-w-0 flex-1 truncate">{e.description || getCategoryMeta(e.category).label}</span>
+              <span className="shrink-0 tabular-nums">{formatBRL(e.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ContaDoMes({ modelo, despesas }) {
+  const { entrou, saiu, sobrou, deOndeVeio, paraOndeFoi, mes } = modelo;
+  const positivo = sobrou >= 0;
+  const temRobo = mes.porOrigem.robo.n > 0;
+  // Itens de cada linha do Saiu (mesma chave do modelo; estoque inicial fica fora, como no Sobrou).
+  const itensPorGrupo = {};
+  for (const e of despesas || []) {
+    if (ehEstoqueInicial(e)) continue;
+    const k = chaveDoGrupoDeGasto(e);
+    (itensPorGrupo[k] = itensPorGrupo[k] || []).push(e);
+  }
+  return (
+    <section className="flex flex-col gap-2.5" aria-label="A conta">
+      <h2 className={H2}>A conta {modelo.periodo ? "do período" : "do mês"}</h2>
+      <div className="overflow-hidden rounded-2xl border border-surface-line bg-white">
+        {/* ENTROU */}
+        <div className="px-4 pb-2 pt-3.5 sm:px-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-ok-ink">
+              <MaterialIcon icon="arrow_upward" size={16} aria-hidden="true" />
+              Entrou
             </span>
+            <span className={`${VAL} text-base !text-ok-ink`}>{formatBRL(entrou)}</span>
           </div>
-        ))}
-        {mes.vendas > 0 && (
-          <div className="px-4 py-3 space-y-1.5">
-            {temRobo && (
-              <>
-                <div className="flex justify-between gap-2 text-xs text-ink-2">
-                  <span>Pelo robô · {mes.porOrigem.robo.n} venda{mes.porOrigem.robo.n === 1 ? "" : "s"}</span>
-                  <span className="tabular-nums">{formatBRL(mes.porOrigem.robo.valor)}</span>
-                </div>
-                <div className="flex justify-between gap-2 text-xs text-ink-2">
-                  <span>Lançadas por você · {mes.porOrigem.manual.n}</span>
-                  <span className="tabular-nums">{formatBRL(mes.porOrigem.manual.valor)}</span>
-                </div>
-              </>
-            )}
-            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2">
+          <div className="mt-1 divide-y divide-surface-line/70">
+            {deOndeVeio.map((l) => (
+              <LinhaConta
+                key={l.chave}
+                rotulo={{ descontos: "Descontos que você deu", frete: "Frete cobrado do cliente" }[l.chave] || l.rotulo}
+                detalhe={
+                  l.chave === "vendas"
+                    ? `${l.n} venda${l.n === 1 ? "" : "s"}${l.n > 0 ? ` · cada uma em média ${formatBRL(mes.valorMedio)}` : ""}`
+                    : l.chave === "frete" ? `${l.n} entrega${l.n === 1 ? "" : "s"}` : null
+                }
+                valor={l.valor}
+                negativo={l.valor < 0}
+              />
+            ))}
+          </div>
+          {mes.vendas > 0 && (
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 pb-1 text-xs text-ink-3">
+              {temRobo && <span className="tabular-nums">Robô {formatBRL(mes.porOrigem.robo.valor)}</span>}
+              {temRobo && <span className="tabular-nums">Você lançou {formatBRL(mes.porOrigem.manual.valor)}</span>}
               {mes.porPagamento.slice(0, 4).map((p) => (
                 <span key={p.rotulo} className="tabular-nums">{p.rotulo} {formatBRL(p.valor)}</span>
               ))}
             </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
+          )}
+        </div>
 
-// --------------------------------------------------------------- Para onde foi
-function ParaOndeFoi({ modelo }) {
-  const linhas = modelo.paraOndeFoi;
-  const maior = Math.max(...linhas.map((l) => l.valor), 1);
-  return (
-    <section className="flex flex-col gap-2.5" aria-label="Para onde foi">
-      <h2 className={H2}>Para onde foi</h2>
-      <div className={`${CARTAO} flex flex-col gap-3.5`}>
-        {linhas.length === 0 && <p className="text-sm text-ink-3">Nenhum gasto {noRecorte(modelo)}.</p>}
-        {linhas.map((l) => (
-          <div key={l.chave} className="flex flex-col gap-1.5">
-            <div className="flex justify-between gap-2">
-              <span className="text-sm font-semibold text-ink">{l.rotulo}</span>
-              <span className={`${VAL} text-sm`}>{formatBRL(l.valor)}</span>
-            </div>
-            <Barra pct={(l.valor / maior) * 100} cor="bg-brand" />
-            {l.chave === "__fabrica__" && l.pedidos > 0 && (
-              <span className={CAP}>{l.pedidos} pedido{l.pedidos === 1 ? "" : "s"} · com frete</span>
-            )}
+        {/* SAIU */}
+        <div className="border-t border-surface-line px-4 pb-2 pt-3.5 sm:px-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide text-brand-dark">
+              <MaterialIcon icon="arrow_downward" size={16} aria-hidden="true" />
+              Saiu
+            </span>
+            <span className={`${VAL} text-base !text-brand-dark`}>- {formatBRL(saiu)}</span>
           </div>
-        ))}
+          <div className="mt-1 divide-y divide-surface-line/70">
+            {paraOndeFoi.length === 0 && <p className="py-1.5 text-sm text-ink-3">Nenhum gasto {noRecorte(modelo)}.</p>}
+            {paraOndeFoi.map((g) => (
+              <GrupoSaiu key={g.chave} grupo={g} entrou={entrou} itens={itensPorGrupo[g.chave] || []} />
+            ))}
+          </div>
+        </div>
+
+        {/* SOBROU */}
+        <div className={`border-t-2 px-4 py-3.5 sm:px-5 ${positivo ? "border-ok/30 bg-ok-soft" : "border-err/30 bg-err-soft"}`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className={`text-sm font-bold uppercase tracking-wide ${positivo ? "text-ok-ink" : "text-err"}`}>
+              {positivo ? "= Sobrou" : "= Faltou"}
+            </span>
+            <span className={`font-plus-jakarta text-xl font-extrabold tabular-nums ${positivo ? "text-ok-ink" : "text-err"}`}>
+              {formatBRL(sobrou)}
+            </span>
+          </div>
+        </div>
       </div>
+      <p className={CAP}>Venda ainda a receber já conta. O que está no estoque não entra na conta.</p>
     </section>
   );
 }
@@ -477,7 +551,7 @@ function Estoque({ estoque, paradosCount, onClickEstoque }) {
 }
 
 // --------------------------------------------------------------- Quanto sobrou por mês
-function SobrouPorMes({ modelo }) {
+function SobrouPorMes({ modelo, onIrParaMes }) {
   const { porMes, ano, periodo } = modelo;
   const comDado = porMes.filter((m) => m.temDado);
   if (comDado.length < 2) return null;
@@ -500,13 +574,21 @@ function SobrouPorMes({ modelo }) {
           const altura = m.temDado ? Math.max(4, (Math.abs(m.sobrou) / maior) * 130) : 4;
           const cor = !m.temDado ? "bg-surface-line" : m.sobrou < 0 ? "bg-err/70" : m.atual ? "bg-ok" : "bg-brand-soft";
           return (
-            <div key={m.chave} className="flex min-w-0 flex-col items-center gap-1.5">
+            <button
+              key={m.chave}
+              type="button"
+              disabled={!onIrParaMes || !m.temDado || (m.atual && !periodo)}
+              onClick={() => onIrParaMes(m.chave)}
+              aria-label={`Ver ${m.rotulo}`}
+              title={m.temDado && !(m.atual && !periodo) ? `Ver ${m.rotulo}` : undefined}
+              className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg enabled:hover:bg-surface disabled:cursor-default"
+            >
               <span className={`truncate text-[11px] tabular-nums ${muitas ? "hidden md:block" : ""} ${m.atual ? "font-extrabold text-ok-ink" : "text-ink-3"} ${m.sobrou < 0 ? "!text-err" : ""}`}>
                 {m.temDado ? formatBRLCompactResultado(m.sobrou) : "—"}
               </span>
               <i className={`block w-full rounded-md ${cor}`} style={{ height: `${altura}px` }} aria-hidden="true" />
               <span className={`text-xs ${m.atual ? "font-bold text-ink" : "text-ink-3"}`}>{m.rotulo}</span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -664,6 +746,8 @@ export default function ResultadoV2({
   carregarProdutosDoPeriodo,
   onEscolherModo,
   onAbrirPersonalizado,
+  onIrParaMes,
+  dono,
 }) {
   const [escolhendo, setEscolhendo] = useState(false);
   const emPeriodo = !!modelo.periodo;
@@ -701,13 +785,12 @@ export default function ResultadoV2({
       <AvisoFabrica aviso={modelo.avisoFabrica} naoConferido={pedidosNaoConferidos} />
 
       {tem("doMes") && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-5 [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-5 [&>*]:min-w-0">
+          <ContaDoMes modelo={modelo} despesas={despesas} />
           <div className="flex flex-col gap-4">
-            <DeOndeVeio modelo={modelo} />
+            <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} />
             <div className="hidden md:block">{estoqueCard}</div>
           </div>
-          <ParaOndeFoi modelo={modelo} />
-          <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} />
         </div>
       )}
       {tem("vazio") && (
@@ -728,7 +811,11 @@ export default function ResultadoV2({
       {tem("estoque") && <div className={tem("doMes") ? "md:hidden" : ""}>{estoqueCard}</div>}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-5 [&>*]:min-w-0">
-        {tem("porMes") && <SobrouPorMes modelo={modelo} />}
+        {tem("porMes") && <SobrouPorMes modelo={modelo} onIrParaMes={onIrParaMes} />}
+        {dono && <DinheiroDoDono {...dono} emPeriodo={emPeriodo} />}
+      </div>
+
+      <div className="[&>*]:min-w-0">
         {tem("gastos") && (
           <GastosDoMes
             despesas={despesas}
