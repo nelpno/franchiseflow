@@ -6,6 +6,7 @@
 - Arquivos: [SaleReceipt.jsx](src/components/minha-loja/SaleReceipt.jsx) (bloco `<style>` interno) + [shareUtils.js:158](src/lib/shareUtils.js#L158) (`@page`)
 - **Auto-adapt 58/80mm** sem configuração: `@page { size: auto; margin: 0 }` + container com `width: "100%", maxWidth: 400`. Driver da impressora reporta largura; CSS adapta. NUNCA fixar width em px nem `size: 80mm` (quebra 58mm)
 - **`margin: 0` no `@page`** — térmica tem margem física de 2-3mm por lado; margem CSS extra cortava lateral
+- **58 mm que corta à direita mesmo com margem "Nenhuma"** (Verônica, Uberaba, 08/12/2026): o que resolve é a margem personalizada no diálogo de impressão. A folga automática `@media print and (max-width: 62mm)` foi tentada e revertida (`e2b6f3c`): somava com a margem personalizada. Não repor.
 - **Contraste obrigatório em `@media print`** (regras com `!important` no `.receipt *`):
   - `color: #000` em tudo (ZERO cinza — `#666`, `#444`, `#dc2626` somem em raster 1-bit 203dpi)
   - `font-family: 'Courier New'` monospace + `font-weight: 700` + `font-size: 11pt`

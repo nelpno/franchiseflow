@@ -17,7 +17,7 @@ npx supabase functions deploy <nome> --project-ref sulgicnqqopyhulglakd [--no-ve
 ```
 - ⏳ `src/lib/mensagemFranqueado.test.mjs` falha no "aviso de entrega (L3)" desde o guard de voz de 23/10 e para ali (os testes seguintes não rodam).
 - Deploy = push → `node .tmp/deploy.mjs` → conferir pelo **conteúdo** no live (~75 s de 502). Push: `git -c credential.helper= -c "credential.helper=!gh auth git-credential" push origin main` (`git push` puro TRAVA). Prova: `git ls-remote origin main` = `git rev-parse main`. Qual chunk grepar: `deploy-verificacao.md`.
-- ASAAS sem o painel: `select public.cron_sync_asaas_subscriptions();` e ler `net._http_response` (a service role do `.env` dá 401 na edge).
+- ASAAS sem o painel: `select public.cron_sync_asaas_subscriptions();` e ler `net._http_response` (a service role do `.env` dá 401 na edge). Qualquer outra ação admin da edge vai pelo mesmo caminho: `net.http_post` com o segredo `asaas_sync_key` do Vault e `body` `{action, franchise_id}` (troca de CPF→CNPJ: `update franchises set cpf_cnpj` + `sync-customer-document`, que confere pela releitura; Uberaba 08/12/2026).
 
 ## Voltar atrás (emergência). Ordem: 1) chave → 2) front → 3) SQL → 4) n8n
 1. **Chave** (`feature_flags`), pelo MCP `execute_sql`: rede `select public.set_feature_flag('<chave>', null, false, 'emergência: <motivo>');` · uma unidade `set_feature_flag('<chave>', '<evo>', false, '<motivo>')` · voltar a seguir a rede: `delete from feature_flags where key='<chave>' and franchise_id='<evo>';`. Front: `useFeatureFlag(FEATURE_KEYS.X)` (cache 5 min; erro = desligada); chave nova = linha + nome em `src/lib/featureFlags.js`; no SQL `feature_flag_enabled('<chave>', '<evo>')`.
