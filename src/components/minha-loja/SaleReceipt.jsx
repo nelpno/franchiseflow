@@ -78,12 +78,6 @@ const estilosDoCupom = `
       margin: 8mm auto 0 !important;
     }
   }
-  /* Bobina de 58 mm: a cabeça da térmica (POS-58) imprime só ~48 mm e o comprovante ocupa a
-     página toda, então o lado direito some em qualquer escala (Uberaba, 08/12/2026: total
-     cortado; resolveu com 1 cm de margem à direita). Só entra em papel de até ~60 mm. */
-  @media print and (max-width: 62mm) {
-    .receipt { padding-right: 10mm !important; }
-  }
   ${regrasDoPapel(".receipt.receipt-pdf")}
 `;
 
