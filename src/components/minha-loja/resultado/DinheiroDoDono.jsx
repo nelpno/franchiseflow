@@ -240,7 +240,7 @@ export default function DinheiroDoDono({ resumo, carregou, emPeriodo, franchiseI
                       <MaterialIcon icon={t.icone} size={18} className={aporte ? "text-ok-ink" : "text-brand-dark"} aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold text-ink">{m.descricao || t.curto}</div>
-                        <div className={CAP}>{m.data ? format(parseISO(m.data), "dd/MM/yy") : "—"} · {aporte ? "colocou" : "tirou"}</div>
+                        <div className={`${CAP} truncate`}>{m.data ? format(parseISO(m.data), "dd/MM/yy") : "—"} · {aporte ? "colocou" : "tirou"}</div>
                       </div>
                       <span className={`${VAL} shrink-0 text-sm ${aporte ? "" : "!text-brand-dark"}`}>
                         {aporte ? "+" : "-"} {formatBRL(m.valor)}

@@ -1227,6 +1227,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   const handleIrParaMes = (chave) => {
     const d = parseISO(`${chave}-01`);
     if (Number.isNaN(d.getTime()) || d > new Date()) return;
+    try { registrarEvento("resultado_mes_pela_barra"); } catch { /* telemetria não derruba */ }
     setPeriodo({ modo: MODO_MES });
     setSelectedMonth(d);
   };

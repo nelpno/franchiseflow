@@ -16,6 +16,7 @@ import { buildProductsExportRows, productsExportColumns, produtosComPercentual }
 import { limitesDoMes, validarPeriodo, rotuloPeriodo } from "@/lib/periodoProdutos";
 import { CARTAO, H2, TOM_ATENCAO, BTN_SECUNDARIO, BTN_PRIMARIO } from "@/components/shared/adminUi";
 import DinheiroDoDono from "@/components/minha-loja/resultado/DinheiroDoDono";
+import { registrarEvento } from "@/lib/telemetria";
 
 const LBL = "text-xs font-bold uppercase tracking-wide text-ink-3";
 const CAP = "text-xs text-ink-3";
@@ -99,10 +100,10 @@ function Topo({ modelo, monthLabel, isCurrentMonth, onPrevMonth, onNextMonth, on
         </div>
       )}
 
-      <div className="grid gap-5 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:items-center md:gap-10">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-center lg:gap-10">
         <div className="flex flex-col gap-1">
           <span className={LBL}>{periodo ? "Sobrou no período" : `Sobrou em ${nomeMes}`}</span>
-          <span className={`font-plus-jakarta text-4xl font-extrabold tabular-nums leading-tight md:text-5xl ${positivo ? "text-ok-ink" : "text-err"}`}>
+          <span className={`font-plus-jakarta text-4xl font-extrabold tabular-nums leading-tight lg:text-5xl ${positivo ? "text-ok-ink" : "text-err"}`}>
             {formatBRL(sobrou)}
           </span>
           {comparacao && <span className="text-sm text-ink-2">{textoComparacaoSobrou(comparacao, diaCorte)}</span>}
@@ -219,7 +220,13 @@ function GrupoSaiu({ grupo, entrou, itens }) {
   return (
     <div>
       {temItens ? (
-        <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
+        <button
+          type="button"
+          onClick={() => {
+            if (!aberto) { try { registrarEvento("resultado_saiu_aberto"); } catch { /* telemetria não derruba */ } }
+            setAberto((v) => !v);
+          }}
+          aria-expanded={aberto}
           className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-baseline gap-3 rounded-lg px-2 py-1.5 hover:bg-surface">
           {cabeca}
         </button>
@@ -315,7 +322,7 @@ function ContaDoMes({ modelo, despesas }) {
               {positivo ? "= Sobrou" : "= Faltou"}
             </span>
             <span className={`font-plus-jakarta text-xl font-extrabold tabular-nums ${positivo ? "text-ok-ink" : "text-err"}`}>
-              {formatBRL(sobrou)}
+              {formatBRL(Math.abs(sobrou))}
             </span>
           </div>
         </div>
@@ -497,7 +504,7 @@ function OQueMudou({ modelo, mostrarDica }) {
   if (!comparacao || oQueMudou.length === 0) return null;
   const caiu = oQueMudou.some((p) => p.agora < p.antes);
   return (
-    <section className={`${CARTAO} grid gap-3 md:grid-cols-[240px_repeat(3,minmax(0,1fr))] md:items-center md:gap-6`} aria-label="O que mudou">
+    <section className={`${CARTAO} grid gap-3 xl:grid-cols-[240px_repeat(3,minmax(0,1fr))] xl:items-center xl:gap-6`} aria-label="O que mudou">
       <div>
         <h2 className="font-plus-jakarta text-base font-bold text-ink">O que mudou</h2>
         <p className={CAP}>
@@ -507,7 +514,7 @@ function OQueMudou({ modelo, mostrarDica }) {
       {oQueMudou.map((p) => {
         const subiu = p.agora > p.antes;
         return (
-          <div key={p.nome} className="flex items-center justify-between gap-2 md:flex-col md:items-start md:gap-0.5">
+          <div key={p.nome} className="flex items-center justify-between gap-2 xl:flex-col xl:items-start xl:gap-0.5">
             <span className="min-w-0 truncate text-sm font-semibold text-ink">{p.nome}</span>
             <span className={`${VAL} text-sm ${subiu ? "!text-ok-ink" : "!text-brand-dark"}`}>
               {p.antes.toLocaleString("pt-BR")} → {p.agora.toLocaleString("pt-BR")} {subiu ? "↑" : "↓"}
@@ -516,7 +523,7 @@ function OQueMudou({ modelo, mostrarDica }) {
         );
       })}
       {caiu && mostrarDica && (
-        <p className={`${CAP} md:col-span-4`}>Caiu? Chame quem comprava esse produto em Meus clientes.</p>
+        <p className={`${CAP} xl:col-span-4`}>Caiu? Chame quem comprava esse produto em Meus clientes.</p>
       )}
     </section>
   );
@@ -785,12 +792,9 @@ export default function ResultadoV2({
       <AvisoFabrica aviso={modelo.avisoFabrica} naoConferido={pedidosNaoConferidos} />
 
       {tem("doMes") && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-5 [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5 [&>*]:min-w-0">
           <ContaDoMes modelo={modelo} despesas={despesas} />
-          <div className="flex flex-col gap-4">
-            <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} />
-            <div className="hidden md:block">{estoqueCard}</div>
-          </div>
+          <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} />
         </div>
       )}
       {tem("vazio") && (
@@ -808,9 +812,9 @@ export default function ResultadoV2({
 
       {tem("oQueMudou") && <OQueMudou modelo={modelo} mostrarDica={mostrarDicaClientes} />}
 
-      {tem("estoque") && <div className={tem("doMes") ? "md:hidden" : ""}>{estoqueCard}</div>}
+      {tem("estoque") && estoqueCard}
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-5 [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-5 [&>*]:min-w-0">
         {tem("porMes") && <SobrouPorMes modelo={modelo} onIrParaMes={onIrParaMes} />}
         {dono && <DinheiroDoDono {...dono} emPeriodo={emPeriodo} />}
       </div>

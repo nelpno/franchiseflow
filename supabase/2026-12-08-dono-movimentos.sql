@@ -55,5 +55,7 @@ drop policy if exists dono_movimentos_delete on public.dono_movimentos;
 create policy dono_movimentos_delete on public.dono_movimentos for delete
   using ((select public.is_admin_or_manager()) or franchise_id = any ((select public.managed_franchise_ids())::text[]));
 
--- Tabela criada depois de 30/10/2026 some da Data API sem o grant (CLAUDE.md raiz). A RLS segura o anon.
-grant select, insert, update, delete on table public.dono_movimentos to anon, authenticated, service_role;
+-- Tabela criada depois de 30/10/2026 some da Data API sem o grant (CLAUDE.md raiz). O anon não tem
+-- uso aqui: sem grant, GET anônimo = 401 (como cliente_creditos), não só a RLS devolvendo vazio.
+grant select, insert, update, delete on table public.dono_movimentos to authenticated, service_role;
+revoke all on table public.dono_movimentos from anon;
