@@ -577,8 +577,8 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: setas do mês. (existe: `resultado-2.webp`)
 3. Leia o número grande **Sobrou em (mês)**. Logo abaixo, as barras **Entrou** e **Saiu**.
    - Imagem: topo do Resultado. (existe: `resultado-3.webp`)
-4. Role para ver **De onde veio**, **Para onde foi** e **Mais vendidos**. Mais abaixo: **O que mudou**, **Quanto sobrou por mês** e **Gastos do mês**.
-   - Imagem: bloco **Para onde foi**. (existe: `resultado-4.webp`)
+4. Role até **A conta do mês**: **Entrou**, menos **Saiu**, dá o **Sobrou**. Toque numa linha do Saiu para ver os gastos dela. Em **Dinheiro do dono**, **Colocar ou tirar** registra dinheiro do seu bolso (ou que você tirou), fora do Sobrou. Em **Quanto sobrou por mês**, a barra abre aquele mês. (08/12/2026)
+   - Imagem: bloco **A conta do mês**. (existe: `resultado-4.webp`, refeita 08/12/2026)
 5. Para ter o mês numa folha, toque em **Baixar relatório do mês (PDF)** (guia 19).
    - Imagem: botão do relatório. (existe: `resultado-5.webp`)
 

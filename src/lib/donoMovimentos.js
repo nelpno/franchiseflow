@@ -1,5 +1,5 @@
 // Dinheiro do dono (08/12/2026, pedido do Marcos de Eng. Coelho): aporte = dinheiro do bolso que
-// entrou na loja para cobrir o caixa; retirada = dinheiro que o dono tirou da loja para ele.
+// entrou na unidade para cobrir o caixa; retirada = dinheiro que o dono tirou da unidade para ele.
 // Fica FORA do Sobrou (não é venda nem gasto). Tabela `dono_movimentos`
 // (supabase/2026-12-08-dono-movimentos.sql). A conta que importa ao dono é a de sempre:
 // quanto colocou desde o começo e quanto já voltou.
@@ -10,14 +10,14 @@ export const TIPOS_DONO = {
     rotulo: "Coloquei dinheiro",
     curto: "Aporte",
     icone: "savings",
-    ajuda: "Dinheiro seu que entrou na loja para pagar contas, comprar estoque ou cobrir o mês.",
+    ajuda: "Dinheiro seu que entrou na unidade para pagar contas, comprar estoque ou cobrir o mês.",
   },
   retirada: {
     valor: "retirada",
     rotulo: "Tirei dinheiro",
     curto: "Retirada",
     icone: "payments",
-    ajuda: "Dinheiro que você tirou da loja para você. Salário de quem trabalha na loja é gasto, não retirada.",
+    ajuda: "Dinheiro que você tirou da unidade para você. Salário de quem trabalha com você é gasto, não retirada.",
   },
 };
 

@@ -1,6 +1,6 @@
 // Dinheiro do dono (08/12/2026): aporte e retirada, FORA do Sobrou. Regras em @/lib/donoMovimentos;
 // tabela `dono_movimentos`. Pedido do Marcos (Eng. Coelho): registrar o dinheiro que ele põe do
-// bolso enquanto a loja não dá lucro, e ver quando ele volta.
+// bolso enquanto a unidade não dá lucro, e ver quando ele volta.
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
@@ -189,7 +189,7 @@ export default function DinheiroDoDono({ resumo, carregou, emPeriodo, franchiseI
         ) : !r.temAlgum ? (
           <div className="space-y-1">
             <p className="text-sm text-ink">
-              Colocou dinheiro do seu bolso na loja? Registre aqui para saber quanto já investiu e quando ele voltou.
+              Colocou dinheiro do seu bolso na unidade? Registre aqui para saber quanto já investiu e quando ele voltou.
             </p>
             <p className={CAP}>Não conta como venda nem como gasto: o Sobrou não muda.</p>
           </div>
@@ -207,7 +207,7 @@ export default function DinheiroDoDono({ resumo, carregou, emPeriodo, franchiseI
             </div>
             {r.aportado === 0 && r.retirado > 0 && (
               <p className="text-sm text-ink">
-                Você registrou só retiradas. Se colocou dinheiro seu na loja antes, registre também, para ver quanto já voltou.
+                Você registrou só retiradas. Se colocou dinheiro seu na unidade antes, registre também, para ver quanto já voltou.
               </p>
             )}
             {r.aportado > 0 && (

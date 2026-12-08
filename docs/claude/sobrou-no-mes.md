@@ -22,6 +22,10 @@ O pedido de ABERTURA da unidade é investimento, não gasto do mês (Verônica/U
 - App: `calculatePnL` tira essa categoria de `outrasDespesas`/`lucroCaixa` e devolve `estoqueInicial`; o Resultado mostra uma linha "Estoque inicial: R$ X ... fica fora do Sobrou", a lista de gastos marca "investimento, fora do Sobrou", o PDF põe uma nota. O formulário de gasto não oferece a categoria.
 - Backfill: 31 unidades abertas com o app no ar (criadas >= 30/03/2026, até 5 vendas antes da entrega; fora Americana, Mogi e Mauá). SQL e rollback: `supabase/2026-11-27-estoque-inicial.sql`.
 
+## Dinheiro do dono fica fora (08/12/2026)
+
+Aporte (dinheiro do bolso do dono que entrou para cobrir o caixa) e retirada (o que ele tirou para si) moram em `dono_movimentos` (`supabase/2026-12-08-dono-movimentos.sql`, rollback no cabeçalho). Não são venda nem gasto: nada do Sobrou, do `calculatePnL`, do PDF, do `get_financeiro_rede` ou do CS lê essa tabela. Só a seção "Dinheiro do dono" do Resultado mostra: colocado e tirado desde o começo (o acumulado ignora o período em tela), "falta voltar" e os lançamentos do recorte. Pedido do Marcos (Eng. Coelho): "lançar uma entrada que não fosse venda". Salário de quem trabalha na unidade continua gasto (`pessoal`), não retirada.
+
 ## Qual mês
 
 | Item | Data que decide o mês | Observação |
