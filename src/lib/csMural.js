@@ -317,7 +317,7 @@ export function linhaCurta(card) {
 /** Quantos cartões de "Falar hoje" aparecem antes do "Ver mais". O banco não corta nada. */
 export const FALAR_HOJE_VISIVEIS = 8;
 
-/** 3 "Enviei, sem resposta" seguidos no cartão = trocar de canal (o 4º vai sozinho ao Nelson). */
+/** 3 dias seguidos de "Enviei, sem resposta" na UNIDADE = trocar de canal (get_cs_mural, 09/12/2026; o 4º no mesmo cartão vai sozinho ao Nelson). */
 export const SEM_RESPOSTA_LIGAR = 3;
 
 export function ehCartaoManual(card) {
@@ -433,7 +433,9 @@ export function montarPauta(cards, agora = new Date(), tamanho = PAUTA_TAMANHO) 
     feitos.push(c);
   }
   const falarHoje = agruparPorRaia(cards, agora).falar_hoje.filter((c) => c.franchise_id && !vistos.has(c.franchise_id));
-  const pendentes = falarHoje.slice(0, Math.max(0, tamanho - feitos.length));
+  // quem não responde mensagem há 3+ dias vem primeiro, para ligar (09/12/2026: 84% dos registros eram "sem resposta")
+  const pendentes = falarHoje.slice(0, Math.max(0, tamanho - feitos.length))
+    .map((c, i) => [c, i]).sort((x, y) => precisaLigar(y[0]) - precisaLigar(x[0]) || x[1] - y[1]).map(([c]) => c);
   return { pendentes, feitos, fila: falarHoje.length - pendentes.length };
 }
 

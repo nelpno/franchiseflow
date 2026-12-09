@@ -410,6 +410,12 @@ test("montarPauta: até 8 de Falar hoje, trabalhada hoje marca feita e libera a 
   // 8 feitas: nenhuma pendente
   const muitos = Array.from({ length: 8 }, (_, i) => ({ id: "d" + i, franchise_id: "d" + i, lane: "esperando", created_at: ontem, last_event: { event_type: "contact", created_at: hojeCedo, author_name: "Celso" } }));
   assert.equal(montarPauta([...cards, ...muitos], agora).pendentes.length, 0);
+  // 09/12: quem precisa de ligação sobe dentro da pauta, sem trocar quem entra nela
+  const comLigar = cards.map((c) => (c.franchise_id === "u4" ? { ...c, sem_resposta_seguidas: 3 } : c));
+  const pl = montarPauta(comLigar, agora);
+  assert.equal(pl.pendentes[0].franchise_id, "u4");
+  assert.equal(pl.pendentes[1].franchise_id, "u0");
+  assert.deepEqual(pl.pendentes.map((c) => c.franchise_id).sort(), p.pendentes.map((c) => c.franchise_id).sort());
 });
 
 test("assuntosDaUnidade: principal + títulos dos cartões juntos", () => {

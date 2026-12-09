@@ -89,7 +89,7 @@ function ItemPauta({ card, n, onMudou }) {
           <span className="font-plus-jakarta text-base font-bold text-ink">{nome}</span>
           {ligar && (
             <span className="inline-flex items-center gap-1 rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-xs font-bold text-warn-ink">
-              <MaterialIcon icon="call" size={14} aria-hidden="true" /> Ligar
+              <MaterialIcon icon="call" size={14} aria-hidden="true" /> {card.sem_resposta_seguidas} dias sem responder: ligar
             </span>
           )}
           {risco && <span className="text-sm font-semibold text-err">{risco}</span>}
@@ -106,10 +106,21 @@ function ItemPauta({ card, n, onMudou }) {
           <p className="mt-2 whitespace-pre-line rounded-xl border border-surface-line bg-surface px-3 py-2 text-sm text-ink">{mensagem}</p>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-2">
+          {ligar && telefone && (
+            <a
+              href={`tel:${String(card.phone).replace(/\D/g, "")}`}
+              onClick={() => ev("pauta_ligar")}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-3 text-sm sm:px-4 font-semibold text-white hover:bg-brand-dark"
+            >
+              <MaterialIcon icon="call" size={18} aria-hidden="true" /> Ligar
+            </a>
+          )}
           <button
             type="button"
             onClick={() => { ev("pauta_registrar_aberto"); setRegistrar(true); }}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-3 text-sm sm:px-4 font-semibold text-white hover:bg-brand-dark"
+            className={ligar && telefone
+              ? "inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-surface-line bg-white px-3 text-sm font-semibold text-ink-2 hover:bg-surface"
+              : "inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-3 text-sm sm:px-4 font-semibold text-white hover:bg-brand-dark"}
           >
             <MaterialIcon icon="edit" size={18} aria-hidden="true" /> Registrar
           </button>
@@ -167,7 +178,7 @@ export default function PautaDoDia({ cards, onMudou }) {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className={H3_CARTAO}>Pauta de hoje</h2>
-          <p className="text-sm text-ink-3">Na ordem: quem tem mais venda em risco primeiro. Fale, registre e vá para o próximo.</p>
+          <p className="text-sm text-ink-3">Primeiro quem não responde mensagem (ligue), depois quem tem mais venda em risco. Fale, registre e vá para o próximo.</p>
         </div>
         <p className="text-sm font-semibold text-ink-2">{feitos.length} de {total} feitas</p>
       </div>
