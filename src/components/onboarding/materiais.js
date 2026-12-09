@@ -15,6 +15,9 @@ export const DRIVE_ROBO = "https://drive.google.com/drive/folders/18W51ZqadWPZ5F
 export const DRIVE_SACOLA = "https://drive.google.com/drive/folders/1GrhGrvR7x1tBYSwWQQEs5gQk4YqoR2h9"; // 3. Marketing › Sacola e embalagens
 export const DRIVE_META_BUSINESS = "https://drive.google.com/drive/folders/1dHR5Erx6ShhkL4eIFFZPUm-R4q2bjbXU"; // …Vídeos de configuração › 2. Meta Business Suite
 export const DRIVE_POSTAGENS = "https://drive.google.com/drive/folders/1r-0rojeukSj4Hdw98zSmPEqemwg7anWC"; // 3. Marketing › Postagens redes sociais
+// Artes para divulgar o Cardápio digital (09/12/2026): stories, status e carrossel sem link de unidade + 2 imagens "como postar" e as legendas.
+// Pasta em 3. Marketing › Postagens redes sociais › "Cardápio digital - artes e como postar" (dona nelpno@, herda o link aberto). Fonte: cs-celso/materiais/2026-12-09-arte-cardapio-digital.
+export const DRIVE_CARDAPIO_ARTES = "https://drive.google.com/drive/folders/1Zimz4ZzQWooT737Y8kW2SH0um9MRv5bA";
 // Guia do catálogo do WhatsApp para o robô ler o carrinho (13/10/2026): nome = painel com peso,
 // preço = painel, sem item informativo, carrinho ligado. Google Doc ao lado do vídeo "03. Catálogo"
 // em 1. Configurações › 1. WhatsApp Business. Substitui copiar o catálogo de Rio Claro (tinha item fora do painel e item a R$ 0,00).

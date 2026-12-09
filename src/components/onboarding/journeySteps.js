@@ -22,6 +22,7 @@ import {
   DRIVE_SACOLA,
   DRIVE_META_BUSINESS,
   DRIVE_POSTAGENS,
+  DRIVE_CARDAPIO_ARTES,
   DRIVE_CATALOGO_ROBO,
   DRIVE_FOTOS_EMBALAGEM,
 } from "./materiais.js";
@@ -422,8 +423,8 @@ export const JOURNEY_STEPS = [
         tipo: "dica",
         titulo: "Avise seus conhecidos",
         resumo: "Conte que a unidade abriu e poste no status.",
-        texto: "Avise conhecidos e poste as artes no status do WhatsApp.",
-        destinos: [],
+        texto: "Avise conhecidos e poste as artes no status do WhatsApp. Com o Cardápio digital ligado, use as artes prontas dele: o seu link vai na legenda do status e na bio do Instagram.",
+        destinos: [{ tipo: "drive", href: DRIVE_CARDAPIO_ARTES, rotulo: "Artes do cardápio digital (Drive)" }],
       },
       {
         id: "primeira_venda",
