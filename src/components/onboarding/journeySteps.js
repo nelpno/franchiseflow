@@ -72,7 +72,7 @@ export const JOURNEY_STEPS = [
           "No Drive estão os materiais e os vídeos da franquia, em 4 pastas:\n" +
           "1. Configurações (WhatsApp, Meta Business Suite e robô)\n" +
           "2. Universidade Maxi Massas (Maxi Treinamento e Papo Massa)\n" +
-          "3. Marketing (postagens, papelaria e artes para editar)\n" +
+          "3. Marketing (postagens, artes do cardápio digital, papelaria e artes para editar)\n" +
           "4. Manuais (manual do app e dicas)\n\n" +
           "Abre direto pelo link, sem pedir acesso.",
         destinos: [{ tipo: "drive", href: DRIVE_FRANQUEADOS, rotulo: "Abrir Drive de materiais" }],
@@ -410,6 +410,7 @@ export const JOURNEY_STEPS = [
           "- Postagens Neutras — servem para qualquer época\n" +
           "- Reels Neutros — vídeos curtos para Instagram\n" +
           "- Destaques do Instagram — capas para organizar seu perfil\n" +
+          "- Cardápio digital — artes para divulgar o seu link e a capa do destaque Cardápio\n" +
           "- Stories Feedback — modelos de stories com depoimentos\n" +
           "- Vídeos Influencer — conteúdo com influenciadores\n\n" +
           "Rotina: todo mês, abra o Marketing no app, baixe as artes novas e agende no Planner do Meta Business Suite.",
