@@ -85,7 +85,7 @@ export default function FinancialObligationsCard({ marketingPayment, ocultarMens
 
   const subValue = subscription?.current_payment_value
     ? formatBRL(subscription.current_payment_value)
-    : "R$ 150,00";
+    : "R$ 250,00"; // reserva sem valor gravado: pacote R$ 250 (09/12/2026)
 
   // classifySubscription ja normaliza RECEIVED/CONFIRMED/RECEIVED_IN_CASH -> PAGO.
   const isPaidStatus = subscriptionClass.situacao === SITUACAO.PAGO;

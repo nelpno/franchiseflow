@@ -36,7 +36,7 @@ export default function SubscriptionPaywall({ availableFranchises }) {
     pix_qr_code_url,
   } = subscription;
 
-  const formattedValue = formatBRL(parseFloat(current_payment_value) || 150);
+  const formattedValue = formatBRL(parseFloat(current_payment_value) || 250); // reserva: pacote R$ 250 (09/12/2026)
   const formattedDate = current_payment_due_date
     ? format(new Date(current_payment_due_date + "T12:00:00"), "dd/MM/yyyy", { locale: ptBR })
     : "—";
