@@ -24,7 +24,9 @@ begin
     select x.franchise_id,
            count(distinct (x.created_at at time zone 'America/Sao_Paulo')::date)
              filter (where x.event_type in ('contact', 'meeting') and x.outcome = 'nao_respondeu'
-                       and x.created_at > coalesce(x.corte, '-infinity'::timestamptz))::int as n
+                       and x.created_at > coalesce(x.corte, '-infinity'::timestamptz))::int as n,
+           min(x.created_at) filter (where x.event_type in ('contact', 'meeting') and x.outcome = 'nao_respondeu'
+                       and x.created_at > coalesce(x.corte, '-infinity'::timestamptz)) as desde
     from (select e.franchise_id, e.event_type, e.outcome, e.created_at,
                  max(e.created_at) filter (where (e.event_type in ('contact', 'meeting') and e.outcome is distinct from 'nao_respondeu')
                                               or e.event_type = 'escalate')
@@ -40,6 +42,9 @@ begin
     from public.cs_worklist_events e
     where e.event_type in ('contact', 'meeting') and e.created_by is not null
       and e.franchise_id in (select t3.franchise_id from ln l3 join public.cs_tasks t3 on t3.id = l3.task_id)
+      -- foi ao Nelson ou algum cartão da unidade fechou depois desse contato = não pede mais ligação (revisão 09/12)
+      and not exists (select 1 from public.cs_worklist_events x where x.franchise_id = e.franchise_id
+                        and x.event_type in ('escalate', 'resolve', 'auto_resolve') and x.created_at > e.created_at)
     order by e.franchise_id, e.created_at desc
   ),
   meses as (select array['janeiro','fevereiro','março','abril','maio','junho','julho','agosto',
@@ -95,7 +100,7 @@ begin
         'hoje_queda_metodo', m.caiu_base_metodo,
         'sem_resposta_seguidas', coalesce(nr.n, 0),
         'sem_resposta_venceu', coalesce(ult.outcome = 'nao_respondeu' and ult.next_at <= v_hoje, false),
-        'sem_resposta_em', case when ult.outcome = 'nao_respondeu' then ult.created_at end,
+        'sem_resposta_em', case when ult.outcome = 'nao_respondeu' then coalesce(nr.desde, ult.created_at) end,
         'alarms', coalesce((
             select jsonb_agg(x.txt order by x.o)
             from (
