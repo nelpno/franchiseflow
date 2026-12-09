@@ -1,5 +1,5 @@
 import { getSaleNetValue } from "./financialCalcs.js";
-import { getPaymentMethodLabel } from "./franchiseUtils.js";
+import { pagamentoDaVenda } from "./franchiseUtils.js";
 import { sanitizeCSVCell } from "./csvSanitize.js";
 
 const DELIVERY_LABEL = {
@@ -90,7 +90,7 @@ export const SALES_EXPORT_COLUMNS = [
  * planilha sai com Nº vazio e Cliente "—" em silêncio (era o caso do Resultado e do admin).
  */
 export const SALES_EXPORT_QUERY_COLUMNS =
-  "sale_number, customer_name, contact_phone, created_at, payment_confirmed, payment_method, delivery_method, observacoes";
+  "sale_number, customer_name, contact_phone, created_at, payment_confirmed, payment_method, payment_method_2, payment_value_2, delivery_method, observacoes";
 
 function resolveCustomerName(sale, contactsMap) {
   const contact = sale?.contact_id ? contactsMap?.[sale.contact_id] : null;
@@ -112,7 +112,8 @@ function buildRow(sale, contactsMap) {
     sale_number: sale?.sale_number != null && Number.isFinite(saleNumber) ? saleNumber : null,
     customer: resolveCustomerName(sale, contactsMap),
     phone: resolveCustomerPhone(sale, contactsMap),
-    payment_method: getPaymentMethodLabel(sale?.payment_method),
+    // dividido (09/12/2026): "PIX R$ 85,00 + Crédito R$ 76,60"
+    payment_method: pagamentoDaVenda(sale).detalhe,
     value: round2(parseFloat(sale?.value)),
     discount_amount: round2(parseFloat(sale?.discount_amount)),
     delivery_fee: round2(parseFloat(sale?.delivery_fee)),

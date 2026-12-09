@@ -166,7 +166,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 ## 4. Lançar uma venda
 `slug: vendas` · **Onde começa:** botão redondo **Nova venda**, no meio da barra de baixo (no computador: Vendas › **Nova Venda**) · **Tempo:** 2 a 4 minutos
-> Fotos (S21.1): `vendas-1.webp`..`vendas-6.webp` e `vendas-kit.webp` (passo 4, 24/11/2026).
+> Fotos (S21.1): `vendas-1.webp`..`vendas-6.webp`, `vendas-kit.webp` (passo 4, 24/11/2026) e `pagamento-dividido-2.webp` (passo 6, 09/12/2026).
 
 **Quando usar:** você vendeu fora do robô (telefone, conhecido, balcão) e quer que a venda conte no mês e desconte do estoque.
 
@@ -181,11 +181,13 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: janela do kit com os sabores escolhidos. Contorno em **Pôr o kit na venda**. (existe: `vendas-kit.webp`)
 5. Em **Pagamento**, toque em como o cliente pagou (PIX, Dinheiro, Crédito…). O cliente ainda vai pagar? Ligue **Ainda vou receber**, logo abaixo.
    - Imagem: botões de pagamento. (existe: `vendas-4.webp`)
-6. Em **Entrega**, toque no botão **Entrega** se foi entrega. Confira o endereço e o **Frete (R$)**. O frete entra no valor da venda.
+6. Pagou em 2 formas (ex.: metade no PIX e o resto no cartão)? Escolha a 1ª forma e toque em **+ Pagou em 2 formas**, embaixo dos botões. Digite quanto foi na 1ª (ou toque em **Metade**) e escolha a forma do resto: o app mostra quanto falta. A taxa do cartão entra só na parte do cartão. Mudou de ideia? **Voltar a 1 forma** (desde 09/12/2026, pedido da Suzano e da Mogi).
+   - Imagem: bloco "Pago em 2 formas" com Metade e Crédito escolhidos. (existe: `pagamento-dividido-2.webp`)
+7. Em **Entrega**, toque no botão **Entrega** se foi entrega. Confira o endereço e o **Frete (R$)**. O frete entra no valor da venda.
    - Imagem: bloco Entrega. (existe: `vendas-5.webp`)
-7. Confira o total no rodapé e toque em **Registrar venda**. Aparece "Venda registrada!", com o botão **Comprovante**.
+8. Confira o total no rodapé e toque em **Registrar venda**. Aparece "Venda registrada!", com o botão **Comprovante**.
    - Imagem: rodapé com o total. Seta em **Registrar venda**. (existe: `vendas-6.webp`)
-8. À parte: pedido para outro dia? Em **Vendas**, toque na aba **Encomendas** e em **Nova encomenda**: cliente, produtos e o dia de entregar. A encomenda não baixa o Estoque nem entra no faturamento. No dia, toque em **Virou venda**: abre a venda já preenchida. Ao montar o pedido à fábrica, as encomendas aparecem num quadro amarelo: marque e toque em **Somar ao pedido** (desde 24/11/2026).
+9. À parte: pedido para outro dia? Em **Vendas**, toque na aba **Encomendas** e em **Nova encomenda**: cliente, produtos e o dia de entregar. A encomenda não baixa o Estoque nem entra no faturamento. No dia, toque em **Virou venda**: abre a venda já preenchida. Ao montar o pedido à fábrica, as encomendas aparecem num quadro amarelo: marque e toque em **Somar ao pedido** (desde 24/11/2026).
    - Imagem: aba Encomendas com a encomenda aberta. Seta em **Nova encomenda**. (existe: `vendas-encomenda.webp`)
 
 **Deu certo quando:** aparece "Venda registrada!" e a venda está na lista de **Vendas**, com o valor certo.
@@ -407,7 +409,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Quando usar:** uma vez por semana, ou quando o número do app não bate com o freezer.
 
 **Passos**
-1. Toque em **Estoque**: no celular, na barra de baixo; no computador, no menu à esquerda. No alto aparecem **Acabando**, **Valor em estoque** e **Se vender tudo**; embaixo, a lista dos produtos.
+1. Toque em **Estoque**: no celular, na barra de baixo; no computador, no menu à esquerda. No alto aparecem **Acabando**, **No estoque** (quantas massas, molhos e outros você tem; desde 09/12/2026), **Valor em estoque** e **Se vender tudo**; embaixo, a lista dos produtos, com o total de cada grupo.
    - Imagem: barra de baixo. Contorno em **Estoque**. (existe: `contar-estoque-1.webp`)
 2. Toque em **Contar estoque**, acima da lista. Cada produto ganha os botões **−** e **+**.
    - Imagem: botões acima da lista. Contorno em **Contar estoque**. (existe: `contar-estoque-2.webp`)

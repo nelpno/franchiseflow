@@ -98,6 +98,9 @@ export function calcSale({
   // Crédito do cliente (23/11/2026) que a venda PODE usar (0 = não usar). Entra no desconto, depois do desconto
   // digitado, com teto no subtotal (nunca paga frete). `creditoUsado` diz quanto do discountAmount é crédito.
   creditoDisponivel = 0,
+  // Pagamento dividido (09/12/2026): { metodo, valorPrimeira, cardFeePercent } ou null. valorPrimeira = quanto
+  // foi na 1ª forma (paymentMethod); o resto da base vai na 2ª (metodo). Cada parte paga a taxa DELA.
+  divisao = null,
 } = {}) {
   const subtotal = calcSubtotal(items);
   const frete = calcDeliveryFee({ deliveryMethod, deliveryFee });
@@ -108,14 +111,29 @@ export function calcSale({
   );
   const discountAmount = creditoUsado > 0 ? Math.round((descontoManual + creditoUsado) * 100) / 100 : descontoManual;
   const cobraTaxa = chargesCardFee({ paymentMethod, cardFeePercent, hasPaymentFeesConfig });
-  const cardFeeAmount = calcCardFeeAmount({
-    subtotal,
-    discountAmount,
-    deliveryFee: frete,
+  const pagamento = calcDivisao({ subtotal, discountAmount, deliveryFee: frete, divisao });
+  const cardFee1 = calcCardFeeAmount({
+    subtotal: pagamento.parte1,
+    discountAmount: 0,
+    deliveryFee: 0,
     paymentMethod,
     cardFeePercent,
     hasPaymentFeesConfig,
   });
+  const cobraTaxa2 = pagamento.dividido
+    ? chargesCardFee({ paymentMethod: divisao.metodo, cardFeePercent: divisao.cardFeePercent, hasPaymentFeesConfig })
+    : false;
+  const cardFee2 = pagamento.dividido
+    ? calcCardFeeAmount({
+        subtotal: pagamento.parte2,
+        discountAmount: 0,
+        deliveryFee: 0,
+        paymentMethod: divisao.metodo,
+        cardFeePercent: divisao.cardFeePercent,
+        hasPaymentFeesConfig,
+      })
+    : 0;
+  const cardFeeAmount = cardFee1 + cardFee2;
   const netValue = calcNetValue({
     subtotal,
     discountAmount,
@@ -123,5 +141,25 @@ export function calcSale({
     deliveryFee: frete,
     feePassedToCustomer,
   });
-  return { subtotal, effectiveDeliveryFee: frete, discountAmount, descontoManual, creditoUsado, cardFeeAmount, netValue, cobraTaxa };
+  return {
+    subtotal, effectiveDeliveryFee: frete, discountAmount, descontoManual, creditoUsado, cardFeeAmount, netValue, cobraTaxa,
+    // pagamento dividido: parte1/parte2 sem taxa; cardFee1/cardFee2 = taxa de cada parte; divisaoErro = texto p/ a tela
+    ...pagamento, cardFee1, cardFee2, cobraTaxa2,
+  };
+}
+
+/**
+ * Divide a base (subtotal − desconto + frete) em 2 partes. Sem divisão, tudo na 1ª.
+ * valorPrimeira vazio, zero ou maior/igual à base = divisão inválida: `divisaoErro` diz o porquê
+ * e a venda não grava (a tela mostra o texto embaixo do campo).
+ */
+export function calcDivisao({ subtotal, discountAmount, deliveryFee, divisao }) {
+  const base = Math.round((subtotal - discountAmount + deliveryFee) * 100) / 100;
+  if (!divisao || !divisao.metodo) return { dividido: false, parte1: base, parte2: 0, divisaoErro: null };
+  const primeira = Math.round((Number(divisao.valorPrimeira) || 0) * 100) / 100;
+  let divisaoErro = null;
+  if (primeira <= 0) divisaoErro = "Digite quanto foi na 1ª forma.";
+  else if (primeira >= base) divisaoErro = "Tem que ser menos que o total da venda.";
+  if (divisaoErro) return { dividido: true, parte1: base, parte2: 0, divisaoErro };
+  return { dividido: true, parte1: primeira, parte2: Math.round((base - primeira) * 100) / 100, divisaoErro: null };
 }

@@ -449,6 +449,12 @@ export default function SaleForm({
   const [configCarregada, setConfigCarregada] = useState(false);
   const [feePassedToCustomer, setFeePassedToCustomer] = useState(false); // override por venda
   const [franchiseChargesFee, setFranchiseChargesFee] = useState(false); // default config da franquia
+  // Pagamento dividido em 2 formas (09/12/2026, Suzano e Mogi; Cajamar escrevia na observação).
+  // valorPrimeira = quanto foi na 1ª forma (paymentMethod); o resto vai em metodo2.
+  const [dividir, setDividir] = useState(false);
+  const [metodo2, setMetodo2] = useState("credit");
+  const [valorPrimeira, setValorPrimeira] = useState(0);
+  const [cardFeePercent2, setCardFeePercent2] = useState(0);
 
   // Delivery
   const [deliveryMethod, setDeliveryMethod] = useState("retirada");
@@ -509,6 +515,15 @@ export default function SaleForm({
 
     setPaymentMethod(sale.payment_method || "pix");
     setCardFeePercent(sale.card_fee_percent ?? 0);
+    if (sale.payment_method_2 && Number(sale.payment_value_2) > 0) {
+      const base = (Number(sale.value) || 0) - (Number(sale.discount_amount) || 0) + (Number(sale.delivery_fee) || 0);
+      setDividir(true);
+      setMetodo2(sale.payment_method_2);
+      setCardFeePercent2(sale.card_fee_percent_2 ?? 0);
+      setValorPrimeira(Math.round((base - Number(sale.payment_value_2)) * 100) / 100);
+    } else {
+      setDividir(false);
+    }
     // Edit: preserva false explícito do sale via ?? ; só cai pro franchise default se sale=null/undefined
     setFeePassedToCustomer(sale.fee_passed_to_customer ?? franchiseChargesFee ?? false);
     setDeliveryMethod(sale.delivery_method || "retirada");
@@ -623,6 +638,12 @@ export default function SaleForm({
     if (draft.contactSearch) setContactSearch(draft.contactSearch);
     if (draft.paymentMethod) setPaymentMethod(draft.paymentMethod);
     if (draft.cardFeePercent != null) setCardFeePercent(draft.cardFeePercent);
+    if (draft.dividir) {
+      setDividir(true);
+      if (draft.metodo2) setMetodo2(draft.metodo2);
+      setValorPrimeira(Number(draft.valorPrimeira) || 0);
+      if (draft.cardFeePercent2 != null) setCardFeePercent2(draft.cardFeePercent2);
+    }
     if (draft.feePassedToCustomer != null) setFeePassedToCustomer(draft.feePassedToCustomer);
     if (draft.deliveryMethod) setDeliveryMethod(draft.deliveryMethod);
     if (draft.deliveryFee != null) setDeliveryFee(draft.deliveryFee);
@@ -663,6 +684,8 @@ export default function SaleForm({
           setSemTelefoneOk(false);
           setPaymentMethod("pix");
           setCardFeePercent(0);
+          setDividir(false);
+          setValorPrimeira(0);
           setFeePassedToCustomer(franchiseChargesFee);
           setDeliveryMethod("retirada");
           setDeliveryFee(0);
@@ -811,11 +834,16 @@ export default function SaleForm({
     const fee = paymentFees[paymentMethod];
     if (fee != null) setCardFeePercent(parseFloat(fee) || 0);
   }, [paymentMethod, paymentFees]);
+  useEffect(() => {
+    if (!paymentFees || !dividir) return;
+    const fee = paymentFees[metodo2];
+    setCardFeePercent2(fee != null ? parseFloat(fee) || 0 : 0); // forma sem taxa na tabela não herda a da anterior
+  }, [metodo2, dividir, paymentFees]);
 
   // ---- Draft: auto-save with 1s debounce (new sale only) ----
   const draftData = useMemo(
-    () => ({ items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber }),
-    [items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber]
+    () => ({ items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber }),
+    [items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber]
   );
 
   useEffect(() => {
@@ -856,9 +884,9 @@ export default function SaleForm({
   const assinaturaAtual = useMemo(
     () =>
       isEditing
-        ? assinaturaEdicao({ items, contactId, paymentMethod, cardFeePercent, feePassedToCustomer, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes })
+        ? assinaturaEdicao({ items, contactId, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes })
         : null,
-    [isEditing, items, contactId, paymentMethod, cardFeePercent, feePassedToCustomer, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes]
+    [isEditing, items, contactId, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes]
   );
   // A base só é tirada um render DEPOIS de venda, itens e configuração chegarem: a taxa (%)
   // é recalculada pela tabela da unidade no mesmo lote em que a configuração chega, e a
@@ -897,7 +925,10 @@ export default function SaleForm({
     mesmoCliente: !!contactId && contactId === sale?.contact_id,
   });
 
-  const { subtotal, effectiveDeliveryFee, discountAmount, descontoManual, creditoUsado, cardFeeAmount, netValue, cobraTaxa } =
+  const {
+    subtotal, effectiveDeliveryFee, discountAmount, descontoManual, creditoUsado, cardFeeAmount, netValue, cobraTaxa,
+    dividido, parte1, parte2, divisaoErro, cardFee1, cardFee2, cobraTaxa2,
+  } =
     useMemo(
       () =>
         calcSale({
@@ -911,10 +942,12 @@ export default function SaleForm({
           hasPaymentFeesConfig: Boolean(paymentFees),
           feePassedToCustomer,
           creditoDisponivel: usarCredito ? creditoDisponivel : 0,
+          divisao: dividir ? { metodo: metodo2, valorPrimeira, cardFeePercent: cardFeePercent2 } : null,
         }),
       [
         items, discountInput, discountType, deliveryMethod, deliveryFee,
         paymentMethod, cardFeePercent, paymentFees, feePassedToCustomer, usarCredito, creditoDisponivel,
+        dividir, metodo2, valorPrimeira, cardFeePercent2,
       ]
     );
 
@@ -1140,6 +1173,13 @@ export default function SaleForm({
       return;
     }
 
+    // Dividido em 2 formas com valor que não fecha: não grava (a seção abre no celular para ela ver o campo).
+    if (dividido && divisaoErro) {
+      setExpandedSections((prev) => ({ ...prev, payment: true }));
+      toast.error(`Pagamento dividido: ${divisaoErro.charAt(0).toLowerCase()}${divisaoErro.slice(1)}`);
+      return;
+    }
+
     // Preco zerado nao e erro de sistema, e erro de digitacao — e passava calado.
     if (!ignorarValorZero) {
       const preenchidos = items.filter((it) => it.inventory_item_id);
@@ -1314,8 +1354,13 @@ export default function SaleForm({
         contact_id: resolvedContactId || null,
         source: isEditing ? (sale.source || "manual") : "manual",
         payment_method: paymentMethod,
-        card_fee_percent: cobraTaxa ? cardFeePercent : null,
-        card_fee_amount: cobraTaxa ? cardFeeAmount : null,
+        // Uma forma só: igual a antes. Dividido: % da 1ª parte só se ela pagou taxa; o valor é a soma das duas.
+        card_fee_percent: dividido ? (cobraTaxa && cardFee1 > 0 ? cardFeePercent : null) : cobraTaxa ? cardFeePercent : null,
+        card_fee_amount: dividido ? (cardFeeAmount > 0 ? cardFeeAmount : null) : cobraTaxa ? cardFeeAmount : null,
+        // Pagamento dividido (09/12/2026): a chave vai SEMPRE (null = uma forma só); sem ela a RPC mantém o gravado.
+        payment_method_2: dividido ? metodo2 : null,
+        payment_value_2: dividido ? parte2 : null,
+        card_fee_percent_2: dividido && cobraTaxa2 && cardFee2 > 0 ? cardFeePercent2 : null,
         fee_passed_to_customer: cardFeeAmount > 0 ? feePassedToCustomer : null,
         delivery_method: deliveryMethod,
         delivery_fee: deliveryMethod === "delivery" ? deliveryFee : 0,
@@ -1375,6 +1420,7 @@ export default function SaleForm({
             value: subtotal,
             net_value: netValue,
             payment_method: paymentMethod,
+            ...(dividido ? { payment_method_2: metodo2, payment_value_2: parte2 } : {}),
             items_count: itemsData.length,
           },
         });
@@ -1513,7 +1559,33 @@ export default function SaleForm({
   const discountSummary = discountAmount > 0
     ? `−${formatCurrency(discountAmount)}`
     : creditoLigado && creditoDisponivel > 0 ? `Crédito ${formatCurrency(creditoDisponivel)}` : "Nenhum";
-  const paymentSummary = PAYMENT_METHODS.find(p => p.value === paymentMethod)?.label || "—";
+  const rotuloMetodo = (m) => PAYMENT_METHODS.find((p) => p.value === m)?.label || "—";
+  // Pagamento dividido: base = o que o cliente paga sem a taxa (subtotal − desconto + frete).
+  const basePagamento = Math.round((subtotal - discountAmount + effectiveDeliveryFee) * 100) / 100;
+  const escolherMetodo = (valor) => {
+    if (dividir && valor === metodo2) {
+      // trocou as duas de lugar: cada forma continua com o valor que tinha
+      setMetodo2(paymentMethod);
+      if (dividido && !divisaoErro) setValorPrimeira(parte2);
+    }
+    setPaymentMethod(valor);
+  };
+  const abrirDivisao = () => {
+    setMetodo2(paymentMethod === "pix" ? "credit" : "pix");
+    setValorPrimeira(0);
+    setDividir(true);
+  };
+  const desfazerDivisao = () => {
+    setDividir(false);
+    setValorPrimeira(0);
+  };
+  const textoTaxaResumo = dividido
+    ? [
+        cardFee1 > 0 && `${rotuloMetodo(paymentMethod)} ${String(cardFeePercent).replace(".", ",")}%`,
+        cardFee2 > 0 && `${rotuloMetodo(metodo2)} ${String(cardFeePercent2).replace(".", ",")}%`,
+      ].filter(Boolean).join(" + ")
+    : null;
+  const paymentSummary = dividido ? `${rotuloMetodo(paymentMethod)} + ${rotuloMetodo(metodo2)}` : rotuloMetodo(paymentMethod);
   // No celular a seção fica fechada: o resumo é o único lugar onde a falta do endereço
   // aparece sem abrir nada.
   const deliverySummary =
@@ -1890,7 +1962,7 @@ export default function SaleForm({
             <button
               key={pm.value}
               type="button"
-              onClick={() => setPaymentMethod(pm.value)}
+              onClick={() => escolherMetodo(pm.value)}
               className={`flex items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition-colors text-xs min-h-[48px] ${
                 paymentMethod === pm.value
                   ? "border-brand bg-brand/10 text-brand font-bold shadow-sm"
@@ -1898,15 +1970,95 @@ export default function SaleForm({
               }`}
             >
               <MaterialIcon icon={pm.icon} size={16} />
-              {pm.label}
+              {/* "Aproximação/NFC" vazava do botão a 390 px: quebra na barra */}
+              {pm.label.replace("/", "/​")}
             </button>
           ))}
         </div>
 
-        {cobraTaxa && (
+        {/* Pagamento dividido (09/12/2026): "metade no Pix, o resto no cartão". */}
+        {!dividir ? (
+          <button
+            type="button"
+            onClick={abrirDivisao}
+            className="mt-1 inline-flex min-h-[40px] items-center text-sm font-semibold text-brand hover:underline underline-offset-2"
+          >
+            + Pagou em 2 formas
+          </button>
+        ) : (
+          <div className="mt-2 p-3 rounded-xl border border-brand/20 bg-brand/5 flex flex-col gap-3" data-pagamento-dividido>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold text-ink">Pago em 2 formas</p>
+              <button
+                type="button"
+                onClick={desfazerDivisao}
+                className="min-h-[40px] text-sm font-semibold text-ink-2 hover:text-ink"
+              >
+                Voltar a 1 forma
+              </button>
+            </div>
+            <div>
+              <label className="block text-sm text-ink-2" htmlFor="venda-valor-primeira">
+                Quanto foi no {rotuloMetodo(paymentMethod)}?
+              </label>
+              <div className="mt-1 flex items-center gap-2">
+                <Input
+                  id="venda-valor-primeira"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step={0.01}
+                  value={valorPrimeira || ""}
+                  onChange={(e) => setValorPrimeira(Math.max(parseFloat(e.target.value) || 0, 0))}
+                  className="flex-1 bg-white text-right font-mono-numbers"
+                  placeholder="0,00"
+                />
+                <button
+                  type="button"
+                  onClick={() => setValorPrimeira(Math.round((basePagamento / 2) * 100) / 100)}
+                  disabled={basePagamento <= 0}
+                  className="h-10 shrink-0 rounded-xl border border-ink-shadow/10 bg-white px-3 text-sm font-semibold text-ink-2 hover:bg-surface disabled:opacity-50"
+                >
+                  Metade
+                </button>
+              </div>
+              {divisaoErro && valorPrimeira > 0 && (
+                <p className="mt-1 text-xs text-err">Tem que ser menos que o total ({formatCurrency(basePagamento)}).</p>
+              )}
+            </div>
+            <div>
+              <p className="text-sm text-ink-2">
+                {parte2 > 0 ? <>O resto, <b className="font-mono-numbers text-ink">{formatCurrency(parte2)}</b>, foi em:</> : "O resto foi em:"}
+              </p>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                {PAYMENT_METHODS.filter((pm) => pm.value !== paymentMethod).map((pm) => (
+                  <button
+                    key={pm.value}
+                    type="button"
+                    onClick={() => setMetodo2(pm.value)}
+                    aria-pressed={metodo2 === pm.value}
+                    className={`flex items-center justify-start gap-1.5 px-3 py-2 rounded-xl border-2 transition-colors text-xs text-left min-h-[44px] ${
+                      metodo2 === pm.value
+                        ? "border-brand bg-white text-brand font-bold shadow-sm"
+                        : "border-ink-shadow/10 bg-white text-ink-2 hover:bg-surface hover:border-ink-shadow/20"
+                    }`}
+                  >
+                    <MaterialIcon icon={pm.icon} size={16} />
+                    {pm.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {(cobraTaxa || (dividido && cobraTaxa2)) && (
           <div className="mt-2 p-3 bg-surface rounded-xl border border-ink-shadow/5 flex flex-col gap-3">
+            {cobraTaxa && (
             <label className="flex items-center gap-3 cursor-text">
-              <span className="text-sm font-medium text-ink-2 whitespace-nowrap">Taxa (%)</span>
+              <span className="text-sm font-medium text-ink-2 whitespace-nowrap">
+                {dividido ? `Taxa ${rotuloMetodo(paymentMethod)} (%)` : "Taxa (%)"}
+              </span>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -1918,9 +2070,26 @@ export default function SaleForm({
                 className="w-24 bg-white text-right font-mono-numbers"
               />
               <span className="text-sm text-ink-2 font-mono-numbers">
-                = {formatCurrency(cardFeeAmount)}
+                = {formatCurrency(dividido ? cardFee1 : cardFeeAmount)}
               </span>
             </label>
+            )}
+            {dividido && cobraTaxa2 && (
+              <label className="flex items-center gap-3 cursor-text">
+                <span className="text-sm font-medium text-ink-2 whitespace-nowrap">Taxa {rotuloMetodo(metodo2)} (%)</span>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  step={0.01}
+                  value={cardFeePercent2}
+                  onChange={(e) => setCardFeePercent2(parseFloat(e.target.value) || 0)}
+                  className="w-24 bg-white text-right font-mono-numbers"
+                />
+                <span className="text-sm text-ink-2 font-mono-numbers">= {formatCurrency(cardFee2)}</span>
+              </label>
+            )}
             <div className="flex items-start justify-between gap-3 pt-2 border-t border-ink-shadow/5">
               <div className="flex flex-col">
                 <Label className="text-sm text-ink-2 cursor-pointer" htmlFor="fee-passed-toggle">
@@ -2130,7 +2299,9 @@ export default function SaleForm({
         {cardFeeAmount > 0 && (
           <div className="flex justify-between text-sm">
             <span className="text-ink-2">
-              Taxa {paymentMethod === "payment_link" ? "link" : paymentMethod === "pix" ? "PIX" : paymentMethod === "cash" ? "dinheiro" : "cartão"} ({cardFeePercent}%)
+              {dividido
+                ? `Taxa (${textoTaxaResumo})`
+                : `Taxa ${paymentMethod === "payment_link" ? "link" : paymentMethod === "pix" ? "PIX" : paymentMethod === "cash" ? "dinheiro" : "cartão"} (${cardFeePercent}%)`}
               {feePassedToCustomer && <span className="text-xs text-ink-3 ml-1">(cliente paga)</span>}
             </span>
             <span className={`font-medium font-mono-numbers ${feePassedToCustomer ? "text-ok-ink" : "text-brand"}`}>
@@ -2154,6 +2325,11 @@ export default function SaleForm({
             {formatCurrency(netValue)}
           </span>
         </div>
+        {dividido && !divisaoErro && (
+          <p className="text-xs text-ink-2 text-right font-mono-numbers">
+            {rotuloMetodo(paymentMethod)} {formatCurrency(parte1)} + {rotuloMetodo(metodo2)} {formatCurrency(parte2)}
+          </p>
+        )}
       </div>
 
       {/* Actions — chave ligada: rodapé fixo com o total sempre à vista (S12.4). O -bottom-6/

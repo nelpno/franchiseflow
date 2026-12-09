@@ -2,7 +2,7 @@ import { format, getDate, isSameMonth, startOfMonth, subMonths } from "date-fns"
 import { ptBR } from "date-fns/locale";
 import { calculatePnL, getSaleNetValue, getTopProducts, isInMonth } from "./financialCalcs.js";
 import { getCategoryMeta, ehEstoqueInicial } from "./expenseCategories.js";
-import { getPaymentMethodLabel } from "./franchiseUtils.js";
+import { getPaymentMethodLabel, pagamentoDaVenda } from "./franchiseUtils.js";
 
 /**
  * Relatório do mês para o franqueado — o mesmo número da tela Resultado, num arquivo só.
@@ -95,10 +95,19 @@ export function resumirLinhas({ mSales = [], mItems = [], mExp = [], ateDia = nu
     const o = s.source === "bot" ? porOrigem.robo : porOrigem.manual;
     o.n += 1;
     o.valor += v;
-    const rot = rotuloPagamento(s.payment_method);
-    if (!pagamentos[rot]) pagamentos[rot] = { rotulo: rot, n: 0, valor: 0 };
-    pagamentos[rot].n += 1;
-    pagamentos[rot].valor += v;
+    // Dividida em 2 formas (09/12/2026): cada forma leva o valor DELA (v é sem taxa de cartão: a taxa sai em "saiu").
+    // A venda conta 1 vez em cada forma que usou.
+    const pg = pagamentoDaVenda(s);
+    const base = pg.dividido ? pg.partes[0].valor + pg.partes[1].valor : 0;
+    const partes = pg.dividido && base > 0
+      ? pg.partes.map((p) => ({ metodo: p.metodo, fracao: p.valor / base }))
+      : [{ metodo: s.payment_method, fracao: 1 }];
+    for (const p of partes) {
+      const rot = rotuloPagamento(p.metodo);
+      if (!pagamentos[rot]) pagamentos[rot] = { rotulo: rot, n: 0, valor: 0 };
+      pagamentos[rot].n += 1;
+      pagamentos[rot].valor += v * p.fracao;
+    }
   }
   const porPagamento = Object.values(pagamentos).sort((a, b) => b.valor - a.valor);
 

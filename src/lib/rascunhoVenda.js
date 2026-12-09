@@ -47,5 +47,7 @@ export function assinaturaEdicao(f) {
     usarCredito: !!f.usarCredito,
     saleDate: f.saleDate || null,
     observacoes: (f.observacoes || "").trim(),
+    // pagamento dividido (09/12/2026)
+    divisao: f.dividir ? [f.metodo2 || null, n(f.valorPrimeira), n(f.cardFeePercent2)] : null,
   });
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { getPaymentMethodLabel } from "@/lib/franchiseUtils";
+import { pagamentoDaVenda } from "@/lib/franchiseUtils";
 import { formatPhone } from "@/lib/whatsappUtils";
 import { formatBRL as formatCurrency } from "@/lib/formatters";
 import { linhasDesconto } from "@/lib/cupom";
@@ -14,7 +14,6 @@ import {
 } from "@/lib/receiptUtils";
 import logoMaxi from "@/assets/logo-maxi-massas-optimized.png";
 
-const getPaymentLabel = getPaymentMethodLabel;
 
 const dashedBorder = "1px dashed #999";
 
@@ -415,7 +414,7 @@ const SaleReceipt = React.forwardRef(function SaleReceipt(
       >
         <span>Pagamento</span>
         <span style={{ fontWeight: 600, color: "#1b1c1d" }}>
-          {getPaymentLabel(sale.payment_method)}
+          {pagamentoDaVenda(sale).detalhe}
         </span>
       </div>
 

@@ -87,3 +87,19 @@ test("bloco do anúncio: some quando não há nada, lê strings e linha ausente"
   assert.deepEqual(b[0], { verba: 450, clientesNovos: 67, vendas: 20, receita: 1308.9 });
   assert.deepEqual(b[1], { verba: 0, clientesNovos: 0, vendas: 0, receita: 0 });
 });
+
+test("venda paga em 2 formas: cada forma leva o valor dela, sem taxa (a taxa sai em saiu) (09/12/2026)", () => {
+  const r = montarRelatorioMensal({
+    sales: [{
+      id: "d1", sale_date: "2026-09-05", value: 200, discount_amount: 0, delivery_fee: 0,
+      payment_method: "pix", payment_method_2: "credit", payment_value_2: 100, card_fee_percent_2: 3,
+      card_fee_amount: 3, fee_passed_to_customer: false, contact_id: "c9",
+    }],
+    saleItems: [], expenses: [], mesSelecionado: HOJE, hoje: HOJE,
+  });
+  const set = r.meses[r.meses.length - 1];
+  const por = Object.fromEntries(set.porPagamento.map((p) => [p.rotulo, p.valor]));
+  assert.ok(Math.abs(por["PIX"] - 100) < 0.01, `PIX ${por["PIX"]}`);
+  assert.ok(Math.abs(por["Crédito"] - 100) < 0.01, `Crédito ${por["Crédito"]}`);
+  assert.equal(set.saiu, 3); // a taxa do crédito
+});

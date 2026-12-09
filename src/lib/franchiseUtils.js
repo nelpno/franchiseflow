@@ -105,6 +105,35 @@ export function getPaymentMethodLabel(value) {
 }
 
 /**
+ * Pagamento de uma venda, com a 2ª forma quando dividido (09/12/2026, sales.payment_method_2).
+ * partes = [{ metodo, rotulo, valor }] — valor sem taxa; a 1ª parte = base − payment_value_2,
+ * base = value − discount_amount + delivery_fee.
+ *   rotulo:  "PIX" ou "PIX + Crédito"            (lista, linha curta)
+ *   detalhe: "PIX" ou "PIX R$ 85,00 + Crédito R$ 76,60"  (recibo, detalhe, planilha)
+ */
+export function pagamentoDaVenda(sale) {
+  const rot1 = getPaymentMethodLabel(sale?.payment_method);
+  const v2 = Number(sale?.payment_value_2) || 0;
+  if (!sale?.payment_method_2 || v2 <= 0) {
+    return { dividido: false, rotulo: rot1, detalhe: rot1, partes: [{ metodo: sale?.payment_method || null, rotulo: rot1, valor: null }] };
+  }
+  const base = (Number(sale.value) || 0) - (Number(sale.discount_amount) || 0) + (Number(sale.delivery_fee) || 0);
+  const v1 = Math.max(Math.round((base - v2) * 100) / 100, 0);
+  const rot2 = getPaymentMethodLabel(sale.payment_method_2);
+  const reais = (v) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return {
+    dividido: true,
+    rotulo: `${rot1} + ${rot2}`,
+    detalhe: `${rot1} ${reais(v1)} + ${rot2} ${reais(v2)}`,
+    // taxaPercent de cada parte (null = sem taxa); o card_fee_amount da venda é a soma das duas
+    partes: [
+      { metodo: sale.payment_method, rotulo: rot1, valor: v1, taxaPercent: Number(sale.card_fee_percent) > 0 ? Number(sale.card_fee_percent) : null },
+      { metodo: sale.payment_method_2, rotulo: rot2, valor: v2, taxaPercent: Number(sale.card_fee_percent_2) > 0 ? Number(sale.card_fee_percent_2) : null },
+    ],
+  };
+}
+
+/**
  * Labels para tipo de chave PIX.
  */
 export const PIX_KEY_TYPES = [

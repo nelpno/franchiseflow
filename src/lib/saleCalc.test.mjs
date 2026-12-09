@@ -187,6 +187,67 @@ test("regressão: a taxa NÃO pode ser calculada antes do desconto", () => {
   perto(r.cardFeeAmount, 10.5, "base tem de ser 210, não 230");
 });
 
+// ─── Pagamento dividido (09/12/2026) ────────────────────────────────────────
+test("dividido: Pix + crédito, taxa só na parte do cartão (caso Cajamar 08/12)", () => {
+  const r = calcSale({
+    items: [{ quantity: 1, unit_price: 161.6 }],
+    paymentMethod: "pix", cardFeePercent: 0, hasPaymentFeesConfig: true,
+    divisao: { metodo: "credit", valorPrimeira: 85, cardFeePercent: 3.48 },
+  });
+  assert.equal(r.dividido, true);
+  assert.equal(r.divisaoErro, null);
+  perto(r.parte1, 85, "parte do Pix");
+  perto(r.parte2, 76.6, "resto no crédito");
+  perto(r.cardFee1, 0, "Pix sem taxa");
+  perto(r.cardFee2, 76.6 * 0.0348, "taxa só sobre o crédito");
+  perto(r.netValue, 161.6 - 76.6 * 0.0348, "líquido");
+  assert.equal(r.cobraTaxa, false);
+  assert.equal(r.cobraTaxa2, true);
+});
+
+test("dividido: base inclui desconto e frete", () => {
+  const r = calcSale({
+    items: [{ quantity: 2, unit_price: 50 }],
+    discountInput: 10, discountType: "fixed",
+    deliveryMethod: "delivery", deliveryFee: 10,
+    paymentMethod: "cash",
+    divisao: { metodo: "pix", valorPrimeira: 40 },
+  });
+  perto(r.parte1, 40, "dinheiro");
+  perto(r.parte2, 60, "resto = 100 - 10 + 10 - 40");
+  perto(r.cardFeeAmount, 0, "sem taxa");
+});
+
+test("dividido: cartão nas duas partes soma as duas taxas; repassada soma no líquido", () => {
+  const r = calcSale({
+    items: [{ quantity: 1, unit_price: 100 }],
+    paymentMethod: "credit", cardFeePercent: 4, hasPaymentFeesConfig: true,
+    feePassedToCustomer: true,
+    divisao: { metodo: "debit", valorPrimeira: 50, cardFeePercent: 2 },
+  });
+  perto(r.cardFee1, 2, "4% de 50");
+  perto(r.cardFee2, 1, "2% de 50");
+  perto(r.cardFeeAmount, 3, "total");
+  perto(r.netValue, 103, "cliente paga a taxa");
+});
+
+test("dividido: valor vazio ou maior que o total = erro, conta como forma única", () => {
+  const vazio = calcSale({ items: [{ quantity: 1, unit_price: 100 }], paymentMethod: "pix", divisao: { metodo: "credit", valorPrimeira: "" } });
+  assert.ok(vazio.divisaoErro);
+  perto(vazio.parte1, 100, "tudo na 1ª");
+  perto(vazio.parte2, 0, "nada na 2ª");
+  const demais = calcSale({ items: [{ quantity: 1, unit_price: 100 }], paymentMethod: "pix", divisao: { metodo: "credit", valorPrimeira: 100 } });
+  assert.ok(demais.divisaoErro);
+});
+
+test("sem divisão: nada muda (parte1 = base, sem erro)", () => {
+  const r = calcSale({ items: [{ quantity: 1, unit_price: 100 }], paymentMethod: "credit", cardFeePercent: 5 });
+  assert.equal(r.dividido, false);
+  assert.equal(r.divisaoErro, null);
+  perto(r.cardFeeAmount, 5, "taxa igual a antes");
+  perto(r.parte1, 100, "base");
+});
+
 // ─── Resultado ──────────────────────────────────────────────────────────────
 console.log(`\n${pass} passed · ${fail} failed`);
 process.exit(fail > 0 ? 1 : 0);

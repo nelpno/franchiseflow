@@ -5,7 +5,7 @@
 // escolhiam "a primeira da lista" mostravam a unidade ERRADA enquanto o seletor do
 // topo dizia outra. `resolveActiveFranchise` nunca pode adivinhar quando há 2+.
 import assert from "node:assert";
-import { resolveActiveFranchise, getAvailableFranchises } from "./franchiseUtils.js";
+import { resolveActiveFranchise, getAvailableFranchises, pagamentoDaVenda } from "./franchiseUtils.js";
 
 const ARARAS = {
   id: "a4eab8b8-f966-4b68-97c4-05915d4fcf28",
@@ -74,5 +74,22 @@ assert.equal(resolveActiveFranchise(TODAS, ADMIN, null), null);
 assert.equal(resolveActiveFranchise([], EMERSON, ARARAS), null);
 assert.equal(resolveActiveFranchise(TODAS, null, ARARAS), null);
 assert.equal(resolveActiveFranchise(null, EMERSON, ARARAS), null);
+
+// ── Pagamento dividido (09/12/2026) ──
+{
+  const um = pagamentoDaVenda({ payment_method: "pix", value: 100 });
+  assert.equal(um.dividido, false);
+  assert.equal(um.rotulo, "PIX");
+  const dois = pagamentoDaVenda({
+    payment_method: "pix", payment_method_2: "credit", payment_value_2: 76.6,
+    value: 151.6, discount_amount: 0, delivery_fee: 10,
+  });
+  assert.equal(dois.dividido, true);
+  assert.equal(dois.rotulo, "PIX + Crédito");
+  assert.equal(dois.detalhe, "PIX R$ 85,00 + Crédito R$ 76,60");
+  assert.equal(dois.partes[0].valor, 85);
+  // robô antigo / sem valor na 2ª = forma única
+  assert.equal(pagamentoDaVenda({ payment_method: "card_machine", payment_method_2: "pix", payment_value_2: 0 }).rotulo, "Maquininha");
+}
 
 console.log("franchiseUtils: todos os testes passaram");

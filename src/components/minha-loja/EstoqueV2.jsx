@@ -48,11 +48,16 @@ export function markupDe(item) {
 // ---------------------------------------------------------------------------- resumo do topo
 
 export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar }) {
-  const { acabando, negativos, valorCusto, valorVenda, paraPedir } = resumo;
+  const { acabando, negativos, valorCusto, valorVenda, paraPedir, massas = 0, molhos = 0, outros = 0 } = resumo;
+  // "mais 33 molhos e 29 outros": só o que existe
+  const resto = [
+    molhos > 0 && `${fmtQtd(molhos)} ${molhos === 1 ? "molho" : "molhos"}`,
+    outros > 0 && `${fmtQtd(outros)} ${outros === 1 ? "outro" : "outros"}`,
+  ].filter(Boolean);
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {sugestaoStatus === "erro" ? (
-        <div className={`${CARTAO} col-span-2 md:col-span-1`}>
+        <div className={CARTAO}>
           <p className={ROTULO}>Acabando</p>
           <p className="mt-2 text-sm text-ink-2">Não deu para ver seus pedidos abertos.</p>
           <button type="button" onClick={onTentarDeNovo} className={LINK_ACAO}>Tentar de novo</button>
@@ -60,7 +65,7 @@ export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar
       ) : (
         // O cartão inteiro leva à Reposição (24/11/2026): a franqueada tocava no número "17 produtos"
         // e só o link de baixo respondia.
-        <Link to="/Gestao?tab=reposicao" className={`${CARTAO} col-span-2 md:col-span-1 block transition-shadow hover:shadow-md active:scale-[0.99]`}>
+        <Link to="/Gestao?tab=reposicao" className={`${CARTAO} block transition-shadow hover:shadow-md active:scale-[0.99]`}>
           <p className={ROTULO}>Acabando</p>
           <p className="mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink sm:text-3xl">
             {sugestaoStatus === "ok" ? acabando : "…"}
@@ -71,6 +76,15 @@ export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar
           </span>
         </Link>
       )}
+      {/* 09/12/2026 (Suzano): quantas peças tem, não só quanto valem */}
+      <div className={CARTAO}>
+        <p className={ROTULO}>No estoque</p>
+        <p className="mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink sm:text-3xl">
+          {fmtQtd(massas)}
+          <span className="ml-1.5 text-base font-semibold text-ink-2">{massas === 1 ? "massa" : "massas"}</span>
+        </p>
+        <p className="mt-1 text-sm text-ink-2">{resto.length ? `mais ${resto.join(" e ")}` : "pacotes no estoque"}</p>
+      </div>
       <div className={CARTAO}>
         <p className={ROTULO}>Valor em estoque</p>
         <p className="mt-2 font-plus-jakarta text-xl font-extrabold tabular-nums text-ink sm:text-2xl">{formatBRL(valorCusto)}</p>
@@ -82,7 +96,7 @@ export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar
         <p className="mt-1 text-sm text-ink-2">pelo seu preço de venda</p>
       </div>
       {negativos > 0 && (
-        <div className="col-span-2 flex flex-col gap-2 rounded-2xl border border-warn/40 bg-warn-soft p-4 sm:flex-row sm:items-center md:col-span-3">
+        <div className="col-span-2 flex flex-col gap-2 rounded-2xl border border-warn/40 bg-warn-soft p-4 sm:flex-row sm:items-center md:col-span-4">
           <MaterialIcon icon="warning" size={20} className="shrink-0 text-warn-ink" aria-hidden="true" />
           <p className="flex-1 text-sm text-ink">
             {negativos === 1 ? "1 produto está" : `${negativos} produtos estão`} com estoque abaixo de zero. Isso acontece
@@ -130,7 +144,13 @@ export function ListaEstoqueV2({ grupos, infoDe, onAbrir }) {
         </div>
         {grupos.map((grupo) => (
           <div key={grupo.label}>
-            <p className="border-t border-surface-line bg-surface-2 px-4 py-2 text-sm font-bold text-ink-2 md:px-5">{grupo.label}</p>
+            <p className="flex items-baseline justify-between gap-3 border-t border-surface-line bg-surface-2 px-4 py-2 text-sm font-bold text-ink-2 md:px-5">
+              <span>{grupo.label}</span>
+              {/* total do grupo (09/12/2026): soma do que tem, sem contar o negativo */}
+              <span className="font-semibold tabular-nums text-ink-3">
+                {fmtQtd(grupo.items.reduce((t, i) => t + Math.max(parseFloat(i.quantity) || 0, 0), 0))} no estoque
+              </span>
+            </p>
             {grupo.items.map((item) => {
               const info = infoDe(item);
               const s = info?.s;

@@ -28,7 +28,7 @@ import SaleForm from "./SaleForm";
 import SaleReceipt from "./SaleReceipt";
 import ChamarUber from "./ChamarUber";
 import ExportButtons from "@/components/shared/ExportButtons";
-import { PAYMENT_METHODS, getPaymentMethodLabel } from "@/lib/franchiseUtils";
+import { PAYMENT_METHODS, pagamentoDaVenda } from "@/lib/franchiseUtils";
 import { generateReceiptImage, generateReceiptPdf, isMobileDevice, preloadReceiptPdf, shareImage, printReceipt } from "@/lib/shareUtils";
 import { getSaleNetValue } from "@/lib/financialCalcs";
 import { formatBRL as formatCurrency } from "@/lib/formatters";
@@ -88,7 +88,6 @@ function getPaymentIcon(method) {
   return pm?.icon || "payments";
 }
 
-const getPaymentLabel = getPaymentMethodLabel;
 
 function formatDateSafe(dateString) {
   if (!dateString) return "—";
@@ -808,7 +807,7 @@ export default function TabLancar({
       sale.sale_number ? `#${sale.sale_number}` : null,
       comDia ? (diaMes(sale.sale_date) || formatDateSafe(sale.created_at)) : null,
       horaEmBrasilia(sale.created_at),
-      getPaymentLabel(sale.payment_method),
+      pagamentoDaVenda(sale).rotulo,
       sale.delivery_method === "delivery" ? "Entrega" : null,
     ].filter(Boolean).join(" · ");
     return (
@@ -920,7 +919,7 @@ export default function TabLancar({
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-2 mt-0.5">
                     <span>{formatDateSafe(sale.sale_date || sale.created_at)}{formatTimeSafe(sale.created_at) && ` às ${formatTimeSafe(sale.created_at)}`}</span>
                     <span className="text-ink-shadow/20">|</span>
-                    <span className="truncate">{getPaymentLabel(sale.payment_method)}</span>
+                    <span className="truncate">{pagamentoDaVenda(sale).rotulo}</span>
                     {sale.delivery_method === "delivery" && (
                       <span className="flex items-center gap-0.5 text-brand/70">
                         <MaterialIcon icon="delivery_dining" size={12} />
@@ -1080,6 +1079,19 @@ export default function TabLancar({
                   </div>
                 )}
 
+                {/* Pago em 2 formas (09/12/2026): quanto foi em cada uma */}
+                {pagamentoDaVenda(sale).dividido && (
+                  <div className="border-t border-ink-shadow/5 pt-2 space-y-1 text-sm">
+                    <p className="text-xs font-medium text-ink-2 uppercase tracking-wider mb-1">Pagamento</p>
+                    {pagamentoDaVenda(sale).partes.map((p) => (
+                      <div key={p.metodo} className="flex justify-between">
+                        <span className="text-ink-2">{p.rotulo}</span>
+                        <span className="font-mono-numbers text-ink">{formatCurrency(p.valor)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Financial breakdown */}
                 {(sale.card_fee_amount > 0 || sale.delivery_fee > 0 || sale.discount_amount > 0) && (
                   <div className="border-t border-ink-shadow/5 pt-2 space-y-1 text-sm">
@@ -1102,7 +1114,9 @@ export default function TabLancar({
                     {sale.card_fee_amount > 0 && (
                       <div className="flex justify-between">
                         <span className="text-ink-2">
-                          Taxa {sale.payment_method === "payment_link" ? "link" : "cartão"} ({sale.card_fee_percent}%)
+                          {sale.payment_method_2
+                            ? `Taxa (${pagamentoDaVenda(sale).partes.filter((p) => p.taxaPercent).map((p) => `${p.rotulo} ${String(p.taxaPercent).replace(".", ",")}%`).join(" + ")})`
+                            : `Taxa ${sale.payment_method === "payment_link" ? "link" : "cartão"} (${sale.card_fee_percent}%)`}
                           {sale.fee_passed_to_customer && " · paga pelo cliente"}
                         </span>
                         {sale.fee_passed_to_customer ? (
@@ -1455,7 +1469,7 @@ export default function TabLancar({
                   <p className="font-medium text-ink truncate">{getContactName(s)}</p>
                   <p className="text-xs text-ink-2 truncate">
                     {s.sale_number ? `#${s.sale_number} · ` : ""}
-                    {getPaymentLabel(s.payment_method)} · {diaMes(s.sale_date) || formatDateSafe(s.created_at)}
+                    {pagamentoDaVenda(s).rotulo} · {diaMes(s.sale_date) || formatDateSafe(s.created_at)}
                   </p>
                 </div>
                 <span className="font-bold text-ink font-mono-numbers shrink-0">

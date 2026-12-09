@@ -305,8 +305,14 @@ export default function TabEstoque({
       const s2 = infoV2[i.id]?.s;
       return s2 && (s2.situacao === "acabou" || s2.situacao === "acabando" || s2.estoqueNegativo);
     }).length;
+    // Quantas peças tem (09/12/2026, Suzano: "não sei quantas massas eu tenho"): pela categoria que sai do NOME
+    // (categoriaDe, a mesma dos grupos da lista e do cardápio), não pela gravada, que é bagunçada na rede.
+    const pecas = (cond) => ativos.filter(cond).reduce((t, i) => t + Math.max(parseFloat(i.quantity) || 0, 0), 0);
     return {
       acabando,
+      massas: pecas((i) => categoriaDe(i) === "Massas"),
+      molhos: pecas((i) => categoriaDe(i) === "Molhos"),
+      outros: pecas((i) => categoriaDe(i) !== "Massas" && categoriaDe(i) !== "Molhos"),
       paraPedir: sugestaoPronta ? r.paraPedir.length : 0,
       negativos: ativos.filter((i) => (parseFloat(i.quantity) || 0) < 0).length,
       valorCusto: somar("cost_price"),
