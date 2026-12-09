@@ -23,6 +23,7 @@ import {
   linhaHoje,
   linhaRisco,
   precisaLigar,
+  linhaSemResposta,
   motivoDoCartao,
   SEM_RESPOSTA_LIGAR,
   FALAR_HOJE_VISIVEIS,
@@ -300,6 +301,11 @@ test("precisaLigar: a partir do 3º 'Enviei, sem resposta' seguido (Piratininga 
   assert.equal(precisaLigar({ sem_resposta_seguidas: 2 }), false);
   assert.equal(precisaLigar({ sem_resposta_seguidas: 3 }), true);
   assert.equal(precisaLigar({}), false);
+  // 09/12 (Celso): prazo de volta vencido sem resposta já pede ligação
+  assert.equal(precisaLigar({ sem_resposta_seguidas: 1, sem_resposta_venceu: true }), true);
+  assert.equal(precisaLigar({ sem_resposta_seguidas: 1, sem_resposta_venceu: false }), false);
+  assert.equal(linhaSemResposta({ sem_resposta_em: "2026-12-08T10:29:00Z" }), "sem resposta desde 08/12");
+  assert.equal(linhaSemResposta({ sem_resposta_seguidas: 2 }), "2 sem resposta");
 });
 
 test("manual com alarme (Limeira): chip e frase curta = alarme mais grave de hoje", () => {

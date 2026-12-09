@@ -17,6 +17,7 @@ import {
   linhaUltimoCombinado,
   linhaRisco,
   precisaLigar,
+  linhaSemResposta,
   motivoDoCartao,
   lerCartaoTrafego,
   rotuloVoltaEm,
@@ -89,7 +90,7 @@ function ItemPauta({ card, n, onMudou }) {
           <span className="font-plus-jakarta text-base font-bold text-ink">{nome}</span>
           {ligar && (
             <span className="inline-flex items-center gap-1 rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-xs font-bold text-warn-ink">
-              <MaterialIcon icon="call" size={14} aria-hidden="true" /> {card.sem_resposta_seguidas} dias sem responder: ligar
+              <MaterialIcon icon="call" size={14} aria-hidden="true" /> Ligar · {linhaSemResposta(card)}
             </span>
           )}
           {risco && <span className="text-sm font-semibold text-err">{risco}</span>}
@@ -178,7 +179,7 @@ export default function PautaDoDia({ cards, onMudou }) {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className={H3_CARTAO}>Pauta de hoje</h2>
-          <p className="text-sm text-ink-3">Primeiro quem não responde mensagem (ligue), depois quem tem mais venda em risco. Fale, registre e vá para o próximo.</p>
+          <p className="text-sm text-ink-3">Primeiro quem não respondeu no prazo (ligue), depois quem tem mais venda em risco. Fale, registre e vá para o próximo.</p>
         </div>
         <p className="text-sm font-semibold text-ink-2">{feitos.length} de {total} feitas</p>
       </div>

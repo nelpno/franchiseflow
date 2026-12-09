@@ -351,7 +351,15 @@ export function motivoDoCartao(card) {
 }
 
 export function precisaLigar(card) {
-  return Number(card?.sem_resposta_seguidas) >= SEM_RESPOSTA_LIGAR;
+  // 09/12/2026 (Celso): também quando a unidade não respondeu no prazo de volta que ele escolheu ao registrar
+  return card?.sem_resposta_venceu === true || Number(card?.sem_resposta_seguidas) >= SEM_RESPOSTA_LIGAR;
+}
+
+/** "sem resposta desde 08/12" para o selo Ligar (data da última mensagem sem resposta, horário de SP). */
+export function linhaSemResposta(card) {
+  const d = card?.sem_resposta_em ? new Date(card.sem_resposta_em) : null;
+  if (!d || Number.isNaN(d.getTime())) return `${Number(card?.sem_resposta_seguidas) || 0} sem resposta`;
+  return `sem resposta desde ${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })}`;
 }
 
 /** "R$ 2.849/mês em risco" (base do cartão − ritmo dos últimos 28 dias); null se não há perda. */

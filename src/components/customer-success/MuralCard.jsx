@@ -26,6 +26,7 @@ import {
   linhaHoje,
   linhaRisco,
   precisaLigar,
+  linhaSemResposta,
   motivoDoCartao,
   ehCartaoManual,
   rotuloVoltaEm,
@@ -187,11 +188,11 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
           {ligar && (
             <span
-              title={`${card.sem_resposta_seguidas} "Enviei, sem resposta" seguidos: troque a mensagem por ligação. No 4º o cartão vai sozinho para o Nelson.`}
+              title="A unidade não respondeu a mensagem no prazo que você marcou: troque a mensagem por ligação."
               className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full border border-warn/40 bg-warn-soft px-2 py-0.5 text-xs font-bold text-warn-ink"
             >
               <MaterialIcon icon="call" size={14} aria-hidden="true" />
-              Ligar · {card.sem_resposta_seguidas} sem resposta
+              Ligar · {linhaSemResposta(card)}
             </span>
           )}
           {chipMotivo && (
