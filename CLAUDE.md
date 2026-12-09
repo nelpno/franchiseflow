@@ -54,7 +54,7 @@ npx supabase functions deploy <nome> --project-ref sulgicnqqopyhulglakd [--no-ve
 - **Meu Vendedor/robô:** salvar só o que mudou (`configSave.js`); frete só pela RPC `salvar_frete_estruturado`; forma de pagamento nova toca 3 pontos no bot; NUNCA alterar `franchise_configurations` sem conferir o vendedor genérico. Pagamento: a matriz usa os mesmos termos que o robô lê (`__pagamentoFatos`); vales em `lib/vales.js`. → meu-robo-pagamento, n8n-bot
 - **Entrega (cartão Entrega):** "Saídas fixas" (`promessa:"saidas"`), bairro com "Só em:" (`zonas[].dias`) e "Horário:" (`zonas[].inicio/fim`); parse em `lib/saidasEntrega.js`, ida e volta em `freteModelo.js`. Prévia: `.tmp/harness-s242/s-saidas.mjs`. ⏳ Não conferido: o robô não oferecer a rota das 18h na quarta em Uberaba. → § Faxina 27/11
 - **Onboarding:** papel nunca do metadado; `approved` só por `set_onboarding_status`; item por `set_onboarding_item`.
-- **Pacote/mensalidade:** R$ 250 para quem entra (`asaas-billing`, `AsaasSetupPanel`) e as assinaturas da rede no ASAAS já em 250 desde 08/12/2026 (estado e pendências na raiz `CLAUDE.md`). Os `|| 150` de `SubscriptionPaymentSheet`, `SubscriptionPaywall` e `FinancialObligationsCard` são só reserva de valor vazio.
+- **Pacote/mensalidade:** R$ 250 para quem entra (`asaas-billing`, `AsaasSetupPanel`) e as assinaturas da rede no ASAAS já em 250 desde 08/12/2026 (estado e pendências na raiz `CLAUDE.md`). Valor vazio cai em 250 em todo lugar desde 09/12/2026 (`SubscriptionPaymentSheet`, `SubscriptionPaywall`, `FinancialObligationsCard` e o gatilho `generate_expense_from_subscription_payment`); Ajuda e manual não citam valor.
 - **Marketing:** verba mínima R$ 200 fixa para todas, inclusive unidade nova (rever em 2027). `marketing_payments.kind` = `mensal` (1/mês, o que a tela "pagou o mês?" lê) ou `complemento`. Nos últimos 5 dias do mês o mês-alvo já é o seguinte (`mesAlvoMarketing`): texto que cobra verba diz o mês. Comprovante (`MarketingPaymentSection`): `accept` por MIME, foto vira JPEG de até 1600 px, escolha/recusa/falha em `app_eventos` (`comprovante_*`). ⏳ Bug: editar verba PENDENTE com outro valor dá "Sem permissão". → marketing-verba
 - **Régua da rede:** tudo em `src/lib/networkOverview.js`; mensagem à franqueada só por `mensagemFranqueado.js`. Sentinela avisa só os admins (`notify_admins`). → cs-admin
 - **Quem chamar hoje:** regra só na RPC `get_daily_customer_actions`; a ordem dos motivos mora em dois lugares (`ordem_tipo` na RPC e `ACTION_ORDER` em `customerActions.js`, o teste trava); anti-disparo no front (textos variam, 3 min entre "Chamar"). ⏳ Prova: `contact_actions` `sent` da mesma unidade com ≥ 3 min entre si. → telas-franqueado
@@ -119,7 +119,6 @@ Comentário no código citando "CLAUDE.md § X": a seção está num destes arqu
 - Dialog shadcn: NÃO remover `min-w-0 [&>*]:min-w-0 max-w-[calc(100vw-1rem)]`; alargar com `sm:max-w-*`.
 - Ícone = `<MaterialIcon icon="name" />`, nunca Lucide. Fontes Inter + Plus Jakarta Sans. Paleta `#b91c1c` / `#d4af37`. Empty states obrigatórios; testar mobile.
 - TS LSP em `.jsx` emite `implicit any` (TS7006): pré-existente, ignorar.
-- ⏳ **Jan/2027:** guia `pagamentos` (`guiasAjuda.js`) e manual dizem mensalidade R$ 150; trocar para 250 quando a cobrança de janeiro sair e regerar o manual (`previas-e-manual.md`; último: 09/12/2026, 53 páginas).
 
 ## Variáveis de Ambiente
 ```
