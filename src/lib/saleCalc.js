@@ -163,3 +163,26 @@ export function calcDivisao({ subtotal, discountAmount, deliveryFee, divisao }) 
   if (divisaoErro) return { dividido: true, parte1: base, parte2: 0, divisaoErro };
   return { dividido: true, parte1: primeira, parte2: Math.round((base - primeira) * 100) / 100, divisaoErro: null };
 }
+
+/**
+ * Taxa do crédito por bandeira (Suzano, 10/12/2026: a maquininha cobra diferente no Elo e ela
+ * corrigia o % à mão em toda venda). Mora em `franchise_configurations.card_brand_fees`, FORA do
+ * `payment_fees`: o prompt do robô V5 imprime o `payment_fees` inteiro, e a bandeira só se sabe
+ * na hora de passar o cartão. Só o caixa usa; o robô segue com a taxa geral do crédito.
+ */
+export const BANDEIRAS_CREDITO = [
+  { chave: "visa", label: "Visa" },
+  { chave: "master", label: "Master" },
+  { chave: "elo", label: "Elo" },
+  { chave: "amex", label: "Amex" },
+];
+
+/** Bandeiras com taxa preenchida (> 0), na ordem de BANDEIRAS_CREDITO. Vazio = a unidade não usa. */
+export function taxasPorBandeira(cardBrandFees) {
+  let fees = cardBrandFees;
+  if (typeof fees === "string") { try { fees = JSON.parse(fees); } catch { fees = null; } }
+  if (!fees || typeof fees !== "object") return [];
+  return BANDEIRAS_CREDITO
+    .map((b) => ({ ...b, pct: Number(fees[b.chave]) }))
+    .filter((b) => Number.isFinite(b.pct) && b.pct > 0);
+}

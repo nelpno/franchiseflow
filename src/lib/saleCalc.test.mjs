@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import {
+  taxasPorBandeira,
   FEEABLE_METHODS,
   chargesCardFee,
   calcSubtotal,
@@ -246,6 +247,16 @@ test("sem divisão: nada muda (parte1 = base, sem erro)", () => {
   assert.equal(r.divisaoErro, null);
   perto(r.cardFeeAmount, 5, "taxa igual a antes");
   perto(r.parte1, 100, "base");
+});
+
+test("bandeiras do crédito: só as preenchidas, na ordem, aceita texto do banco", () => {
+  assert.deepEqual(taxasPorBandeira(null), []);
+  assert.deepEqual(taxasPorBandeira({}), []);
+  const r = taxasPorBandeira({ elo: 4.2, visa: "3.1", master: null, amex: 0 });
+  assert.deepEqual(r.map((b) => b.chave), ["visa", "elo"]);
+  perto(r[0].pct, 3.1, "visa como texto vira número");
+  assert.deepEqual(taxasPorBandeira('{"master":3.5}').map((b) => b.label), ["Master"]);
+  assert.deepEqual(taxasPorBandeira("lixo"), []);
 });
 
 // ─── Resultado ──────────────────────────────────────────────────────────────

@@ -80,6 +80,7 @@ const NOME_CAMPO = {
   pickup_pay_on_pickup: "pagamento na retirada",
   pix_no_cardapio: "Pix no cardápio",
   vale_bandeiras: "bandeiras de vale",
+  card_brand_fees: "taxa por bandeira",
   max_delivery_radius_km: "raio de entrega",
   min_order_value: "pedido mínimo",
   delivery_method: "quem leva os pedidos",

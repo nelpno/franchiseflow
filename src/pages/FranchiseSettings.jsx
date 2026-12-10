@@ -14,6 +14,7 @@ import { validarEtapa, validarTudo } from "@/lib/vendedorValidation";
 import { etapasVendedor } from "@/lib/vendedorCompleteness";
 import { modoDoFrete, legadoParaModelo, modeloParaLegado, problemasDoModelo, limparPricing, modeloInicial } from "@/lib/freteModelo";
 import { buscarCep, formatarCep, normalizarCep, ruaJaContem } from "@/lib/cep";
+import { BANDEIRAS_CREDITO } from "@/lib/saleCalc";
 
 import FranchisePicker from "@/components/shared/FranchisePicker";
 import WhatsAppConnectionModal from "../components/whatsapp/WhatsAppConnectionModal";
@@ -87,6 +88,7 @@ const initialFormData = {
   delivery_schedule: [],
   catalog_image_url: '',
   payment_fees: null,
+  card_brand_fees: null, // crédito por bandeira, só o caixa usa (lib/saleCalc.js)
   facebook_page_id: '',
 };
 
@@ -473,6 +475,7 @@ function FranchiseSettingsContent() {
       catalog_image_url: config.catalog_image_url || '',
       facebook_page_id: config.facebook_page_id || '',
       payment_fees: config.payment_fees || null,
+      card_brand_fees: config.card_brand_fees || null,
     };
 
     loadedRowRef.current = config;
@@ -1503,6 +1506,43 @@ function FranchiseSettingsContent() {
                         </div>
                       ))}
                     </div>
+                    {metodosComTaxa.some((pm) => pm.value === 'credit') && (
+                      <div className="mt-4">
+                        <h4 className="text-xs font-bold text-ink-2 mb-1 flex items-center gap-1.5">
+                          <MaterialIcon icon="credit_card" size={14} />
+                          Crédito por bandeira (opcional)
+                        </h4>
+                        <p className="text-[11px] text-ink-2/70 mb-3">
+                          Se a sua maquininha cobra diferente por bandeira, preencha aqui. Na venda no crédito, você toca na bandeira e a taxa certa já entra. O robô continua usando a taxa de Crédito acima.
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          {BANDEIRAS_CREDITO.map((b) => (
+                            <div key={b.chave}>
+                              <label className="text-xs font-medium text-ink-2 mb-1 block">{b.label}</label>
+                              <div className="relative">
+                                <input
+                                  type="number"
+                                  inputMode="decimal"
+                                  min="0"
+                                  max="100"
+                                  step="0.01"
+                                  placeholder="—"
+                                  className="w-full bg-surface-line border-none rounded-xl px-3 py-2 pr-8 text-sm text-right font-mono"
+                                  value={formData.card_brand_fees?.[b.chave] ?? ""}
+                                  onChange={(e) => {
+                                    const val = e.target.value === "" ? null : parseFloat(e.target.value);
+                                    const prox = { ...(formData.card_brand_fees || {}), [b.chave]: val };
+                                    const algum = Object.values(prox).some((v) => Number(v) > 0);
+                                    handleInputChange('card_brand_fees', algum ? prox : null);
+                                  }}
+                                />
+                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-2/50">%</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

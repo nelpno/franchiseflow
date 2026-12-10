@@ -23,7 +23,7 @@ import { formatBRL as formatCurrency } from "@/lib/formatters";
 import { safeErrorMessage, ehErroDeRegra } from "@/lib/safeErrorMessage";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { calcSale } from "@/lib/saleCalc";
+import { calcSale, taxasPorBandeira } from "@/lib/saleCalc";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { nasceRecebida } from "@/lib/recebimento";
@@ -444,6 +444,10 @@ export default function SaleForm({
   const [paymentMethod, setPaymentMethod] = useState("pix");
   const [cardFeePercent, setCardFeePercent] = useState(0);
   const [paymentFees, setPaymentFees] = useState(null); // JSONB from franchise_configurations
+  // Crédito por bandeira (card_brand_fees; vazio = a unidade não usa). bandeira/bandeira2 = a tocada, só destaca o botão.
+  const [bandeirasCredito, setBandeirasCredito] = useState([]);
+  const [bandeira, setBandeira] = useState(null);
+  const [bandeira2, setBandeira2] = useState(null);
   // A configuração da unidade respondeu (ou falhou): só depois disso a taxa (%) da edição
   // está hidratada e dá para tirar a "foto" de base do aviso de descartar (S12.4, P3).
   const [configCarregada, setConfigCarregada] = useState(false);
@@ -812,6 +816,7 @@ export default function SaleForm({
         const cfg = configs?.[0];
         const fees = cfg?.payment_fees;
         if (fees && typeof fees === "object") setPaymentFees(fees);
+        setBandeirasCredito(taxasPorBandeira(cfg?.card_brand_fees));
         // A regra de frete ja esta cadastrada em 61 das 67 unidades — mas ate 07/09/2026
         // so o robo a lia. Na venda manual o campo nascia vazio e 622 entregas em 90
         // dias sairam com frete R$ 0 (que e receita perdida no DRE).
@@ -830,11 +835,13 @@ export default function SaleForm({
 
   // Auto-set fee when payment method changes (if config has fees)
   useEffect(() => {
+    setBandeira(null);
     if (!paymentFees) return;
     const fee = paymentFees[paymentMethod];
     if (fee != null) setCardFeePercent(parseFloat(fee) || 0);
   }, [paymentMethod, paymentFees]);
   useEffect(() => {
+    setBandeira2(null);
     if (!paymentFees || !dividir) return;
     const fee = paymentFees[metodo2];
     setCardFeePercent2(fee != null ? parseFloat(fee) || 0 : 0); // forma sem taxa na tabela não herda a da anterior
@@ -2074,6 +2081,10 @@ export default function SaleForm({
               </span>
             </label>
             )}
+            {cobraTaxa && paymentMethod === "credit" && bandeirasCredito.length > 0 && (
+              <BotoesBandeira bandeiras={bandeirasCredito} ativa={bandeira}
+                onEscolher={(b) => { setBandeira(b.chave); setCardFeePercent(b.pct); }} />
+            )}
             {dividido && cobraTaxa2 && (
               <label className="flex items-center gap-3 cursor-text">
                 <span className="text-sm font-medium text-ink-2 whitespace-nowrap">Taxa {rotuloMetodo(metodo2)} (%)</span>
@@ -2089,6 +2100,10 @@ export default function SaleForm({
                 />
                 <span className="text-sm text-ink-2 font-mono-numbers">= {formatCurrency(cardFee2)}</span>
               </label>
+            )}
+            {dividido && cobraTaxa2 && metodo2 === "credit" && bandeirasCredito.length > 0 && (
+              <BotoesBandeira bandeiras={bandeirasCredito} ativa={bandeira2}
+                onEscolher={(b) => { setBandeira2(b.chave); setCardFeePercent2(b.pct); }} />
             )}
             <div className="flex items-start justify-between gap-3 pt-2 border-t border-ink-shadow/5">
               <div className="flex flex-col">
@@ -2460,5 +2475,28 @@ export default function SaleForm({
         </AlertDialogContent>
       </AlertDialog>
     </form>
+  );
+}
+
+/** Bandeira do crédito: um toque põe a taxa daquela bandeira no campo Taxa (%) logo acima. */
+function BotoesBandeira({ bandeiras, ativa, onEscolher }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 -mt-1">
+      <span className="text-xs text-ink-3">Bandeira:</span>
+      {bandeiras.map((b) => (
+        <button
+          key={b.chave}
+          type="button"
+          onClick={() => onEscolher(b)}
+          className={`px-3 py-1.5 rounded-lg border-2 text-xs min-h-[36px] transition-colors ${
+            ativa === b.chave
+              ? "border-brand bg-white text-brand font-bold"
+              : "border-ink-shadow/10 bg-white text-ink-2 hover:border-ink-shadow/20"
+          }`}
+        >
+          {b.label} {String(b.pct).replace(".", ",")}%
+        </button>
+      ))}
+    </div>
   );
 }
