@@ -2073,7 +2073,7 @@ export default function SaleForm({
                 max={100}
                 step={0.01}
                 value={cardFeePercent}
-                onChange={(e) => setCardFeePercent(parseFloat(e.target.value) || 0)}
+                onChange={(e) => { setBandeira(null); setCardFeePercent(parseFloat(e.target.value) || 0); }}
                 className="w-24 bg-white text-right font-mono-numbers"
               />
               <span className="text-sm text-ink-2 font-mono-numbers">
@@ -2095,7 +2095,7 @@ export default function SaleForm({
                   max={100}
                   step={0.01}
                   value={cardFeePercent2}
-                  onChange={(e) => setCardFeePercent2(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => { setBandeira2(null); setCardFeePercent2(parseFloat(e.target.value) || 0); }}
                   className="w-24 bg-white text-right font-mono-numbers"
                 />
                 <span className="text-sm text-ink-2 font-mono-numbers">= {formatCurrency(cardFee2)}</span>
