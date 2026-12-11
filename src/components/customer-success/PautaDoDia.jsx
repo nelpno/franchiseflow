@@ -15,6 +15,7 @@ import {
   montarPauta,
   assuntosDaUnidade,
   linhaUltimoCombinado,
+  linhaVoltou,
   linhaRisco,
   precisaLigar,
   linhaSemResposta,
@@ -75,6 +76,7 @@ function ItemPauta({ card, n, onMudou }) {
   const nome = nomeCurto(card.franchise_name) || card.franchise_name || "Unidade";
   const assuntos = assuntosDaUnidade(card).map((a) => String(a).replace(/^Hoje:\s*/, "").replace(/^([-+]?\d+%)/, "Venda $1"));
   const combinado = linhaUltimoCombinado(card.last_event);
+  const voltou = linhaVoltou(card);
   const risco = linhaRisco(card);
   const ligar = precisaLigar(card);
   const mensagem = mensagemDaUnidade(card);
@@ -102,6 +104,7 @@ function ItemPauta({ card, n, onMudou }) {
         <ul className="mt-1 space-y-0.5 text-sm text-ink">
           {assuntos.map((a, i) => <li key={`${i}-${a}`} className="flex gap-1.5"><span className="text-ink-3" aria-hidden="true">•</span><span className="min-w-0">{a}</span></li>)}
         </ul>
+        {voltou && <p className="mt-1 text-sm text-ink-2">{voltou}</p>}
         {combinado && <p className="mt-1 line-clamp-2 text-sm text-ink-3">{combinado}</p>}
         {verMsg && (
           <p className="mt-2 whitespace-pre-line rounded-xl border border-surface-line bg-surface px-3 py-2 text-sm text-ink">{mensagem}</p>

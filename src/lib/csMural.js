@@ -225,6 +225,18 @@ export function fraseReabertura(card) {
   return data ? `Fechado em ${data} como "${motivo}"; o motivo continua.` : null;
 }
 
+/**
+ * Por que o cartão voltou (11/12/2026, Celso: "a unidade apareceu de novo mesmo já tendo falado"):
+ * o reconcile grava o motivo na nota do auto_open ("Voltou antes dos 14 dias: a venda piorou desde o
+ * fechamento de 08/12, de -22% para -35% em 28 dias · <alarme>"). Mostra só a 1ª parte, até alguém registrar.
+ */
+export function linhaVoltou(card) {
+  if (!card || card.lane === "resolvidos" || card.column_status === "feito") return null;
+  const e = card.last_event;
+  if (e?.event_type !== "auto_open" || !String(e.note || "").startsWith("Voltou")) return null;
+  return String(e.note).split(" · ")[0];
+}
+
 /** "Combinado: <texto> · revisar em DD/MM" (acordo) ou "Combinado em DD/MM: <texto>" (último evento). */
 export function linhaAcordo(agreement) {
   if (!agreement?.reason) return null;

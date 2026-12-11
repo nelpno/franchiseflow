@@ -14,6 +14,7 @@ import {
   rotuloVoltaEm,
   dataDDMM,
   fraseReabertura,
+  linhaVoltou,
   linhaAcordo,
   linhaUltimoCombinado,
   validarRegistro,
@@ -430,3 +431,13 @@ test("assuntosDaUnidade: principal + títulos dos cartões juntos", () => {
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);
+
+test("linhaVoltou: motivo da volta até alguém registrar", () => {
+  const nota = "Voltou antes dos 14 dias: a venda piorou desde o fechamento de 08/12, de -22% para -35% em 28 dias · Venda -39% no mês";
+  assert.equal(linhaVoltou({ lane: "falar_hoje", last_event: { event_type: "auto_open", note: nota } }),
+    "Voltou antes dos 14 dias: a venda piorou desde o fechamento de 08/12, de -22% para -35% em 28 dias");
+  assert.equal(linhaVoltou({ lane: "falar_hoje", last_event: { event_type: "contact", note: nota } }), null);
+  assert.equal(linhaVoltou({ lane: "falar_hoje", last_event: { event_type: "auto_open", note: "Venda -30% em 28 dias" } }), null);
+  assert.equal(linhaVoltou({ lane: "resolvidos", last_event: { event_type: "auto_open", note: nota } }), null);
+  assert.equal(linhaVoltou(null), null);
+});
