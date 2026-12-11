@@ -420,6 +420,24 @@ export const JOURNEY_STEPS = [
         ],
       },
       {
+        // 11/12/2026 (Nelson): as unidades novas de dez/2026 não ligavam o cardápio sozinhas.
+        // Feita = cardapio_digital_ativo + cardapio_link_bio_em (o "Já coloquei" do painel).
+        id: "cardapio_digital",
+        tipo: "auto",
+        titulo: "Ligar o Cardápio digital e pôr o link na bio",
+        resumo: "O cliente monta o pedido sozinho por um link seu.",
+        texto:
+          "O Cardápio digital é uma página com os seus produtos, preços e o seu WhatsApp. O cliente escolhe, monta o pedido e ele chega pronto no seu WhatsApp.\n\n" +
+          "1. Abra o Cardápio digital no app.\n" +
+          "2. Resolva o que ele pedir (estoque com preço, horários, pagamento, frete) e ligue.\n" +
+          "3. Copie o seu link e cole na bio do Instagram e no perfil do Google.\n" +
+          "4. Volte ao painel do cardápio e toque em \"Já coloquei\".",
+        destinos: [
+          { tipo: "app", href: "/CardapioDigital?de=primeiros-passos", rotulo: "Abrir o Cardápio digital" },
+          { tipo: "drive", href: DRIVE_CARDAPIO_ARTES, rotulo: "Artes do cardápio digital (Drive)" },
+        ],
+      },
+      {
         id: "avise_conhecidos",
         tipo: "dica",
         titulo: "Avise seus conhecidos",

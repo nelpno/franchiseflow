@@ -41,6 +41,8 @@ const CONFIG_COMPLETA = {
   payment_delivery: ["pix"],
   agent_name: "Roberta",
   catalog_image_url: "https://exemplo.com/catalogo.jpg",
+  cardapio_digital_ativo: true,
+  cardapio_link_bio_em: "2026-12-11T12:00:00Z",
 };
 
 // Mesma base, mas sem nada do wizard (só o fiscal) — para os cenários "nada feito ainda".
@@ -280,6 +282,18 @@ test("tudo feito: completo=true, agora=null, porcentagem=100, sem aviso", () => 
   assert.equal(jornada.porcentagem, 100);
   assert.equal(jornada.prontos, 5);
   assert.equal(jornada.avisos.length, 0);
+});
+
+test("cardápio digital (11/12/2026): só conta ligado E com o link na bio", () => {
+  const base = { franchise: FRANCHISE_OK, facts: {}, items: {} };
+  const tarefa = (config) =>
+    montarJornada({ ...base, config }).passos.find((p) => p.id === "lancamento").tarefas.find((t) => t.id === "cardapio_digital");
+  assert.equal(tarefa({ ...CONFIG_COMPLETA, cardapio_digital_ativo: false }).feita, false);
+  assert.equal(tarefa({ ...CONFIG_COMPLETA, cardapio_link_bio_em: null }).feita, false);
+  assert.equal(tarefa(CONFIG_COMPLETA).feita, true);
+  const lanc = montarJornada({ ...base, config: CONFIG_SO_FISCAL }).passos.find((p) => p.id === "lancamento");
+  assert.deepEqual(lanc.tarefas.map((t) => t.id), ["meta_business", "posts_do_mes", "cardapio_digital", "avise_conhecidos", "primeira_venda"]);
+  assert.equal(lanc.total, 2);
 });
 
 test("toda tarefa tem resumo curto (a tela mostra só ele; o texto longo fica em Como fazer)", () => {

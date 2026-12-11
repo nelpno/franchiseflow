@@ -45,6 +45,7 @@ function calcularSinais({ franchise, config, facts }) {
     pedido_enviado: Boolean(f.first_order_at),
     pedido_entregue: Boolean(f.first_delivered_at || f.stock_now),
     primeira_venda: Boolean(f.first_sale_at),
+    cardapio_digital: Boolean(config?.cardapio_digital_ativo && config?.cardapio_link_bio_em),
   };
 }
 
