@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback } from "react"
 import { PurchaseOrder, PurchaseOrderItem, Encomenda, getPedidoModelo, getPrecosPedidoFabrica } from "@/entities/all";
 import { useQueryClient } from "@tanstack/react-query";
 import { chaveEncomendas, chaveEncomendasPrefixo } from "@/hooks/useEncomendas";
-import { somaPorProduto, cabeInteira, cobertasPeloPedido } from "@/lib/encomendas";
+import { somaPorProduto, cabeInteira, parteDaFabrica, temParteDaFabrica, cobertasPeloPedido } from "@/lib/encomendas";
 import EncomendasNoPedido from "./EncomendasNoPedido";
 import { quantidadesDoModelo } from "@/lib/pedidoModelo";
 import { Card, CardContent } from "@/components/ui/card";
@@ -539,19 +539,25 @@ export default function PurchaseOrderForm({
 
   // "Somar ao pedido" (bloco de encomendas): acrescenta a soma por produto às quantidades, em caixas
   // inteiras onde a fábrica só vende caixa. Produto da encomenda que não é do catálogo da fábrica
-  // (criado pela unidade) NÃO entra: a encomenda que tem um produto assim fica de fora INTEIRA
-  // (nem soma nem vira "somada") e continua aberta; o aviso diz qual e por quê.
+  // (criado pela unidade: vinho, molho de terceiro) NÃO entra; o resto da encomenda soma normal e ela
+  // vira "pedida" no envio (13/12/2026; antes a encomenda com um item assim ficava de fora inteira).
   const somarEncomendas = (encomendasEscolhidas) => {
     const porId = new Map(standardProducts.map((p) => [p.id, p]));
     const idsDoPedido = new Set(porId.keys());
-    const inteiras = encomendasEscolhidas.filter((e) => cabeInteira(e, idsDoPedido));
-    const deFora = encomendasEscolhidas.filter((e) => !inteiras.includes(e));
-    if (deFora.length > 0) {
-      const nomes = deFora.map((e) => e.cliente_nome).join(", ");
-      toast.warning(`Não somei a encomenda de ${nomes}: tem produto que não é da fábrica. Some à mão e ela segue aberta.`, { duration: 9000 });
+    const comFabrica = encomendasEscolhidas.filter((e) => temParteDaFabrica(e, idsDoPedido));
+    const soDaUnidade = encomendasEscolhidas.filter((e) => !comFabrica.includes(e));
+    const parciais = comFabrica.filter((e) => !cabeInteira(e, idsDoPedido));
+    if (soDaUnidade.length > 0) {
+      const nomes = soDaUnidade.map((e) => e.cliente_nome).join(", ");
+      toast.warning(`A encomenda de ${nomes} só tem produto que não é da fábrica: não entra no pedido.`, { duration: 9000 });
     }
+    if (parciais.length > 0) {
+      const nomes = parciais.map((e) => e.cliente_nome).join(", ");
+      toast.info(`Da encomenda de ${nomes} somei só o que vem da fábrica. O resto é da unidade.`, { duration: 9000 });
+    }
+    const inteiras = comFabrica.map((e) => parteDaFabrica(e, idsDoPedido));
     if (inteiras.length === 0) {
-      if (deFora.length === 0) toast.error("Escolha ao menos uma encomenda.");
+      if (soDaUnidade.length === 0) toast.error("Escolha ao menos uma encomenda.");
       return;
     }
     const somar = {};
@@ -578,7 +584,7 @@ export default function PurchaseOrderForm({
     const cache = queryClient.getQueryData(chaveEncomendas(franchiseId));
     if (!cache || encSomadasRef.current.length === 0) return;
     const somadas = cache.filter((e) => e.status === "aberta" && encSomadasRef.current.includes(e.id));
-    const ids = cobertasPeloPedido(somadas, quantities);
+    const ids = cobertasPeloPedido(somadas, quantities, new Set(standardProducts.map((p) => p.id)));
     if (!ids.length) return;
     const agora = new Date().toISOString();
     // `where: { status: "aberta" }` no próprio UPDATE: nunca reabre encomenda cancelada/entregue em outra aba

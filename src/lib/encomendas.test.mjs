@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import {
   diasAte, rotuloPrazo, itensValidos, totalUnidades, somaPorProduto,
-  ativasOrdenadas, abertasParaPedido, daSemana, prefillDaVenda, validarEncomenda, cabeInteira, cobertasPeloPedido,
+  ativasOrdenadas, abertasParaPedido, daSemana, prefillDaVenda, validarEncomenda, cabeInteira, cobertasPeloPedido, parteDaFabrica, temParteDaFabrica,
 } from "./encomendas.js";
 
 const HOJE = "2026-11-17";
@@ -85,5 +85,17 @@ assert.deepEqual(cobertasPeloPedido([E1, E2], { c: 300, n: 0 }), ["e1"]);       
 assert.deepEqual(cobertasPeloPedido([E1], { c: "" }), []);                           // quantidade vazia
 assert.deepEqual(cobertasPeloPedido([E2, E1], { c: 300, n: 10 }), ["e1", "e2"]);     // independe da ordem de entrada
 assert.deepEqual(cobertasPeloPedido([{ id: "x", entregar_em: "2026-11-20", itens: [{ nome: "sem id", qtd: 1 }] }], { c: 99 }), []);
+
+// kit com produto da unidade (13/12/2026, Ribeirão): soma e cobre só a parte da fábrica
+const KIT = { id: "k", entregar_em: "2026-12-23", itens: [{ inventory_item_id: "c", nome: "sofioli", qtd: 15 }, { inventory_item_id: "v", nome: "vinho", qtd: 15 }] };
+const SO_UNIDADE = { id: "u", entregar_em: "2026-12-23", itens: [{ inventory_item_id: "v", nome: "vinho", qtd: 2 }] };
+assert.deepEqual(parteDaFabrica(KIT, catalogo).itens.map((i) => i.nome), ["sofioli"]);
+assert.equal(temParteDaFabrica(KIT, catalogo), true);
+assert.equal(temParteDaFabrica(SO_UNIDADE, catalogo), false);
+assert.deepEqual(cobertasPeloPedido([KIT], { c: 15 }), []);                            // sem o catálogo: regra antiga
+assert.deepEqual(cobertasPeloPedido([KIT], { c: 15 }, catalogo), ["k"]);               // com o catálogo: vinho não conta
+assert.deepEqual(cobertasPeloPedido([KIT], { c: 14 }, catalogo), []);                  // falta sofioli
+assert.deepEqual(cobertasPeloPedido([SO_UNIDADE], { c: 99 }, catalogo), []);           // nada da fábrica: não vira pedida
+assert.deepEqual(cobertasPeloPedido([E1, E2], { c: 300, n: 10 }, catalogo), ["e1", "e2"]);
 
 console.log("encomendas: ok");

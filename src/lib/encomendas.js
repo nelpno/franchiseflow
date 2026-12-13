@@ -121,18 +121,33 @@ export function cabeInteira(encomenda, idsDoPedido) {
 }
 
 /**
+ * Só a parte da fábrica da encomenda (13/12/2026, Renato/Ribeirão: kit com vinho e molho da unidade ficava
+ * de fora inteiro e o sofioli e o nhoque não iam para a fábrica). Produto da unidade não vai no pedido.
+ */
+export function parteDaFabrica(encomenda, idsDoPedido) {
+  return { ...encomenda, itens: itensValidos(encomenda?.itens).filter((it) => it.inventory_item_id && idsDoPedido.has(it.inventory_item_id)) };
+}
+
+/** Tem ao menos um produto da fábrica? (é o que entra no pedido) */
+export function temParteDaFabrica(encomenda, idsDoPedido) {
+  return itensValidos(parteDaFabrica(encomenda, idsDoPedido).itens).length > 0;
+}
+
+/**
  * Quais encomendas o pedido FINAL ainda cobre: o produto está no pedido com quantidade ≥ à da
  * encomenda (somando as já cobertas antes dela, da entrega mais próxima para a mais distante).
  * Quem não é coberta inteira fica de fora e continua "aberta".
  * @param {Array} encomendas  as somadas ao pedido
  * @param {Object} quantidades  { inventory_item_id: qtd } do pedido final
+ * @param {Set} [idsDaFabrica]  com ele, produto da unidade (fora do catálogo) não conta: a encomenda é coberta
+ *   quando a parte da fábrica está no pedido; sem nenhum produto da fábrica, não é coberta.
  */
-export function cobertasPeloPedido(encomendas, quantidades) {
+export function cobertasPeloPedido(encomendas, quantidades, idsDaFabrica) {
   const usado = {};
   const cobertas = [];
   const ordenadas = [...(encomendas || [])].sort((a, b) => String(a.entregar_em).localeCompare(String(b.entregar_em)));
   for (const enc of ordenadas) {
-    const itens = itensValidos(enc.itens);
+    const itens = itensValidos(idsDaFabrica ? parteDaFabrica(enc, idsDaFabrica).itens : enc.itens);
     if (itens.length === 0) continue;
     const precisa = {};
     let valida = true;
