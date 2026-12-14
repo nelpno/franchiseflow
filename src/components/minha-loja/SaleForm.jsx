@@ -399,7 +399,7 @@ export default function SaleForm({
   initialContactId = null,
   initialPhone = null,
   // "Virou venda" (encomendas, 17/11/2026): venda NOVA pré-preenchida pela encomenda
-  // ({ itens:[{inventory_item_id,nome,qtd}], observacoes, nome, telefone }; lib/encomendas.js).
+  // ({ itens:[{inventory_item_id,nome,qtd}], observacoes, nome, telefone, dataVenda }; lib/encomendas.js).
   // O cliente vem por initialContactId/initialPhone. Com ele o rascunho antigo NÃO é restaurado.
   prefill = null,
   onDirtyChange,
@@ -734,6 +734,7 @@ export default function SaleForm({
     }
     if (linhas.length > 0) setItems(linhas);
     if (prefill.observacoes) setObservacoes(prefill.observacoes);
+    if (prefill.dataVenda) setSaleDate(prefill.dataVenda); // encomenda já entregue: dia da entrega
     if (!prefill.contactId) {
       // Sem cliente cadastrado: telefone (acha ou cria o contato ao registrar) ou só o nome.
       if (prefill.telefone) {

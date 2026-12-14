@@ -1,9 +1,10 @@
 // Encomendas (17/11/2026, pedido do Renato/Ribeirão): cliente encomenda para uma data futura.
 // Regras puras, testadas em encomendas.test.mjs. A encomenda NÃO mexe em estoque nem em faturamento:
-// só vira venda pelo formulário de venda normal ("Virou venda"), que baixa o estoque pelo trigger de sale_items.
+// só vira venda pelo formulário de venda normal ("Virou venda" ou "Já entreguei", desde 14/12/2026 os dois abrem a venda),
+// que baixa o estoque pelo trigger de sale_items. Entregue sem venda ganha "Lançar venda".
 // Proposta: cs-celso/planos/2026-11-17-proposta-encomendas.md · SQL: supabase/2026-11-17-encomendas.sql
 
-import { differenceInCalendarDays } from "date-fns";
+import { differenceInCalendarDays, format } from "date-fns";
 import { parseDateOnly } from "./dateOnly.js";
 
 export const STATUS_ENCOMENDA = ["aberta", "pedida", "entregue", "cancelada"];
@@ -102,7 +103,20 @@ export function prefillDaVenda(encomenda) {
     telefone: String(encomenda?.telefone || "").trim(),
     itens: itensValidos(encomenda?.itens),
     observacoes: obs ? `Encomenda: ${obs}` : "Encomenda",
+    // Já entregue sem venda (14/12/2026): a venda nasce no dia em que foi marcada entregue; editável no formulário.
+    dataVenda: precisaLancarVenda(encomenda) ? dataLocal(encomenda.entregue_em) : null,
   };
+}
+
+/** Entregue pelo "Já lancei por fora" (ou antes de 14/12/2026) sem venda registrada: oferece "Lançar venda". */
+export function precisaLancarVenda(encomenda) {
+  return encomenda?.status === "entregue" && !encomenda?.sale_id;
+}
+
+/** "yyyy-MM-dd" no fuso do aparelho a partir de um TIMESTAMPTZ (null se inválido). */
+function dataLocal(ts) {
+  const d = ts ? new Date(ts) : null;
+  return d && !Number.isNaN(d.getTime()) ? format(d, "yyyy-MM-dd") : null;
 }
 
 /** Mensagem de erro (ou null) antes de gravar. */

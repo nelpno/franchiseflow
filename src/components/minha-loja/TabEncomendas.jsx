@@ -1,6 +1,8 @@
 // Aba "Encomendas" dentro de Vendas (17/11/2026, pedido do Renato/Ribeirão).
 // Registra a encomenda com data de entrega; NÃO mexe em estoque nem faturamento. No dia, "Virou venda"
 // abre o formulário de venda normal já preenchido; só aí o estoque baixa (trigger de sale_items).
+// 14/12/2026: "Já entreguei" sem venda também abre a venda (7 de 24 entregues ficavam sem venda); só marcar
+// entregue virou o link "Já lancei esta venda por fora". Entregue sem venda ganha "Lançar venda".
 // Regras puras: lib/encomendas.js · SQL: supabase/2026-11-17-encomendas.sql
 import React, { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -27,7 +29,7 @@ import { formatPhone, getWhatsAppLink, normalizePhone } from "@/lib/whatsappUtil
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import {
   ROTULO_STATUS, STATUS_ATIVOS, abertasParaPedido, ativasOrdenadas, diasAte, itensValidos,
-  prefillDaVenda, rotuloPrazo, somaPorProduto, totalUnidades, validarEncomenda,
+  precisaLancarVenda, prefillDaVenda, rotuloPrazo, somaPorProduto, totalUnidades, validarEncomenda,
 } from "@/lib/encomendas";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -61,7 +63,7 @@ export default function TabEncomendas({
   const [editando, setEditando] = useState(null);
   const [vendaDe, setVendaDe] = useState(null); // encomenda que virou venda (formulário de venda aberto)
   const [cancelando, setCancelando] = useState(null);
-  const [entregando, setEntregando] = useState(null); // "Já entreguei" (sem criar venda)
+  const [entregando, setEntregando] = useState(null); // só marcar entregue (venda já lançada por fora)
   const [entregandoEmCurso, setEntregandoEmCurso] = useState(false);
   const [cancelandoEmCurso, setCancelandoEmCurso] = useState(false);
   const [resumoAberto, setResumoAberto] = useState(true);
@@ -71,6 +73,7 @@ export default function TabEncomendas({
   const prefillVenda = useMemo(() => (vendaDe ? prefillDaVenda(vendaDe) : null), [vendaDe]);
 
   const ativas = useMemo(() => ativasOrdenadas(encomendas), [encomendas]);
+  const semVenda = useMemo(() => encomendas.filter(precisaLancarVenda).length, [encomendas]);
   const abertas = useMemo(() => abertasParaPedido(encomendas), [encomendas]);
   const resumo = useMemo(() => somaPorProduto(abertas), [abertas]);
   const visiveis = useMemo(() => {
@@ -87,15 +90,25 @@ export default function TabEncomendas({
   const fecharVenda = () => {
     if (vendaEnviandoRef.current) {
       toast.info("Aguarde: a venda está sendo salva.");
-      return;
+      return false;
     }
     setVendaDe(null);
+    return true;
+  };
+
+  // "Já lancei esta venda por fora": sai da venda e só marca entregue (com confirmação).
+  const soMarcarEntregue = () => {
+    const enc = vendaDe;
+    if (enc && fecharVenda()) setEntregando(enc);
   };
 
   // Marca como entregue (e guarda o sale_id da venda, quando há). Uma nova tentativa automática: a venda
   // já está gravada, e encomenda sem sale_id nem status voltaria a oferecer "Virou venda" (venda em dobro).
   const marcarEntregue = async (enc, saleId) => {
-    const patch = { status: "entregue", entregue_em: new Date().toISOString(), ...(saleId ? { sale_id: saleId } : {}) };
+    // Já entregue ("Lançar venda"): só liga a venda; o dia em que foi entregue fica.
+    const patch = enc.status === "entregue"
+      ? { sale_id: saleId || null }
+      : { status: "entregue", entregue_em: new Date().toISOString(), ...(saleId ? { sale_id: saleId } : {}) };
     try {
       return await Encomenda.update(enc.id, patch);
     } catch (primeiroErro) {
@@ -186,6 +199,14 @@ export default function TabEncomendas({
               {f.value === "ativas" && ativas.length > 0 && (
                 <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${filtro === "ativas" ? "bg-white/25" : "bg-[#f59e0b]/20 text-[#92400e]"}`}>
                   {ativas.length}
+                </span>
+              )}
+              {f.value === "entregue" && semVenda > 0 && (
+                <span
+                  title="Entregues sem venda lançada"
+                  className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${filtro === "entregue" ? "bg-white/25" : "bg-brand/10 text-brand-dark"}`}
+                >
+                  {semVenda}
                 </span>
               )}
             </button>
@@ -336,7 +357,7 @@ export default function TabEncomendas({
                           Virou venda
                         </Button>
                       )}
-                      <Button size="sm" variant="outline" onClick={() => setEntregando(enc)} className="gap-1.5 h-10 text-ink-2">
+                      <Button size="sm" variant="outline" onClick={() => (enc.sale_id ? setEntregando(enc) : abrirVenda(enc))} className="gap-1.5 h-10 text-ink-2">
                         <MaterialIcon icon="check_circle" size={16} />
                         Já entreguei
                       </Button>
@@ -347,6 +368,19 @@ export default function TabEncomendas({
                       <Button size="sm" variant="ghost" onClick={() => setCancelando(enc)} className="gap-1.5 h-10 ml-auto text-brand hover:bg-brand/5">
                         <MaterialIcon icon="close" size={16} />
                         Cancelar
+                      </Button>
+                    </div>
+                  )}
+
+                  {precisaLancarVenda(enc) && (
+                    <div className="flex flex-wrap items-center gap-2 border-t border-ink-shadow/5 pt-3">
+                      <span className="flex items-center gap-1 text-xs text-brand-dark font-semibold">
+                        <MaterialIcon icon="error" size={16} />
+                        Venda não lançada
+                      </span>
+                      <Button size="sm" onClick={() => abrirVenda(enc)} className="gap-1.5 h-10 ml-auto bg-brand hover:bg-brand-dark text-white">
+                        <MaterialIcon icon="point_of_sale" size={16} />
+                        Lançar venda
                       </Button>
                     </div>
                   )}
@@ -375,10 +409,21 @@ export default function TabEncomendas({
       <Dialog open={!!vendaDe} onOpenChange={(open) => { if (!open) fecharVenda(); }}>
         <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-2xl w-[95vw] max-h-[85dvh] overflow-y-auto overscroll-contain">
           <DialogHeader>
-            <DialogTitle className="font-plus-jakarta">Virou venda</DialogTitle>
+            <DialogTitle className="font-plus-jakarta">{vendaDe?.status === "entregue" ? "Lançar venda" : "Virou venda"}</DialogTitle>
             <DialogDescription className="text-ink-2">
-              Confira os produtos e o pagamento. Ao registrar, o estoque baixa e a encomenda fica como entregue.
+              {vendaDe?.status === "entregue"
+                ? "Confira os produtos, o pagamento e a data da venda. Ao registrar, o estoque baixa."
+                : "Confira os produtos e o pagamento. Ao registrar, o estoque baixa e a encomenda fica como entregue."}
             </DialogDescription>
+            {vendaDe && STATUS_ATIVOS.includes(vendaDe.status) && (
+              <button
+                type="button"
+                onClick={soMarcarEntregue}
+                className="w-fit text-left text-xs font-semibold text-brand-dark underline underline-offset-2 min-h-[32px]"
+              >
+                Já lancei esta venda por fora
+              </button>
+            )}
           </DialogHeader>
           {vendaDe && (
             <SaleForm
@@ -406,7 +451,7 @@ export default function TabEncomendas({
             <AlertDialogDescription className="text-ink-2">
               {entregando?.sale_id
                 ? "A venda desta encomenda já está registrada. Só o status muda para entregue."
-                : "Isto NÃO cria venda: não baixa o estoque nem entra no faturamento. Use quando a entrega já foi lançada por fora. Para lançar a venda agora, toque em Virou venda."}
+                : "Isto NÃO cria venda: não baixa o estoque nem entra no faturamento. Use só se você já lançou esta venda em Nova venda."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

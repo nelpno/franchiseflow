@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import {
   diasAte, rotuloPrazo, itensValidos, totalUnidades, somaPorProduto,
-  ativasOrdenadas, abertasParaPedido, daSemana, prefillDaVenda, validarEncomenda, cabeInteira, cobertasPeloPedido, parteDaFabrica, temParteDaFabrica,
+  ativasOrdenadas, abertasParaPedido, daSemana, prefillDaVenda, precisaLancarVenda, validarEncomenda, cabeInteira, cobertasPeloPedido, parteDaFabrica, temParteDaFabrica,
 } from "./encomendas.js";
 
 const HOJE = "2026-11-17";
@@ -58,6 +58,15 @@ assert.equal(p.nome, "Maria");
 assert.equal(p.observacoes, "Encomenda: sem alho");
 assert.deepEqual(p.itens, [{ inventory_item_id: "c", nome: "Canelone", qtd: 4 }]);
 assert.equal(prefillDaVenda({ itens: [] }).observacoes, "Encomenda");
+assert.equal(p.dataVenda, null); // aberta: a venda fica com a data de hoje (padrão do formulário)
+// entregue sem venda (14/12/2026): "Lançar venda" com a data em que foi marcada entregue
+assert.equal(precisaLancarVenda({ status: "entregue", sale_id: null }), true);
+assert.equal(precisaLancarVenda({ status: "entregue", sale_id: "s" }), false);
+assert.equal(precisaLancarVenda({ status: "aberta" }), false);
+const meioDia = new Date(2026, 11, 13, 12, 0).toISOString(); // 13/12 ao meio-dia no fuso local
+assert.equal(prefillDaVenda({ status: "entregue", entregue_em: meioDia, itens: [] }).dataVenda, "2026-12-13");
+assert.equal(prefillDaVenda({ status: "entregue", sale_id: "s", entregue_em: meioDia, itens: [] }).dataVenda, null);
+assert.equal(prefillDaVenda({ status: "entregue", entregue_em: "lixo", itens: [] }).dataVenda, null);
 
 // validação
 const ok = { cliente_nome: "Fátima", entregar_em: "2026-12-19", itens: [{ inventory_item_id: "c", nome: "Canelone", qtd: 280 }] };
