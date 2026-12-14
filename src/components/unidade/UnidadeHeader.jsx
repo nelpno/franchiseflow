@@ -26,7 +26,7 @@ export default function UnidadeHeader({ unit, diagnostico, podeVerFinanceiro = t
   // o motivo aparece em "Conversas com a unidade".
   const problemaTrafego = (unit.cs?.open_tasks || []).some((t) => {
     const k = String(t?.signal_key || "");
-    return k.startsWith("trafego:") && k !== "trafego:verba";
+    return k.startsWith("trafego:") && k !== "trafego:verba" && !t?.out_of_rule_since;
   });
   const tierDivergente = tierCache && (
     ((temAlertaReal || problemaTrafego) && (tierKey === "healthy" || tierKey === "standout")) ||

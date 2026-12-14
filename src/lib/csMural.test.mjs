@@ -444,6 +444,8 @@ test("linhaResposta: a resposta mais nova do cartão ou dos extras; nada em fech
   assert.equal(linhaResposta({ last_event: { event_type: "contact", outcome: "nao_respondeu" } }), null);
   assert.equal(linhaResposta({ last_event: r2, column_status: "feito" }), null);
   assert.equal(linhaResposta(null), null);
+  // extra fora da regra não empresta a resposta dele (revisão Astra 14/12)
+  assert.equal(linhaResposta({ last_event: r1, extras: [{ out_of_rule_since: "2026-12-13", last_event: r2 }] }), r1.note);
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);

@@ -434,3 +434,6 @@ begin
 end;
 $function$
 ;
+
+-- 4) revisão GPT-6.3 Astra (14/12): unicidade da resposta gravada (o detector usa ON CONFLICT DO NOTHING)
+create unique index if not exists cs_worklist_events_resposta_uniq on public.cs_worklist_events (franchise_id, created_at) where event_type = 'resposta';
