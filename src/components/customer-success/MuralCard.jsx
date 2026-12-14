@@ -23,6 +23,7 @@ import {
   linhaAcordo,
   linhaUltimoCombinado,
   linhaVoltou,
+  linhaResposta,
   linhaCurta,
   linhaHoje,
   linhaRisco,
@@ -117,6 +118,7 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
   const acordo = linhaAcordo(card.agreement);
   const combinado = linhaUltimoCombinado(card.last_event);
   const voltou = linhaVoltou(card);
+  const resposta = linhaResposta(card);
   const trafego = lerCartaoTrafego(card);
   const motivo = trafego ? "trafego" : motivoDoCartao(card);
   const chipMotivo = trafego ? "Tráfego" : MOTIVO_LABEL[motivo] || null;
@@ -250,6 +252,7 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
       {linha && <p className="mt-1 text-sm text-ink-2">{linha}</p>}
       {card.motive_evidence && <p className="mt-1 text-sm text-ink-2">{hoje ? "Abriu: " : ""}{card.motive_evidence}</p>}
       {acordo && <p className="mt-1 text-sm text-ink-3">{acordo}</p>}
+      {resposta && <p className="mt-1 line-clamp-2 text-sm text-ink-2">{resposta}</p>}
       {combinado && <p className="mt-1 text-sm text-ink-3">{combinado}</p>}
       {lane === "esperando" && card.next_at && <p className="mt-1 text-sm font-semibold text-ink-2">{rotuloVoltaEm(card.next_at)}</p>}
       {lane === "resolvidos" && card.closed_reason && (

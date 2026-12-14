@@ -21,8 +21,15 @@ export default function UnidadeHeader({ unit, diagnostico, podeVerFinanceiro = t
   // régua — os dois casos escondem o selo em vez de contradizer a frase do
   // diagnóstico (achado MÉDIO, 26/09: cache com revenue_drop/stopped_selling/
   // subscription_overdue enquanto a régua não acusava nada).
+  // 14/12/2026 (print do Celso, Jd. Duprat): venda crescendo dá DESTAQUE, mas o Mural mandava ligar por anúncio que
+  // não converte. Cartão de tráfego aberto que é problema (tudo menos "subir a verba") também esconde o selo verde;
+  // o motivo aparece em "Conversas com a unidade".
+  const problemaTrafego = (unit.cs?.open_tasks || []).some((t) => {
+    const k = String(t?.signal_key || "");
+    return k.startsWith("trafego:") && k !== "trafego:verba";
+  });
   const tierDivergente = tierCache && (
-    (temAlertaReal && (tierKey === "healthy" || tierKey === "standout")) ||
+    ((temAlertaReal || problemaTrafego) && (tierKey === "healthy" || tierKey === "standout")) ||
     (!temAlertaReal && !nova && (tierKey === "attention" || tierKey === "critical"))
   );
   const tier = tierDivergente ? null : tierCache;

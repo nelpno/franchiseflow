@@ -34,6 +34,7 @@ import {
   feitoHoje,
   montarPauta,
   assuntosDaUnidade,
+  linhaResposta,
 } from "./csMural.js";
 import { formatBRLInteger } from "./formatters.js";
 
@@ -428,6 +429,21 @@ test("montarPauta: até 8 de Falar hoje, trabalhada hoje marca feita e libera a 
 test("assuntosDaUnidade: principal + títulos dos cartões juntos", () => {
   const c = { franchise_id: "x", source: "manual", title: "Oferecer o cardápio digital", extras: [{ title: "Preencher o prazo de entrega no Meu robô" }] };
   assert.deepEqual(assuntosDaUnidade(c), ["Oferecer o cardápio digital", "Preencher o prazo de entrega no Meu robô"]);
+});
+
+test("assuntosDaUnidade: extra fora da regra sai da Pauta (Jd. Duprat 14/12)", () => {
+  const c = { franchise_id: "x", source: "manual", title: "Muita conversa e pouca venda: ouvir 3 conversas do robô",
+    description: "Por quê: x\n---mensagem---\nOlá", extras: [{ title: "Cuidar da Maxi Massas Jd. Duprat", out_of_rule_since: "2026-12-13" }, { title: "Outro" }] };
+  assert.deepEqual(assuntosDaUnidade(c), ["Muita conversa e pouca venda: ouvir 3 conversas do robô", "Outro"]);
+});
+
+test("linhaResposta: a resposta mais nova do cartão ou dos extras; nada em fechado", () => {
+  const r1 = { event_type: "resposta", note: "Angela respondeu no WhatsApp 17/11 11:30", created_at: "2026-11-17T14:30:00Z" };
+  const r2 = { event_type: "resposta", note: "Angela respondeu no WhatsApp 14/12 08:37: «Ainda tá devagar.»", created_at: "2026-12-14T11:37:00Z" };
+  assert.equal(linhaResposta({ last_event: r1, extras: [{ last_event: r2 }] }), r2.note);
+  assert.equal(linhaResposta({ last_event: { event_type: "contact", outcome: "nao_respondeu" } }), null);
+  assert.equal(linhaResposta({ last_event: r2, column_status: "feito" }), null);
+  assert.equal(linhaResposta(null), null);
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);

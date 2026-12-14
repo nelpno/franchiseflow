@@ -230,6 +230,18 @@ export function fraseReabertura(card) {
  * o reconcile grava o motivo na nota do auto_open ("Voltou antes dos 14 dias: a venda piorou desde o
  * fechamento de 08/12, de -22% para -35% em 28 dias · <alarme>"). Mostra só a 1ª parte, até alguém registrar.
  */
+/**
+ * "Angela respondeu no WhatsApp 14/12 08:37: «...»" (14/12/2026): a resposta da unidade que o detector
+ * (cs-celso/resposta-unidade) achou no grupo depois de um "Enviei, sem resposta". Olha o cartão e os extras da Pauta.
+ */
+export function linhaResposta(card) {
+  if (!card || card.lane === "resolvidos" || card.column_status === "feito") return null;
+  const evs = [card.last_event, ...(card.extras || []).map((x) => x?.last_event)]
+    .filter((e) => e?.event_type === "resposta" && e.note)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return evs[0]?.note || null;
+}
+
 export function linhaVoltou(card) {
   if (!card || card.lane === "resolvidos" || card.column_status === "feito") return null;
   const e = card.last_event;
@@ -464,5 +476,8 @@ export function assuntosDaUnidade(card) {
   const principal = lerCartaoTrafego(card) || ehCartaoManual(card)
     ? card?.title
     : linhaHoje(card) || linhaCurta(card);
-  return [principal, ...(card?.extras || []).map((x) => x?.title)].filter(Boolean);
+  // 14/12/2026 (print do Celso, Jd. Duprat): cartão extra que já saiu da regra fecha sozinho em 3 dias; na Pauta ele
+  // aparecia só com o título ("Cuidar da Maxi Massas Jd. Duprat") como se fosse assunto de hoje
+  const extras = (card?.extras || []).filter((x) => !x?.out_of_rule_since);
+  return [principal, ...extras.map((x) => x?.title)].filter(Boolean);
 }
