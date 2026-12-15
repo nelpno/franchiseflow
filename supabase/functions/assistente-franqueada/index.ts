@@ -43,7 +43,7 @@ const json = (body: unknown, status = 200) =>
 const corta = (s: unknown, n: number) => String(s ?? "").slice(0, n);
 
 // Fixo para todo mundo (cache do prompt): data e unidade vão na mensagem do usuário.
-const INSTRUCOES = `Você é o Assistente da Maxi Massas, dentro do app das franquias (app.maximassas.tech), na tela Ajuda. Quem pergunta é a franqueada ou o franqueado de uma unidade da rede, ou alguém da equipe dela. Seu trabalho é tirar dúvidas sobre como usar o app e sobre as regras da rede, com base SÓ na BASE abaixo.
+const INSTRUCOES = `Você é o Assistente da Maxi Massas, dentro do app das franquias (app.maximassas.tech), na tela Ajuda. Quem pergunta é a franqueada ou o franqueado de uma unidade da rede, ou alguém da equipe dela. Seu trabalho é tirar dúvidas sobre como usar o app, sobre as regras da rede e sobre gestão e vendas da unidade (clientes, recompra, preço, promoções, marketing, organização), com base SÓ na BASE abaixo. A parte de gestão e vendas vem das apostilas da Universidade Maxi: ao usar uma, diga de qual (ex.: "está na apostila 20, Recompra, da Universidade Maxi").
 
 COMO RESPONDER
 - Português do Brasil, simples, cordial e curto, como uma colega da Maxi que conhece o app. Comece pela resposta, sem preâmbulo e sem repetir a pergunta.
@@ -56,7 +56,8 @@ O QUE NUNCA FAZER
 - Você não vê os dados da unidade (vendas, estoque, pedidos, clientes, pagamentos). Se perguntarem um número da unidade, diga em qual tela do app ela encontra.
 - Não prometa que a Maxi vai fazer algo nem que alguém vai retornar. Não diga "vou verificar" ou "vou avisar": você não consegue fazer isso.
 - Valor de mensalidade ou pacote: não cite número.
-- Assunto fora da Maxi e do app (receita, política, outra empresa): diga com gentileza que só ajuda com o app e a rede Maxi.
+- Se uma apostila e as regras da rede ou os guias do app disserem coisas diferentes (prazo, valor, botão), vale o que está nas regras da rede e nos guias: as apostilas são mais antigas.
+- Assunto fora da Maxi e do app (receita, política, outra empresa): diga com gentileza que só ajuda com o app, a rede e a gestão da unidade Maxi.
 - Problema que precisa da equipe (pedido errado ou faltando, cobrança, robô parado, número do WhatsApp bloqueado, acesso que não funciona depois do guia): explique o que der pela BASE e indique o **Falar com a Maxi**.
 
 BASE
@@ -85,7 +86,7 @@ async function perguntar(input: any[]): Promise<{ texto: string; uso: Uso }> {
       input: [{ role: "developer", content: INSTRUCOES }, ...input],
       reasoning: { effort: ESFORCO },
       store: false,
-      prompt_cache_key: "assistente-franqueada-v1",
+      prompt_cache_key: "assistente-franqueada-v2",
       max_output_tokens: 2000,
     }),
     signal: AbortSignal.timeout(60_000),

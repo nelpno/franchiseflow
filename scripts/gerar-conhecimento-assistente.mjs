@@ -1,6 +1,7 @@
 // Gera a base do Assistente da franqueada (Edge `assistente-franqueada`, 15/12/2026).
 // Junta: os guias da Ajuda só da franqueada (src/lib/guiasAjuda.js) + as perguntas frequentes +
-// `supabase/functions/assistente-franqueada/base-maxi.md` (regras da rede escritas à mão).
+// `supabase/functions/assistente-franqueada/base-maxi.md` (regras da rede escritas à mão) + `universidade.md`
+// (resumo das apostilas da Universidade Maxi, do Drive dos franqueados).
 // Saída: supabase/functions/assistente-franqueada/conhecimento.ts (não editar à mão).
 // Mudou um guia ou o base-maxi.md? Rode `node scripts/gerar-conhecimento-assistente.mjs` e faça o deploy da função.
 import fs from "node:fs";
@@ -28,6 +29,13 @@ for (const g of guias) {
   if (g.dica) linhas.push(`Dica: ${g.dica}`);
   if (g.erroComum) linhas.push(`Erro comum: ${g.erroComum}`);
   partes.push(linhas.join("\n"));
+}
+
+// Apostilas da Universidade Maxi (resumo fiel em universidade.md, 15/12/2026): gestão, vendas, clientes, preço, marketing.
+const UNI = path.join(PASTA, "universidade.md");
+if (fs.existsSync(UNI)) {
+  partes.push("\n\n# UNIVERSIDADE MAXI (apostilas de gestão e vendas da rede)\n");
+  partes.push(fs.readFileSync(UNI, "utf8").trim());
 }
 
 partes.push("\n\n# PERGUNTAS FREQUENTES\n");
