@@ -8,6 +8,7 @@ import GuiaDetalhe from "@/components/ajuda/GuiaDetalhe";
 import VideosAntigos from "@/components/ajuda/VideosAntigos";
 import AjudaFaq from "@/components/ajuda/AjudaFaq";
 import FalarComMaxiCard from "@/components/ajuda/FalarComMaxiCard";
+import AssistenteAjuda from "@/components/ajuda/AssistenteAjuda";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
@@ -77,6 +78,7 @@ export default function Tutoriais() {
             />
           }
         />
+        <AssistenteAjuda role={role} onAbrir={abrirGuia} />
         {/* Onda 7c: o manual inteiro (os mesmos guias, com as fotos) para baixar ou imprimir */}
         <a
           href="/manual-maxi.pdf"
@@ -128,6 +130,7 @@ export default function Tutoriais() {
             : "Guias passo a passo do app. Abra o guia e siga os passos na tela."
         }
       />
+      <AssistenteAjuda role={role} onAbrir={abrirGuia} />
       {equipe && (
         <GuiaLista
           titulo="Para a equipe Maxi"
