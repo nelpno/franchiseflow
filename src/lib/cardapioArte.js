@@ -146,12 +146,17 @@ export function entraNoCardapio(p, agora = new Date()) {
  * Escondidos que entrariam na arte se estivessem visíveis (nomes, em ordem). O "Gerar cardápio" lista esses nomes
  * com o atalho para mostrar: em 13/11/2026 a Jaraguá escondeu o Sofioli 4 queijos e não achou por que ele sumia.
  */
-export function escondidosDaArte(produtos, { incluirOutros = false, agora = new Date() } = {}) {
+export function escondidosDaArte(produtos, opcoes = {}) {
+  return escondidosDaArteItens(produtos, opcoes).map((p) => p.nome);
+}
+
+/** Mesmos escondidos, com o id do Estoque: o "Gerar cardápio" mostra o botão Mostrar em cada um (Maíra, 16/12/2026). */
+export function escondidosDaArteItens(produtos, { incluirOutros = false, agora = new Date() } = {}) {
   return (produtos || [])
     .filter((p) => p?.visivel === false && entraNoCardapio({ ...p, visivel: true }, agora))
     .filter((p) => { const nome = String(p.produto || "").trim(); return nome && (incluirOutros || entraSemOutros(p, nome)); })
-    .map((p) => String(p.produto || "").trim())
-    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    .map((p) => ({ id: p.id, nome: String(p.produto || "").trim() }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 /**

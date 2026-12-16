@@ -173,6 +173,9 @@ t("escondidos que ficaram fora da arte: só os que entrariam visíveis, da linha
   assert.deepEqual(A.escondidosDaArte(prods, { agora: AGORA, incluirOutros: true }),
     ["Bolo de pote", "Rondelli Brócolis - 700g", "Sofioli 4 Queijos - 700g"]);
   assert.deepEqual(A.escondidosDaArte(null), []);
+  // com id, para o botão Mostrar do Gerar cardápio
+  assert.deepEqual(A.escondidosDaArteItens([P("Rondelli Brócolis - 700g", 41, { id: "x1", visivel: false })], { agora: AGORA }),
+    [{ id: "x1", nome: "Rondelli Brócolis - 700g" }]);
   // controle: visível de novo, o Sofioli 4 queijos entra na arte
   const vis = montarCardapio(prods.map((p) => ({ ...p, visivel: true })), { agora: AGORA });
   assert.match(JSON.stringify(vis.principais.find((x) => x.chave === "sofioli")), /4 queijos/);

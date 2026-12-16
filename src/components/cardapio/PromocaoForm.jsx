@@ -507,16 +507,17 @@ export default function PromocaoForm({ painel, hojeISO, salvando, onSalvar, onSa
               <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn-ink">vence {venceLivre.ddmm}</span>
             )}
           </div>
-          <div>
+          {/* os dois textos abrem a edição: em 30 dias 15 unidades tocaram neles esperando editar (clique_sem_resposta, 16/12/2026) */}
+          <button type="button" onClick={abrirLivre} className="block w-full text-left">
             <p className="text-xs font-bold uppercase tracking-wide text-ink-3">O cliente lê no cardápio</p>
             {exibida
               ? <p className="mt-1 rounded-xl bg-brand-soft px-3 py-2 text-sm font-semibold text-brand-dark" data-promo-previa>{exibida}</p>
               : <p className="mt-1 rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn-ink" data-promo-sem-frase>Nada ainda. Para aparecer no cardápio, toque em Editar promoção e escreva uma frase curta (ex.: Combos a partir de R$ 69). O robô continua com o texto abaixo.</p>}
-          </div>
-          <div>
+          </button>
+          <button type="button" onClick={abrirLivre} className="block w-full text-left">
             <p className="text-xs font-bold uppercase tracking-wide text-ink-3">O robô oferece</p>
             <p className="mt-1 whitespace-pre-line text-sm text-ink">{textoRobo || "Nada: o robô não está oferecendo promoção."}</p>
-          </div>
+          </button>
           <div className="flex flex-col gap-2 sm:flex-row">
             <button type="button" className={`${BTN_SECUNDARIO} min-h-11`} onClick={abrirLivre}>
               <MaterialIcon icon="edit" size={18} aria-hidden="true" /> Editar promoção
@@ -761,7 +762,7 @@ export default function PromocaoForm({ painel, hojeISO, salvando, onSalvar, onSa
                   <PreviaCliente regra={regra} produtos={produtos} texto={texto} kitNoCardapio={!!painel?.kit_no_cardapio} />
                 </div>
                 <div>
-                  <p className={ROTULO_CAMPO}>Como o robô vai dizer <span className="font-normal text-ink-3">(prévia)</span></p>
+                  <p className={ROTULO_CAMPO}>Como o robô vai dizer <span className="font-normal text-ink-3">(prévia: muda sozinha com os produtos e o preço acima)</span></p>
                   <p className="rounded-2xl bg-surface-2 p-3 text-sm text-ink">{texto || (!regra.itens.length ? "Escolha os produtos para ver a frase." : regra.tipo === "brinde" ? "Escolha o brinde para ver a frase." : "Digite o preço do kit para ver a frase.")}</p>
                 </div>
               </div>

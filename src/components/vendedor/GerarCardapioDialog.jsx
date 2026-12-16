@@ -3,8 +3,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { getCardapioPainel, FranchiseConfiguration } from "@/entities/all";
-import { montarCardapio, dadosDoCardapio, escondidosDaArte } from "@/lib/cardapioArte";
+import { getCardapioPainel, FranchiseConfiguration, cardapioProdutosVisiveis } from "@/entities/all";
+import { montarCardapio, dadosDoCardapio, escondidosDaArteItens } from "@/lib/cardapioArte";
 import { gerarCardapioCanvas, canvasParaJpeg, baixarCardapioPdf } from "@/lib/cardapioArteDesenho";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { registrarEvento } from "@/lib/telemetria";
@@ -22,6 +22,7 @@ export default function GerarCardapioDialog({ open, onOpenChange, franchiseId, o
   const [previa, setPrevia] = useState("");
   const [ocupado, setOcupado] = useState("");
   const [cortados, setCortados] = useState(0);
+  const [mostrando, setMostrando] = useState(""); // id do produto que está voltando ao cardápio
   const dadosRef = useRef(null);
   const blobRef = useRef(null);
 
@@ -121,18 +122,48 @@ export default function GerarCardapioDialog({ open, onOpenChange, franchiseId, o
 
   const outros = base ? montarCardapio(base.painel.produtos).outros : 0;
   const total = dadosRef.current?.cardapio?.total;
-  // escondido no Cardápio digital some da arte também: dizer QUAL e levar direto ao "Mostrar" (Jaraguá, 13/11/2026)
-  const escondidos = base ? escondidosDaArte(base.painel.produtos, { incluirOutros }) : [];
+  // escondido no Cardápio digital some da arte também: dizer QUAL e mostrar ali mesmo (Jaraguá 13/11; Maíra 16/12/2026:
+  // o link para a lista levou a 4 "mostrar" em 11 toques). Mostrar volta o produto ao cardápio digital e à arte.
+  const escondidos = base ? escondidosDaArteItens(base.painel.produtos, { incluirOutros }) : [];
+  const mostrar = async (item) => {
+    if (mostrando) return;
+    setMostrando(item.id);
+    try {
+      await cardapioProdutosVisiveis(franchiseId, [item.id], true);
+      registrarEvento("cardapio_arte_mostrar", { detalhe: item.nome });
+      setBase((b) => b && ({ ...b, painel: { ...b.painel,
+        produtos: (b.painel.produtos || []).map((p) => (p.id === item.id ? { ...p, visivel: true } : p)) } }));
+    } catch (e) {
+      toast.error(safeErrorMessage(e, "Não deu para mostrar o produto. Tente de novo."));
+    } finally {
+      setMostrando("");
+    }
+  };
   const avisoEscondidos = escondidos.length > 0 && (
     <div className="text-xs text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2 space-y-1">
       <p>
-        {escondidos.length === 1 ? "Ficou de fora porque está escondido" : `${escondidos.length} produtos ficaram de fora porque estão escondidos`} no
-        Cardápio digital: {escondidos.slice(0, 5).join(", ")}{escondidos.length > 5 ? ` e mais ${escondidos.length - 5}` : ""}.
+        {escondidos.length === 1 ? "Ficou de fora porque você escondeu no Cardápio digital." : `${escondidos.length} produtos ficaram de fora porque você escondeu no Cardápio digital.`}
       </p>
-      <Link to="/CardapioDigital?produtos=escondidos&bloco=produtos" className="inline-flex min-h-10 items-center font-semibold text-brand-dark hover:underline"
-        onClick={() => registrarEvento("cardapio_arte_ver_escondidos", { detalhe: String(escondidos.length) })}>
-        Mostrar no cardápio →
-      </Link>
+      <ul className="divide-y divide-brand-gold/20">
+        {escondidos.slice(0, 5).map((item) => (
+          <li key={item.id || item.nome} className="flex items-center gap-2 py-0.5">
+            <span className="min-w-0 flex-1 truncate text-ink-2">{item.nome}</span>
+            {item.id && (
+              <button type="button" onClick={() => mostrar(item)} disabled={Boolean(mostrando)}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 font-semibold text-brand-dark hover:bg-brand-gold/20 disabled:opacity-60">
+                <MaterialIcon icon={mostrando === item.id ? "hourglass_empty" : "visibility"} size={16} />
+                Mostrar
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {(escondidos.length > 5 || escondidos.some((item) => !item.id)) && (
+        <Link to="/CardapioDigital?produtos=escondidos&bloco=produtos" className="inline-flex min-h-10 items-center font-semibold text-brand-dark hover:underline"
+          onClick={() => registrarEvento("cardapio_arte_ver_escondidos", { detalhe: String(escondidos.length) })}>
+          {escondidos.length > 5 ? `Ver os outros ${escondidos.length - 5} no cardápio →` : "Mostrar no cardápio →"}
+        </Link>
+      )}
     </div>
   );
 
