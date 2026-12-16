@@ -227,7 +227,9 @@ async function anuncioDoMes(sb: SupabaseClient, evo: string, args: any) {
     sb.rpc("get_bi_trafego_admin", { p_month: m.chave }),
   ]);
   const a: any = attr.status === "fulfilled" && !attr.value.error ? (attr.value.data?.[0] ?? null) : null;
-  const f: any = funil.status === "fulfilled" && !funil.value.error ? funil.value.data : null;
+  // get_franchise_funnel_stats devolve TABELA (lista de 1 linha), como no front (`data?.[0]`, entities/all.js).
+  // Até 16/12/2026 lia-se a lista como objeto: a linha "O robô atendeu" nunca chegava à Nonna (achado no teste do Celso).
+  const f: any = funil.status === "fulfilled" && !funil.value.error ? (funil.value.data?.[0] ?? null) : null;
   const b: any = bi.status === "fulfilled" && !bi.value.error ? bi.value.data : null;
   if (bi.status === "rejected" || bi.value.error) console.error("bi_trafego", bi.status === "rejected" ? bi.reason : bi.value.error?.message);
   // Mesmas linhas e mesmos textos de `resumoEquipeDigital` (src/lib/pagamentos.js).
