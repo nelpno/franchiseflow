@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { Sale, SaleItem, Contact, AuditLog, FranchiseConfiguration, ClienteCreditoSaldo } from "@/entities/all";
+import { Sale, SaleItem, Contact, AuditLog, FranchiseConfiguration, ClienteCreditoSaldo, ProdutoCodigoBarras } from "@/entities/all";
+import { ehCodigoBarras, acharPorCodigo, somarBipado } from "@/lib/codigoBarras";
 import { supabase } from "@/api/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -111,9 +112,12 @@ async function withRetry(fn, { maxRetries = 2, baseDelay = 2000 } = {}) {
   throw lastError;
 }
 
-function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar produto...", inputId }) {
+function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar produto...", inputId, onCodigo }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  // Depois de bipar, a lista fica escondida enquanto só chegam números (o próximo bip),
+  // senão ela cobre o carrinho. Toque no campo ou letra digitada mostra de novo.
+  const [aposBip, setAposBip] = useState(false);
   const ref = useRef(null);
   const inputRef = useRef(null);
 
@@ -147,7 +151,7 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
     <div className="relative" ref={ref}>
       <div
         className="flex items-center bg-white border border-input rounded-md cursor-text"
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); setAposBip(false); }}
       >
         <Input
           ref={inputRef}
@@ -162,6 +166,15 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
             setQuery("");
           }}
           onKeyDown={(e) => {
+            // Leitor de código de barras digita como teclado e manda Enter (pedido de Embu, 16/12/2026).
+            // Sem o preventDefault o Enter enviaria o formulário da venda.
+            if (e.key === "Enter" && onCodigo && ehCodigoBarras(query)) {
+              e.preventDefault();
+              onCodigo(query.trim());
+              setQuery("");
+              setAposBip(true);
+              return;
+            }
             if (e.key === "Tab" && open && filtered.length > 0) {
               e.preventDefault();
               onSelect(filtered[0].id);
@@ -175,12 +188,12 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
               }
             }
           }}
-          placeholder={placeholder}
+          placeholder={(open && selectedProduct?.product_name) || placeholder}
           className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
         />
         <MaterialIcon icon="search" size={18} className="text-ink-2/50 mr-2 shrink-0" />
       </div>
-      {open && filtered.length > 0 && (
+      {open && filtered.length > 0 && !(aposBip && /^[0-9]*$/.test(query)) && (
         <div className="absolute z-50 mt-1 w-full min-w-fit bg-white border border-ink-shadow/10 rounded-xl shadow-lg max-h-48 overflow-y-auto">
           {filtered.map((p) => (
             <button
@@ -997,6 +1010,44 @@ export default function SaleForm({
     try { registrarEvento(novosItens ? "venda_kit" : "venda_kit_so_desconto"); } catch { /* telemetria */ }
   };
 
+  // Código de barras: o mapa EAN -> nome é da rede (produto_codigo_barras, só produtos da fábrica).
+  const [nomePorCodigo, setNomePorCodigo] = useState(null);
+  const carregandoCodigosRef = useRef(null);
+  const carregarCodigos = async () => {
+    if (nomePorCodigo) return nomePorCodigo;
+    if (!carregandoCodigosRef.current) {
+      carregandoCodigosRef.current = ProdutoCodigoBarras.list("ean", 500, { columns: "ean, product_name" })
+        .then((linhas) => {
+          const mapa = Object.fromEntries((linhas || []).map((l) => [l.ean, l.product_name]));
+          setNomePorCodigo(mapa);
+          return mapa;
+        })
+        .catch((err) => { carregandoCodigosRef.current = null; throw err; });
+    }
+    return carregandoCodigosRef.current;
+  };
+  const handleCodigoBarras = async (codigo) => {
+    let mapa;
+    try {
+      mapa = await carregarCodigos();
+    } catch {
+      toast.error("Não deu para ler o código agora. Busque o produto pelo nome.");
+      return;
+    }
+    const r = acharPorCodigo(codigo, mapa, inventoryItems);
+    if (r.produto) {
+      setItems((prev) => somarBipado(prev, r.produto));
+      toast.success(`+1 ${r.produto.product_name}`);
+      try { registrarEvento("venda_bipada"); } catch { /* telemetria */ }
+    } else if (r.erro === "fora_da_unidade") {
+      toast.error(`${r.nome} não está no seu estoque. Mostre o produto em Estoque e tente de novo.`);
+      try { registrarEvento("venda_bipada_fora"); } catch { /* telemetria */ }
+    } else {
+      toast.error(`Código ${codigo} não cadastrado. Busque o produto pelo nome.`);
+      try { registrarEvento("venda_bipada_sem_codigo", { detalhe: codigo }); } catch { /* telemetria */ }
+    }
+  };
+
   const handleRemoveItem = (index) => {
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
@@ -1753,6 +1804,7 @@ export default function SaleForm({
                 products={availableProducts(item.inventory_item_id)}
                 selectedId={item.inventory_item_id}
                 onSelect={(v) => handleItemChange(index, "inventory_item_id", v)}
+                onCodigo={handleCodigoBarras}
                 placeholder="Buscar produto..."
               />
             </div>

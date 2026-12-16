@@ -266,6 +266,7 @@ export const Contact = createEntity('contacts');
 export const Notification = createEntity('notifications');
 export const FranchiseInvite = createEntity('franchise_invites');
 export const SaleItem = createEntity('sale_items');
+export const ProdutoCodigoBarras = createEntity('produto_codigo_barras');
 export const Expense = createEntity('expenses');
 // Dinheiro do dono (08/12/2026): aporte e retirada, fora do Sobrou (lib/donoMovimentos.js).
 export const DonoMovimento = createEntity('dono_movimentos');
