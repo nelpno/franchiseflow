@@ -38,7 +38,7 @@ export const FERRAMENTAS = [
   },
   {
     type: "function", name: "anuncio_do_mes", strict: true,
-    description: "Resumo do anúncio da unidade no mês, igual ao quadro \"Resumo do mês\" de Mais › Marketing: verba, vendas de quem chegou pelo anúncio, clientes novos e pessoas atendidas pelo robô.",
+    description: "Resumo do anúncio da unidade no mês, igual ao quadro \"Resumo do mês\" de Mais › Marketing: verba, vendas de quem chegou pelo anúncio, clientes novos e pessoas atendidas pelo robô. Para a equipe Maxi, também o gasto em R$ e os custos (campo so_equipe_maxi).",
     parameters: { type: "object", properties: { mes: MES }, required: ["mes"], additionalProperties: false },
   },
 ];
@@ -219,12 +219,17 @@ async function estoque(sb: SupabaseClient, evo: string, args: any) {
 async function anuncioDoMes(sb: SupabaseClient, evo: string, args: any) {
   const m = resolverMes(args?.mes);
   if (!m) return { erro: "Só consigo ver os últimos 12 meses." };
-  const [attr, funil] = await Promise.allSettled([
+  const [attr, funil, bi] = await Promise.allSettled([
     sb.rpc("get_marketing_attribution", { p_month: m.chave, p_franchise_id: evo }),
     sb.rpc("get_franchise_funnel_stats", { p_franchise_id: evo, p_start: m.inicio, p_end: m.ate }),
+    // Gasto em R$ só para a equipe (Nelson, 16/12/2026). A RPC é a do BI de tráfego: definer que devolve null para
+    // quem não é admin/gerente (is_admin_or_manager), então para a franqueada nada de custo chega ao modelo.
+    sb.rpc("get_bi_trafego_admin", { p_month: m.chave }),
   ]);
   const a: any = attr.status === "fulfilled" && !attr.value.error ? (attr.value.data?.[0] ?? null) : null;
   const f: any = funil.status === "fulfilled" && !funil.value.error ? funil.value.data : null;
+  const b: any = bi.status === "fulfilled" && !bi.value.error ? bi.value.data : null;
+  if (bi.status === "rejected" || bi.value.error) console.error("bi_trafego", bi.status === "rejected" ? bi.reason : bi.value.error?.message);
   // Mesmas linhas e mesmos textos de `resumoEquipeDigital` (src/lib/pagamentos.js).
   const linhas: string[] = [];
   if (a && num(a.verba_bruta) > 0) linhas.push(`Anúncio no ar com ${brlInteiro(num(a.verba_bruta))} de verba`);
@@ -234,12 +239,38 @@ async function anuncioDoMes(sb: SupabaseClient, evo: string, args: any) {
     const r = num(f.reached), conv = num(f.converted);
     linhas.push(`O robô atendeu ${r} ${r === 1 ? "pessoa" : "pessoas"}${conv > 0 ? `; ${conv} ${conv === 1 ? "comprou" : "compraram"}` : ""}`);
   }
-  if (!a && !f) return { erro: "Não consegui ler o resumo do anúncio agora." };
+  if (!a && !f && !b) return { erro: "Não consegui ler o resumo do anúncio agora." };
+  const equipe = b?.periodo ? custosParaEquipe(b, evo) : null;
   return {
     mes: m.nome, periodo: m.atual ? `até hoje (${dataBR(m.ate)})` : "mês inteiro",
     linhas: linhas.length ? linhas : ["Sem números de anúncio neste mês."],
     onde_ver: "Mais › Marketing, quadro \"Resumo do mês\" (tem o botão Baixar em PDF)",
-    nao_mostrar: "gasto do anúncio em R$ e custo por conversa: a tela não mostra; se perguntarem, diga que o que vale é a venda que o anúncio trouxe e indique Falar com a Maxi",
+    ...(equipe
+      ? { so_equipe_maxi: equipe }
+      : { nao_mostrar: "gasto do anúncio em R$ e custo por conversa: a tela não mostra; se perguntarem, diga que o que vale é a venda que o anúncio trouxe e indique Falar com a Maxi" }),
+  };
+}
+
+// Custos do anúncio da unidade pelo BI de tráfego (mesmas regras da rotina gestor-trafego): o período acaba 8 dias
+// antes de hoje porque o comprador conta em até 7 dias depois da conversa.
+// deno-lint-ignore no-explicit-any
+function custosParaEquipe(b: any, evo: string) {
+  const p = b.periodo;
+  if (p.vazio) return { aviso: "Os custos do anúncio deste mês só aparecem a partir do dia 9: o comprador conta em até 7 dias depois da conversa." };
+  const periodo = `de ${dataBR(p.ini)} a ${dataBR(p.ate)}${p.parcial ? " (os últimos 7 dias ficam de fora: quem conversou ainda pode comprar)" : ""}`;
+  // deno-lint-ignore no-explicit-any
+  const u: any = (b.unidades || []).find((x: any) => x.franchise_id === evo);
+  if (!u) return { periodo, aviso: "Nenhum gasto de anúncio nem contato vindo de anúncio registrado para esta unidade no período." };
+  const gasto = num(u.gasto), conversas = num(u.conversas), compradores = num(u.compradores);
+  return {
+    periodo,
+    gasto: brl(gasto),
+    conversas,
+    custo_por_conversa: conversas ? brl(gasto / conversas) : null,
+    compradores_em_ate_7_dias: compradores,
+    custo_por_comprador: compradores ? brl(gasto / compradores) : null,
+    venda_desses_compradores: brl(num(u.rec7)),
+    como_ler: "O que decide é o custo por comprador; custo por conversa é só alarme. Em dezembro o leilão encarece. O período deste gasto não é o da verba do mês: não compare os dois.",
   };
 }
 
