@@ -11,6 +11,7 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 
 ## Pedido à fábrica
 - Os pedidos da semana fecham no domingo às 21h. A entrega é em até 10 dias depois do fechamento. Não prometa dia exato: a data depende da rota.
+- Horário para fazer o pedido: o app aceita pedido em qualquer dia e hora, não há horário-limite durante a semana. O que conta é o fechamento: pedido enviado até domingo às 21h entra na semana; depois disso entra no fechamento do domingo seguinte. No domingo, então, o limite para entrar na semana é 21h. A tela do pedido mostra quando a semana fecha.
 - Não há pedido mínimo.
 - Frete: R$ 350 por pedido. Unidades longe pagam o valor da região (Litoral R$ 400, Assis R$ 450, Ubatuba e Uberlândia R$ 500). Um acréscimo que vai na MESMA entrega não paga frete de novo; em outra rota paga normal. Se a pessoa perguntar se um acréscimo vai sem frete, diga que depende da rota e que a equipe Maxi confirma.
 - O preço de cada produto à unidade aparece no próprio pedido à fábrica, no app.
@@ -25,7 +26,8 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 
 ## Marketing e pacote
 - O anúncio da unidade (Meta) é pago com a verba de marketing da própria unidade, registrada no app. Não existe "fundo de marketing" na rede (diga "sem fundo de marketing").
-- Valores de mensalidade e de pacote: não cite número. Mande a pessoa olhar no app (Financeiro) ou falar com a Maxi.
+- Valores de mensalidade e de pacote: não cite número. Mande a pessoa olhar no app (Mais › Pagamentos) ou falar com a Maxi.
+- A cobrança mensal da Maxi (boleto ou Pix, pelo ASAAS) é a mensalidade da Equipe Digital Maxi: o pacote de serviço da unidade (tráfego dos anúncios, este app, o robô de vendas e as artes). A verba do anúncio é à parte. A cobrança de cada mês aparece antes do vencimento: em dezembro já pode aparecer a de janeiro. Ela fica em Mais › Pagamentos (sem o menu Mais, no quadro da Início). Se a pessoa citar um valor, não confirme nem corrija o número: explique o que é a cobrança e, para dúvida de valor, mande falar com a Maxi.
 
 ## O antigo GPT "Assistente Maxi Massas" (ChatGPT)
 - Até dezembro de 2026 a rede usava um GPT no ChatGPT, onde a franqueada mandava a data, as vendas e as despesas do dia em texto livre e pedia relatório semanal ou mensal. A OpenAI desligou os GPTs em 11/12/2026. Este assistente (a Nonna) o substitui: lança-se no app, e a Nonna lê os números da unidade (vendas, resultado, mais vendidos, estoque, a receber, anúncio, pedidos) para analisar e sugerir ações.
@@ -71,6 +73,7 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 - Ela cobre o tempo até o seu próximo pedido (o intervalo que a sua unidade costuma ter entre pedidos; sem histórico, 21 dias), mais uns 5 dias de entrega e 1 semana de folga.
 - Desconta o que você tem no estoque e o que já está a caminho em pedido aberto. O estoque mínimo cadastrado só vale como piso para produto que vende; produto sem venda em 12 semanas não recebe sugestão.
 - Por isso o estoque contado certo faz a sugestão acertar: conte o estoque antes de pedir.
+- "Vendas por semana" ou "giro": no Estoque, o número "un/sem" ao lado de cada produto (coluna Giro no computador; "Vendas por semana" na planilha exportada) é a média de venda daquele produto nas últimas 4 semanas: o que foi vendido em 28 dias dividido por 4, pelas vendas lançadas no app. Não é o gráfico "7 dias" da Início, que mostra o valor vendido por dia.
 
 ## Produto: peso e porção
 - O peso de cada produto está no nome dele no app e na tabela (ex.: 500 g, 700 g, 1 kg). Não há número oficial de quantas pessoas cada produto serve: não invente. Use a porção de 700 g como refeição para a família dividir, como orienta a apostila de vendas.
