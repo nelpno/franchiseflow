@@ -35,7 +35,19 @@ const ESFORCO = Deno.env.get("ASSISTENTE_ESFORCO") || "low";
 // Sem teto desde 16/12/2026 (Nelson: "não deixa teto, estamos na fase de aperfeiçoar"). Voltar = secret
 // ASSISTENTE_TETO_USD com o valor em US$ por dia na rede (era 3), sem mexer no código.
 const TETO_DIARIO_USD = Number(Deno.env.get("ASSISTENTE_TETO_USD") || 0);
-const LIMITE_POR_PESSOA = 40; // perguntas por dia: uma pessoa não esgota o teto da rede
+// Limites só contra uso ANORMAL (Nelson, 16/12/2026: "tira o limite de 40, deixa apenas limites que evitem qualquer
+// coisa anormal e brechas"). Ninguém chega perto disso usando de verdade: maior uso de franqueada medido foi 40 numa
+// hora, e era a conta de teste rodando o eval (que espera 5,5 s entre perguntas para caber nos 12/min). A equipe tem
+// limites altos só contra laço ou token vazado. Conta e reserva atômica no banco (`assistente_reservar`, trava por
+// usuário): disparar muitas chamadas juntas não fura o limite.
+const LIMITES = { andamento: 2, minuto: 12, hora: 150, dia: 400 };
+const LIMITES_EQUIPE = { andamento: 6, minuto: 40, hora: 600, dia: 3000 };
+const MSG_LIMITE: Record<string, string> = {
+  andamento: "Espere a resposta anterior chegar e pergunte de novo.",
+  minuto: "Muitas perguntas seguidas. Espere um minuto e pergunte de novo.",
+  hora: "Muitas perguntas na última hora. Espere um pouco e pergunte de novo. Se for urgente, toque em Falar com a Maxi.",
+  dia: "Você passou do uso normal de hoje. Amanhã volta ao normal. Se for urgente, toque em Falar com a Maxi.",
+};
 // Cache de 12 h (16/12/2026): pergunta espaçada perdia o cache de 30 min e cada uma custava ~US$ 0,05 (base de
 // 28 mil tokens). Com 12 h a base é escrita ~2 vezes por dia a 2,5× e o resto lê a 0,1×.
 const CACHE_TTL = Deno.env.get("ASSISTENTE_CACHE_TTL") === "30m" ? "30m" : "12h";
@@ -206,13 +218,32 @@ Deno.serve(async (req) => {
   const tela = typeof corpo.tela === "string" ? corpo.tela.replace(/[^\p{L}\p{N} ›/-]/gu, "").trim().slice(0, 40) : "";
 
   const t0 = Date.now();
+  // Conta sem perfil no app não usa (defesa a mais: o cadastro aberto está desligado e hoje não há usuário sem perfil).
+  const { data: perfil } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (!perfil?.role) return json({ error: "Sua conta ainda não está liberada no app. Toque em Falar com a Maxi." }, 403);
+  const equipe = ["admin", "manager"].includes(perfil.role);
+  const L = equipe ? LIMITES_EQUIPE : LIMITES;
+  // Teto da rede (desligado por padrão) antes da reserva: pedido recusado por teto não gasta vaga dos limites.
+  if (TETO_DIARIO_USD > 0) {
+    const { data: gasto, error: eGasto } = await sb.rpc("assistente_gasto_hoje");
+    if (eGasto) { console.error("teto", eGasto.message); return json({ error: "O assistente está indisponível no momento." }, 503); }
+    if (Number(gasto || 0) >= TETO_DIARIO_USD) {
+      return json({ error: "O assistente atingiu o limite de hoje e volta amanhã. Se for urgente, toque em Falar com a Maxi." }, 429);
+    }
+  }
+  // Reserva a pergunta (linha em assistente_log com erro "em andamento") e confere os limites na mesma transação.
+  const { data: reserva, error: eReserva } = await admin.rpc("assistente_reservar", {
+    p_user: user.id, p_evo: evo, p_pergunta: corta(pergunta, 2000), p_modelo: MODELO,
+    p_max_andamento: L.andamento, p_max_minuto: L.minuto, p_max_hora: L.hora, p_max_dia: L.dia,
+  });
+  if (eReserva || !reserva) { console.error("reserva", eReserva?.message); return json({ error: "O assistente está indisponível no momento." }, 503); }
+  if (!reserva.ok) return json({ error: MSG_LIMITE[reserva.motivo] || MSG_LIMITE.minuto }, 429);
+  const logId: string = reserva.id;
+  // Completa a linha reservada (resposta, custo, ferramentas ou erro).
   // deno-lint-ignore no-explicit-any
   const grava = async (d: Record<string, any>): Promise<string | null> => {
     const uso: Uso = d.uso || { entrada: 0, cache: 0, saida: 0 };
-    const { data, error } = await admin.from("assistente_log").insert({
-      user_id: user.id,
-      franchise_evo: evo,
-      pergunta: corta(pergunta, 2000),
+    const { error } = await admin.from("assistente_log").update({
       resposta: d.resposta ? corta(d.resposta, 8000) : null,
       guias: d.guias || [],
       modelo: MODELO,
@@ -223,29 +254,10 @@ Deno.serve(async (req) => {
       ms: Date.now() - t0,
       ferramentas: d.ferramentas || [],
       erro: d.erro ? corta(d.erro, 500) : null,
-    }).select("id").single();
+    }).eq("id", logId);
     if (error) { console.error("log", error.message); return null; }
-    return data?.id ?? null;
+    return logId;
   };
-
-  if (TETO_DIARIO_USD > 0) {
-    const { data: gasto, error: eGasto } = await sb.rpc("assistente_gasto_hoje");
-    if (eGasto) { console.error("teto", eGasto.message); return json({ error: "O assistente está indisponível no momento." }, 503); }
-    if (Number(gasto || 0) >= TETO_DIARIO_USD) {
-      await grava({ erro: "teto diário atingido" });
-      return json({ error: "O assistente atingiu o limite de hoje e volta amanhã. Se for urgente, toque em Falar com a Maxi." }, 429);
-    }
-  }
-  const inicioDiaBRT = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())}T00:00:00-03:00`).toISOString();
-  const { count: hojeDela } = await admin.from("assistente_log").select("id", { count: "exact", head: true })
-    .eq("user_id", user.id).gte("created_at", inicioDiaBRT);
-  // A equipe Maxi (admin/gerente) testa muito: fora do limite por pessoa (o teto da rede continua valendo).
-  const { data: papel } = (hojeDela || 0) >= LIMITE_POR_PESSOA
-    ? await admin.from("profiles").select("role").eq("id", user.id).maybeSingle()
-    : { data: null };
-  if ((hojeDela || 0) >= LIMITE_POR_PESSOA && !["admin", "manager"].includes(papel?.role)) {
-    return json({ error: "Você chegou ao limite de perguntas de hoje. Amanhã tem mais! Se for urgente, toque em Falar com a Maxi." }, 429);
-  }
 
   // Data e hora só na última mensagem (o prefixo fixo fica no cache).
   const input = historico.map((m: { role: string; content: string }, i: number) =>
