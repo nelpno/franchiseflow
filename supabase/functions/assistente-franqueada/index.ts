@@ -20,7 +20,7 @@ const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY_ASSESSOR") || "";
 
-// US$ por 1 milhão de tokens: [entrada, entrada em cache, saída]
+// US$ por 1 milhão de tokens: [entrada, entrada em cache, saída]. Escrita no cache = entrada × 1,25 (30 min) ou × 2,5 (12 h).
 const PRECOS: Record<string, [number, number, number]> = {
   "gpt-6.2-sol": [2, 0.1, 10],
   "gpt-6.1-sol": [2, 0.1, 10],
@@ -30,6 +30,10 @@ const PRECOS: Record<string, [number, number, number]> = {
 const MODELO = PRECOS[Deno.env.get("ASSISTENTE_MODELO") || ""] ? Deno.env.get("ASSISTENTE_MODELO")! : "gpt-6.2-sol";
 const ESFORCO = Deno.env.get("ASSISTENTE_ESFORCO") || "low";
 const TETO_DIARIO_USD = 3;
+const LIMITE_POR_PESSOA = 40; // perguntas por dia: uma pessoa não esgota o teto da rede
+// Cache de 12 h (16/12/2026): pergunta espaçada perdia o cache de 30 min e cada uma custava ~US$ 0,05 (base de
+// 28 mil tokens). Com 12 h a base é escrita ~2 vezes por dia a 2,5× e o resto lê a 0,1×.
+const CACHE_TTL = Deno.env.get("ASSISTENTE_CACHE_TTL") === "30m" ? "30m" : "12h";
 const MAX_HISTORICO = 12;
 const MAX_MSG = 2000;
 const EVO = /^[a-z0-9_-]{3,60}$/i;
@@ -63,11 +67,17 @@ O QUE NUNCA FAZER
 BASE
 ${CONHECIMENTO}`;
 
-type Uso = { entrada: number; cache: number; saida: number };
+type Uso = { entrada: number; cache: number; saida: number; escrita12h?: number; escrita30m?: number };
 const custoUsd = (u: Uso) => {
   const [pe, pc, ps] = PRECOS[MODELO];
-  return ((u.entrada - u.cache) * pe + u.cache * pc + u.saida * ps) / 1e6;
+  const e12 = u.escrita12h || 0, e30 = u.escrita30m || 0;
+  const normal = Math.max(0, u.entrada - u.cache - e12 - e30);
+  return (normal * pe + e30 * pe * 1.25 + e12 * pe * 2.5 + u.cache * pc + u.saida * ps) / 1e6;
 };
+const somaUso = (a: Uso, b: Uso): Uso => ({
+  entrada: a.entrada + b.entrada, cache: a.cache + b.cache, saida: a.saida + b.saida,
+  escrita12h: (a.escrita12h || 0) + (b.escrita12h || 0), escrita30m: (a.escrita30m || 0) + (b.escrita30m || 0),
+});
 
 function agoraBRT() {
   const f = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -87,6 +97,7 @@ async function perguntar(input: any[]): Promise<{ texto: string; uso: Uso }> {
       reasoning: { effort: ESFORCO },
       store: false,
       prompt_cache_key: "assistente-franqueada-v2",
+      prompt_cache_options: { ttl: CACHE_TTL },
       max_output_tokens: 2000,
     }),
     signal: AbortSignal.timeout(60_000),
@@ -99,9 +110,14 @@ async function perguntar(input: any[]): Promise<{ texto: string; uso: Uso }> {
     // deno-lint-ignore no-explicit-any
     .flatMap((o: any) => o.content || []).filter((c: any) => c.type === "output_text").map((c: any) => c.text).join("\n").trim();
   const u = r.usage || {};
+  const det = u.input_tokens_details || {};
   return {
     texto,
-    uso: { entrada: u.input_tokens || 0, cache: u.input_tokens_details?.cached_tokens || 0, saida: u.output_tokens || 0 },
+    uso: {
+      entrada: u.input_tokens || 0, cache: det.cached_tokens || 0, saida: u.output_tokens || 0,
+      escrita12h: det.cache_write_tokens_details?.ttl_12h_tokens || 0,
+      escrita30m: det.cache_write_tokens_details?.ttl_30m_tokens ?? Math.max(0, (det.cache_write_tokens || 0) - (det.cache_write_tokens_details?.ttl_12h_tokens || 0)),
+    },
   };
 }
 
@@ -180,6 +196,12 @@ Deno.serve(async (req) => {
     await grava({ erro: "teto diário atingido" });
     return json({ error: "O assistente atingiu o limite de hoje e volta amanhã. Se for urgente, toque em Falar com a Maxi." }, 429);
   }
+  const inicioDiaBRT = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())}T00:00:00-03:00`).toISOString();
+  const { count: hojeDela } = await admin.from("assistente_log").select("id", { count: "exact", head: true })
+    .eq("user_id", user.id).gte("created_at", inicioDiaBRT);
+  if ((hojeDela || 0) >= LIMITE_POR_PESSOA) {
+    return json({ error: "Você chegou ao limite de perguntas de hoje. Amanhã tem mais! Se for urgente, toque em Falar com a Maxi." }, 429);
+  }
 
   // Data e hora só na última mensagem (o prefixo fixo fica no cache).
   const input = historico.map((m: { role: string; content: string }, i: number) =>
@@ -189,8 +211,9 @@ Deno.serve(async (req) => {
     let r = await perguntar(input);
     let custo = custoUsd(r.uso);
     if (!r.texto) { // resposta vazia acontece em ~2% dos turnos: tenta mais uma vez
-      r = await perguntar(input);
-      custo += custoUsd(r.uso);
+      const r2 = await perguntar(input);
+      custo += custoUsd(r2.uso);
+      r = { texto: r2.texto, uso: somaUso(r.uso, r2.uso) };
     }
     if (!r.texto) throw new Error("resposta vazia");
     const { limpo, guias } = separarGuias(r.texto);
