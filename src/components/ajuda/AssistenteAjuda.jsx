@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import MarkdownSimples from "@/components/customer-success/MarkdownSimples";
-import { acharGuia } from "@/lib/guiasAjuda";
+import { acharGuia, ehEquipe } from "@/lib/guiasAjuda";
 import { registrarEvento } from "@/lib/telemetria";
+import { listarFranquias } from "@/lib/franchisesCache";
+import { nomeDaUnidade } from "@/lib/franchiseUtils";
+import SeletorUnidadeNonna, { unidadeDaUrl } from "@/components/ajuda/SeletorUnidadeNonna";
 
 // Nonna, a assistente da franqueada (15/12/2026; nome em 16/12): substitui o GPT "Assistente Maxi Massas" do ChatGPT.
 // Edge `assistente-franqueada` (base = guias da Ajuda + perguntas frequentes + regras da rede + apostilas; ferramentas
@@ -16,11 +20,20 @@ import { registrarEvento } from "@/lib/telemetria";
 // "reduzir movimento"), copiar, 👍/👎, tentar de novo, caixa que cresce e botão redondo de enviar.
 const chaveDe = (userId, evo) => `assistente-ajuda-v1:${userId || "-"}:${evo || "-"}`;
 const EVENTO_CONVERSA = "nonna-conversa";
+const EVENTO_UNIDADE = "nonna-unidade-equipe";
+const chaveUnidadeEquipe = (userId) => `nonna-unidade-equipe:${userId || "-"}`;
 const SUGESTOES = [
   { icone: "point_of_sale", texto: "Quanto eu vendi este mês?" },
   { icone: "trending_up", texto: "Faz uma análise do meu mês" },
   { icone: "inventory_2", texto: "O que está acabando no estoque?" },
   { icone: "local_shipping", texto: "Até quando posso fazer o pedido da semana?" },
+];
+// Equipe (admin/manager): pergunta pela unidade escolhida no seletor da conversa. Todas precisam de unidade.
+const SUGESTOES_EQUIPE = [
+  { icone: "trending_up", texto: "Faz uma análise do mês desta unidade" },
+  { icone: "point_of_sale", texto: "Quanto esta unidade vendeu este mês?" },
+  { icone: "inventory_2", texto: "O que está acabando no estoque dela?" },
+  { icone: "local_shipping", texto: "Quais foram os últimos pedidos dela à fábrica?" },
 ];
 const ESPERA = [
   [0, "Pensando"],
@@ -171,8 +184,21 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
   const gaveta = variante === "gaveta";
   const origem = useRef(Math.random().toString(36).slice(2)); // ignora o próprio aviso de conversa mudada
   const { user, selectedFranchise } = useAuth();
+  const location = useLocation();
+  // Equipe Maxi: não tem o seletor do topo; escolhe a unidade aqui (SeletorUnidadeNonna). A franqueada segue com a
+  // unidade do topo. A escolha fica no sessionStorage e vale para o cartão e a gaveta (EVENTO_UNIDADE).
+  const equipe = ehEquipe(role);
+  const evoDaTela = equipe ? unidadeDaUrl(location) : null;
+  const [evoEquipe, setEvoEquipe] = useState(() => {
+    if (!equipe) return null;
+    try { return evoDaTela || sessionStorage.getItem(chaveUnidadeEquipe(user?.id)) || null; } catch { return evoDaTela; }
+  });
+  const [franquias, setFranquias] = useState([]);
+  const [seletorAberto, setSeletorAberto] = useState(false);
+  const [perguntaEspera, setPerguntaEspera] = useState(null); // sugestão tocada antes de escolher a unidade
+  const evo = equipe ? evoEquipe : selectedFranchise?.evolution_instance_id || null;
   // Conversa por usuário e por unidade: outra pessoa na mesma aba, ou a troca de unidade, não herda o histórico.
-  const chave = chaveDe(user?.id, selectedFranchise?.evolution_instance_id);
+  const chave = chaveDe(user?.id, evo);
   const [msgs, setMsgs] = useState(() => lerConversa(chave));
   const chaveAtual = useRef(chave);
   const [texto, setTexto] = useState("");
@@ -182,6 +208,32 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
   const caixaRef = useRef(null);
   const colado = useRef(true); // a pessoa está no fim da conversa? (se subiu para ler, não puxa para baixo)
   const alvoTopo = useRef(null); // resposta nova: rolar só até a pergunta dela chegar ao topo
+
+  const escolherUnidade = useCallback((novo) => {
+    setEvoEquipe(novo);
+    try {
+      sessionStorage.setItem(chaveUnidadeEquipe(user?.id), novo);
+      window.dispatchEvent(new CustomEvent(EVENTO_UNIDADE, { detail: { evo: novo, origem: origem.current } }));
+    } catch { /* sem storage */ }
+  }, [user?.id]);
+  useEffect(() => {
+    if (!equipe) return undefined;
+    let vivo = true;
+    listarFranquias().then((l) => { if (vivo) setFranquias(l || []); }).catch(() => { /* seletor mostra "Carregando" */ });
+    const ouvir = (e) => { if (e.detail?.origem !== origem.current && e.detail?.evo) setEvoEquipe(e.detail.evo); };
+    window.addEventListener(EVENTO_UNIDADE, ouvir);
+    return () => { vivo = false; window.removeEventListener(EVENTO_UNIDADE, ouvir); };
+  }, [equipe]);
+  // Unidade guardada (ou vinda da URL) que não está na lista de quem pergunta: descarta, para não mandar à Edge um
+  // evo que só volta "não está entre as suas" com o seletor dizendo "Escolher unidade".
+  useEffect(() => {
+    if (!franquias.length || !evoEquipe || franquias.some((f) => f.evolution_instance_id === evoEquipe)) return;
+    setEvoEquipe(null);
+    try { sessionStorage.removeItem(chaveUnidadeEquipe(user?.id)); } catch { /* sem storage */ }
+  }, [franquias, evoEquipe, user?.id]);
+  // Abriu a Ficha (ou o Mural/Financeiro de uma unidade): a Nonna passa a falar dela, e ela fica guardada para as
+  // outras telas (também quando já veio da URL no primeiro desenho).
+  useEffect(() => { if (evoDaTela) escolherUnidade(evoDaTela); }, [evoDaTela]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (chaveAtual.current === chave) return;
@@ -263,6 +315,17 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
     const p = String(pergunta || "").trim();
     if (!p || pendente) return;
     const novas = [...base, { role: "user", content: p }];
+    const chaveDoEnvio = chaveAtual.current;
+    // A equipe pode trocar de unidade enquanto espera: a resposta vai para a conversa de onde a pergunta saiu
+    // (no sessionStorage dela), nunca para a da unidade nova.
+    const anexar = (resposta, nova = false) => {
+      if (chaveAtual.current !== chaveDoEnvio) {
+        try { sessionStorage.setItem(chaveDoEnvio, JSON.stringify([...lerConversa(chaveDoEnvio), resposta].slice(-20))); } catch { /* sem storage */ }
+        return;
+      }
+      if (nova) setNovaIdx(novas.length);
+      setMsgs((m) => [...m, resposta]);
+    };
     setMsgs(novas);
     setTexto("");
     setPendente(true);
@@ -273,7 +336,7 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
       const { data, error } = await supabase.functions.invoke("assistente-franqueada", {
         body: {
           messages: novas.filter((m) => !m.erro).map(({ role: r, content }) => ({ role: r, content })),
-          franchise_evo: selectedFranchise?.evolution_instance_id || undefined,
+          franchise_evo: evo || undefined,
           tela,
         },
       });
@@ -282,10 +345,9 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
         try { detalhe = (await error.context?.json?.())?.error || ""; } catch { /* sem corpo */ }
         throw new Error(detalhe || "Não consegui responder agora. Tente de novo em instantes.");
       }
-      setNovaIdx(novas.length);
-      setMsgs((m) => [...m, { role: "ia", content: data.answer, guias: data.guias || [], logId: data.log_id }]);
+      anexar({ role: "ia", content: data.answer, guias: data.guias || [], logId: data.log_id }, true);
     } catch (e) {
-      setMsgs((m) => [...m, { role: "ia", content: e.message, erro: true }]);
+      anexar({ role: "ia", content: e.message, erro: true });
     } finally {
       setPendente(false);
       // Só no computador: no celular o teclado subiria por cima da resposta.
@@ -308,6 +370,23 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
       await supabase.functions.invoke("assistente-franqueada", { body: { acao: "nota", log_id: m.logId, nota } });
     } catch { /* o 👍/👎 não pode atrapalhar */ }
   }
+
+  // Sugestão tocada sem unidade escolhida: abre o seletor e pergunta assim que a unidade for escolhida (depois que a
+  // conversa da unidade nova foi carregada, por isso o teste da chave).
+  useEffect(() => {
+    if (!perguntaEspera || !evo || chaveAtual.current !== chave || pendente) return;
+    const p = perguntaEspera;
+    setPerguntaEspera(null);
+    enviar(p, lerConversa(chave));
+  }, [perguntaEspera, evo, chave]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Fechou a lista sem escolher unidade: esquece a sugestão (senão ela iria sozinha numa escolha bem depois).
+  useEffect(() => { if (!seletorAberto && !evo) setPerguntaEspera(null); }, [seletorAberto, evo]);
+  const tocarSugestao = (t) => {
+    if (equipe && !evo) { setPerguntaEspera(t); setSeletorAberto(true); return; }
+    enviar(t);
+  };
+  const unidadeAtual = equipe ? franquias.find((f) => f.evolution_instance_id === evo) : null;
+  const sugestoes = equipe ? SUGESTOES_EQUIPE : SUGESTOES;
 
   const vazia = msgs.length === 0;
   const podeEnviar = !pendente && texto.trim().length > 0;
@@ -336,6 +415,11 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
         )}
       </header>
 
+      {equipe && (
+        <SeletorUnidadeNonna franquias={franquias} evo={evo} onEscolher={escolherUnidade}
+          aberto={seletorAberto} setAberto={setSeletorAberto} travado={pendente} />
+      )}
+
       {/* Conversa */}
       <div ref={rolagemRef} onScroll={aoRolar} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {vazia ? (
@@ -343,7 +427,11 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
             <MarcaNonna tamanho="lg" />
             <h2 className="mt-4 font-plus-jakarta text-xl font-bold text-ink">Oi! Eu sou a Nonna.</h2>
             <p className="mt-1 max-w-xs text-sm text-ink-2">
-              Pergunte sobre o app, as regras da rede ou os números da sua unidade.
+              {!equipe
+                ? "Pergunte sobre o app, as regras da rede ou os números da sua unidade."
+                : unidadeAtual
+                  ? `Pergunte sobre os números de ${nomeDaUnidade(unidadeAtual)}, o app ou as regras da rede.`
+                  : "Escolha a unidade acima para ver os números dela. Dúvida do app ou da rede não precisa de unidade."}
             </p>
             {guiaTela && (
               <button type="button" onClick={() => onAbrir(guiaTela.slug)}
@@ -353,8 +441,8 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
               </button>
             )}
             <div className="mt-6 grid w-full max-w-md grid-cols-1 gap-2 sm:grid-cols-2">
-              {SUGESTOES.map((s) => (
-                <button key={s.texto} type="button" onClick={() => enviar(s.texto)}
+              {sugestoes.map((s) => (
+                <button key={s.texto} type="button" onClick={() => tocarSugestao(s.texto)}
                   className="group flex min-h-[64px] items-start gap-3 rounded-2xl border border-surface-line bg-white p-3 text-left text-sm text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md active:translate-y-0">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-2 transition-colors group-hover:bg-brand-soft group-hover:text-brand">
                     <MaterialIcon icon={s.icone} size={18} />

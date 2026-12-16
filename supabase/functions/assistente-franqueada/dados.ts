@@ -116,7 +116,7 @@ export async function resolverUnidade(sb: SupabaseClient, evo: string | null) {
   }
   const { data } = await sb.from("franchises").select("evolution_instance_id,name,city").limit(2);
   if (data?.length === 1) return { ok: true as const, evo: data[0].evolution_instance_id as string, nome: nomeDaUnidade(data[0]) };
-  return { ok: false as const, motivo: data?.length ? "Nenhuma unidade escolhida. Franqueada com mais de uma unidade: escolher a unidade no alto da tela e perguntar de novo. Equipe Maxi (vê todas): os números de uma unidade estão nas telas dela (ex.: Unidades › abrir a unidade); aqui você não consegue escolher." : "Nenhuma unidade ligada a esta conta." };
+  return { ok: false as const, motivo: data?.length ? "Nenhuma unidade escolhida. Franqueada com mais de uma unidade: escolher a unidade no alto da tela e perguntar de novo. Equipe Maxi (vê todas): escolher a unidade em “Unidade:”, logo abaixo do nome da Nonna, e perguntar de novo." : "Nenhuma unidade ligada a esta conta." };
 }
 
 // ---------------------------------------------------------------- ferramentas
