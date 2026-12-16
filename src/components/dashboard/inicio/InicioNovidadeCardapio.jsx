@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import MaterialIcon from "@/components/ui/MaterialIcon";
-import { LINK_ACAO } from "@/components/shared/adminUi";
 import { useAuth } from "@/lib/AuthContext";
 import { useFeatureFlagState } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
@@ -36,7 +35,7 @@ export default function InicioNovidadeCardapio({ evoId }) {
   useEffect(() => {
     if (mostra && visto.current !== evoId) {
       visto.current = evoId;
-      registrarEvento("cardapio_novidade_vista", { semClarity: true });
+      registrarEvento("cardapio_novidade_vista", { detalhe: "v2", semClarity: true });
     }
   }, [mostra, evoId]);
   if (!mostra) return null;
@@ -46,20 +45,25 @@ export default function InicioNovidadeCardapio({ evoId }) {
     setDispensado(true);
     registrarEvento("cardapio_novidade_dispensada", { semClarity: true });
   };
+  // 16/12/2026: "Novo: Cardápio digital. ... Conhecer →" foi visto 790 vezes em 30 dias e aberto 12 (27 unidades). Virou
+  // prova da rede + um botão só; o número da rede fica arredondado para baixo (55 unidades receberam pedido pelo link em 30 dias)
   return (
-    <aside className="mb-4 flex items-center gap-3 rounded-2xl border border-surface-line bg-white py-2 pl-4 pr-2" aria-label="Novidade">
-      <MaterialIcon icon="restaurant_menu" size={20} className="shrink-0 text-brand" aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-sm text-ink">
-        <strong className="font-semibold">Novo: Cardápio digital.</strong>{" "}
-        <span className="text-ink-2">Seu cliente monta o pedido sozinho e ele chega pronto no seu WhatsApp.</span>{" "}
-        <Link to="/CardapioDigital" className={LINK_ACAO} onClick={() => registrarEvento("cardapio_novidade_aberta", { semClarity: true })}>
-          Conhecer →
-        </Link>
-      </p>
-      <button type="button" onClick={dispensar} aria-label="Dispensar o aviso do Cardápio digital"
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-3 hover:bg-surface">
-        <MaterialIcon icon="close" size={20} aria-hidden="true" />
-      </button>
+    <aside className="mb-4 rounded-2xl border border-brand/30 bg-brand-soft p-4" aria-label="Cardápio digital">
+      <div className="flex items-start gap-3">
+        <MaterialIcon icon="restaurant_menu" size={22} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="font-plus-jakarta text-base font-bold text-ink">Mais de 50 unidades já recebem pedido pelo cardápio digital</p>
+          <p className="mt-1 text-sm text-ink-2">O cliente monta o pedido sozinho e ele chega pronto no seu WhatsApp. Só falta ligar o seu.</p>
+        </div>
+        <button type="button" onClick={dispensar} aria-label="Dispensar o aviso do Cardápio digital"
+          className="-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-3 hover:bg-white/60">
+          <MaterialIcon icon="close" size={20} aria-hidden="true" />
+        </button>
+      </div>
+      <Link to="/CardapioDigital" onClick={() => registrarEvento("cardapio_novidade_aberta", { detalhe: "v2", semClarity: true })}
+        className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white sm:w-auto">
+        Ligar meu cardápio
+      </Link>
     </aside>
   );
 }
