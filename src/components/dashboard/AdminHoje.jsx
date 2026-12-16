@@ -10,6 +10,7 @@ import { useFaturamentoDia } from "@/entities/faturamentoDia";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { Skeleton } from "@/components/ui/skeleton";
 import NotificationBell from "@/components/ui/NotificationBell";
+import NonnaGaveta from "@/components/ajuda/NonnaGaveta";
 import { saudacao, dataExtenso } from "./hoje/hojeFormat";
 import { primeiroNome } from "@/lib/adminFormat";
 import ResumoRedeCards from "./hoje/ResumoRedeCards";
@@ -125,8 +126,10 @@ export default function AdminHoje() {
             {saudacao()}, {nome}. Veja quem precisa de você hoje.
           </h1>
         </div>
-        {/* A barra do topo some nesta tela no computador; o sino vem para cá. No celular ele já está na barra. */}
-        <div className="hidden md:block shrink-0 pt-1">
+        {/* A barra do topo some nesta tela no computador; o "?" da Nonna e o sino vêm para cá. No celular já estão na barra.
+            Sem guia da tela: o guia da Início é da franqueada, não do Hoje da equipe. */}
+        <div className="hidden md:flex items-center gap-3 shrink-0 pt-1">
+          <NonnaGaveta role={user?.role} tela="Hoje" guiaDaTela={null} />
           <NotificationBell size={20} />
         </div>
       </header>

@@ -1,21 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
-import PageHeader, { BuscaCabecalho } from "@/components/shared/PageHeader";
-import { CARTAO, PAGINA } from "@/components/shared/adminUi";
+import PageHeader from "@/components/shared/PageHeader";
+import { PAGINA } from "@/components/shared/adminUi";
 import GuiaLista from "@/components/ajuda/GuiaLista";
 import GuiaDetalhe from "@/components/ajuda/GuiaDetalhe";
 import VideosAntigos from "@/components/ajuda/VideosAntigos";
 import AjudaFaq from "@/components/ajuda/AjudaFaq";
 import FalarComMaxiCard from "@/components/ajuda/FalarComMaxiCard";
 import AssistenteAjuda from "@/components/ajuda/AssistenteAjuda";
-import MaterialIcon from "@/components/ui/MaterialIcon";
+import GuiasCompactos from "@/components/ajuda/GuiasCompactos";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
-import { MENSAGEM_AJUDA, linkWhatsAppMaxi } from "@/lib/contatoMaxi";
-import { registrarEvento } from "@/lib/telemetria";
 import {
-  acharGuia, buscarGuias, ehEquipe, guiasComecePorAqui, guiasParaPapel, guiasPorArea, PUBLICO,
+  acharGuia, ehEquipe, guiasComecePorAqui, guiasParaPapel, guiasPorArea, PUBLICO,
 } from "@/lib/guiasAjuda";
 
 // Ajuda / Tutoriais (Fase 4 do redesenho, 26/09/2026): guias ESCRITOS com passos numerados,
@@ -30,7 +28,6 @@ export default function Tutoriais() {
   const [searchParams, setSearchParams] = useSearchParams();
   const abrir = searchParams.get("abrir");
   const guia = acharGuia(abrir, role);
-  const [busca, setBusca] = useState("");
 
   // Tela Ajuda v2 (S10.1, 28/09/2026): busca, "Comece por aqui", por área e perguntas
   // frequentes. Atrás de ui_v2 e só para o franqueado — com a chave desligada (e para
@@ -56,60 +53,15 @@ export default function Tutoriais() {
   }
 
   if (ajudaV2) {
-    const termo = busca.trim();
-    const resultados = termo ? buscarGuias(role, termo) : [];
-    const comecePorAqui = guiasComecePorAqui(role);
-    const porArea = guiasPorArea(role);
-    // Sem WHATSAPP_MAXI cadastrado, não prometer "fale com a Maxi, abaixo" (P3, 28/09/2026)
-    // — o card abaixo (FalarComMaxiCard) já some sozinho nesse caso.
-    const temFalarComMaxi = Boolean(linkWhatsAppMaxi(MENSAGEM_AJUDA));
+    // 16/12/2026 (Nelson: "enxugar sem excluir"): a Nonna no topo é a porta de entrada; embaixo, os guias em lista
+    // compacta (busca de guia dentro da seção, para não ter duas caixas de texto no alto), perguntas frequentes
+    // recolhidas, Falar com a Maxi e os vídeos antigos.
     return (
       <div className={`${PAGINA} pb-24 md:pb-6`}>
-        <PageHeader
-          titulo="Ajuda"
-          subtitulo="Busque por nome, palavra-chave ou veja por área."
-          acao={
-            <BuscaCabecalho
-              id="busca-ajuda"
-              value={busca}
-              onChange={setBusca}
-              placeholder="Buscar ajuda"
-              rotulo="Buscar por título, palavra-chave ou área"
-            />
-          }
-        />
+        <PageHeader titulo="Ajuda" subtitulo="Pergunte à Nonna ou abra um guia passo a passo." />
         <AssistenteAjuda role={role} onAbrir={abrirGuia} />
-        {/* Onda 7c: o manual inteiro (os mesmos guias, com as fotos) para baixar ou imprimir */}
-        <a
-          href="/manual-maxi.pdf"
-          download="Manual-Maxi-Massas.pdf"
-          onClick={() => { try { registrarEvento("manual_pdf_baixado"); } catch { /* sem Clarity */ } }}
-          className={`${CARTAO} flex items-center gap-3 min-h-[56px] hover:border-brand/40 transition-colors`}
-        >
-          <MaterialIcon icon="picture_as_pdf" size={24} className="text-brand shrink-0" aria-hidden="true" />
-          <span className="flex-1 min-w-0">
-            <span className="block font-bold text-ink">Baixar o manual (PDF)</span>
-            <span className="block text-xs text-ink-2">Todos os guias com as fotos, para ler com calma ou imprimir.</span>
-          </span>
-          <MaterialIcon icon="download" size={20} className="text-ink-3 shrink-0" aria-hidden="true" />
-        </a>
-        {termo ? (
-          resultados.length ? (
-            <GuiaLista titulo={`Resultados para "${termo}"`} guias={resultados} onAbrir={abrirGuia} />
-          ) : (
-            <div className={`${CARTAO} text-sm text-ink-2`}>
-              Nada encontrado para "{termo}". Veja as perguntas frequentes{temFalarComMaxi ? " ou fale com a Maxi, abaixo." : "."}
-            </div>
-          )
-        ) : (
-          <>
-            <GuiaLista titulo="Comece por aqui" ajuda="O dia a dia da unidade, em 5 guias." guias={comecePorAqui} onAbrir={abrirGuia} />
-            {porArea.map(({ area, guias: guiasDaArea }) => (
-              <GuiaLista key={area} titulo={area} guias={guiasDaArea} onAbrir={abrirGuia} />
-            ))}
-          </>
-        )}
-        <AjudaFaq role={role} onAbrir={abrirGuia} />
+        <GuiasCompactos role={role} comecePorAqui={guiasComecePorAqui(role)} porArea={guiasPorArea(role)} onAbrir={abrirGuia} />
+        <AjudaFaq role={role} onAbrir={abrirGuia} recolhido />
         <FalarComMaxiCard />
         <VideosAntigos />
       </div>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import MaterialIcon from "@/components/ui/MaterialIcon";
-import AssistenteAjuda from "@/components/ajuda/AssistenteAjuda";
+import AssistenteAjuda, { MarcaNonna } from "@/components/ajuda/AssistenteAjuda";
 import { acharGuia } from "@/lib/guiasAjuda";
 import { MENSAGEM_AJUDA, linkWhatsAppMaxi } from "@/lib/contatoMaxi";
 import { registrarEvento } from "@/lib/telemetria";
@@ -22,13 +22,16 @@ export default function NonnaGaveta({ role, tela, guiaDaTela }) {
 
   return (
     <>
+      {/* 16/12/2026: era só um "?" cinza e ninguém sabia que era a Nonna (o Nelson não achou, testando como franqueada).
+          Agora mostra a marca e o nome; cabe no cabeçalho do celular (~84 px) porque o título encolhe (truncate). */}
       <button
         type="button"
-        onClick={() => { setAberto(true); try { registrarEvento("nonna_aberta"); } catch { /* telemetria não derruba */ } }}
-        aria-label="Ajuda: pergunte à Nonna"
-        className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 transition-colors hover:bg-white/50"
+        onClick={() => { setAberto(true); try { registrarEvento("nonna_aberta", { detalhe: tela }); } catch { /* telemetria não derruba */ } }}
+        aria-label="Pergunte à Nonna, a assistente da Maxi"
+        className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-brand/15 bg-white pl-1 pr-3 text-sm font-semibold text-ink shadow-sm transition-colors hover:border-brand/40 touch-manipulation"
       >
-        <MaterialIcon icon="help_outline" size={20} />
+        <MarcaNonna tamanho="sm" />
+        Nonna
       </button>
       <Sheet open={aberto} onOpenChange={setAberto}>
         <SheetContent
