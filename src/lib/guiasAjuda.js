@@ -765,6 +765,29 @@ export const GUIAS = [
   },
   // ------------------------------------------------------------------ Ajuda
   {
+    // 16/12/2026: a Nonna no lugar do GPT "Assistente Maxi Massas" (o ChatGPT desligou os GPTs). Botão no alto de toda tela.
+    slug: "nonna",
+    aliases: ["assistente", "pergunte-a-nonna", "gpt"],
+    publico: PUBLICO.franqueado,
+    titulo: "Perguntar à Nonna",
+    resumo: "A assistente da Maxi no app: tira dúvida do app e da rede e mostra os números da sua unidade.",
+    tempo: "1 minuto",
+    icone: "chat",
+    area: "Ajuda",
+    sinonimos: ["nonna", "assistente", "inteligência artificial", "chatgpt", "gpt da maxi", "tirar dúvida", "análise do mês", "relatório do mês"],
+    dica: "Escreva como no WhatsApp, com as suas palavras. Para os números, diga o período: \"quanto vendi este mês?\", \"e na semana passada?\".",
+    erroComum: "Tomar a resposta como certeza sem olhar a tela. A Nonna pode errar: confira o número na tela do app. Se ela não resolver, toque em Falar com a Maxi.",
+    passos: [
+      { titulo: "Toque em Nonna", texto: "O botão Nonna fica no alto de qualquer tela, ao lado do sino. Na tela Ajuda, a conversa já fica no topo.", botao: "Nonna", imagem: "/tutoriais/nonna-1.webp" },
+      { titulo: "Toque numa sugestão ou escreva", texto: "Toque numa das sugestões ou escreva a sua pergunta na caixa Pergunte à Nonna e toque na seta.", imagem: "/tutoriais/nonna-2.webp" },
+      { titulo: "Leia a resposta", texto: "Ela responde com os passos e, quando existe, com o guia certo: toque em Abrir guia para ver as fotos.", botao: "Abrir guia", imagem: "/tutoriais/nonna-3.webp" },
+      { titulo: "Peça a análise do mês", texto: "Toque em Faz uma análise do meu mês. Ela lê as vendas, o estoque e os pedidos da sua unidade e mostra o que está bom, os pontos de atenção e o que fazer agora.", botao: "Faz uma análise do meu mês" },
+      { titulo: "Não resolveu?", texto: "Toque em Falar com a Maxi, embaixo da conversa. O WhatsApp da Maxi abre com uma mensagem pronta.", botao: "Falar com a Maxi" },
+    ],
+    nota: "A Nonna só lê: não lança venda, não muda preço e não faz pedido. Ela vê só a unidade que está aberta no app. É a sucessora do antigo GPT \"Assistente Maxi Massas\", com uma diferença: você não precisa digitar vendas e despesas, ela já lê do app.",
+    whatsapp: "A Nonna é a assistente da Maxi dentro do app: toque em Nonna, no alto de qualquer tela, e pergunte. Este guia mostra como.",
+  },
+  {
     slug: "falar-com-maxi",
     publico: PUBLICO.franqueado,
     titulo: "Falar com a Maxi",

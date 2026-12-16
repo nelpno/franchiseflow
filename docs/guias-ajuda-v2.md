@@ -1,7 +1,7 @@
 # Guia de Ajuda do franqueado (v2) — texto final
 
 > Fechado em 29/09/2026 (S24.1, Onda 7b) contra as telas FINAIS, com a chave `ui_v2` ligada (ligada na rede desde 28/09). Todos os rótulos foram conferidos no código (`src/`); nenhuma marca `[tela nova]`, `[conferir]` ou `[decisão Nelson]` sobrou.
-> Os 35 guias (31 da S24.1 + `inicio` e `vendas-por-produto`, Onda 7c, + `cardapio-digital`, 10/11/2026, + `credito-cliente`, 23/11/2026) estão no app em `src/lib/guiasAjuda.js` (mesmos slugs, mesma ordem de passos). O que vale é a tela: mudou a tela, mude o guia e este documento juntos.
+> Os 36 guias (31 da S24.1 + `inicio` e `vendas-por-produto`, Onda 7c, + `cardapio-digital`, 10/11/2026, + `credito-cliente`, 23/11/2026, + `nonna`, 16/12/2026) estão no app em `src/lib/guiasAjuda.js` (mesmos slugs, mesma ordem de passos). O que vale é a tela: mudou a tela, mude o guia e este documento juntos.
 > Público: franqueada leiga, 55+, no celular. Cada passo = uma ação. **Negrito** = nome exato do botão ou do título na tela.
 > Fotos: `public/tutoriais/<slug>-<n>.webp`, onde `<n>` é o número do passo NESTE documento. Exceções antigas: `primeiros-passos-*` e `quem-chamar-hoje-*` (numeração própria, já ligadas no app).
 >
@@ -16,7 +16,7 @@
 - **Mais › Gestão** abre o **Resultado** (quanto sobrou no mês). Na Início, o atalho **Resultado do mês** leva ao mesmo lugar.
 - **Falar com a Maxi** fica em **Mais › Ajuda** (no fim da tela) e no fim de cada guia.
 - Para sair do app: toque na bolinha com a sua inicial, no alto à direita, e em **Sair da conta**.
-- O **?** no alto de cada tela abre o guia daquela tela.
+- O botão **Nonna**, no alto de cada tela (ao lado do sino), abre a assistente da Maxi; quando a tela tem guia, ele aparece ali como **Guia desta tela**. Até 16/12/2026 era um **?** que abria só o guia.
 
 **No computador**, a barra da esquerda tem os mesmos itens (Início, Vendas, Gestão, Meus Clientes, Marketing, Meu robô, Estoque, Pagamentos, Ajuda). A venda nova começa em **Vendas › Nova Venda**. **Estoque** abre o Estoque e a Reposição; **Gestão** abre o Resultado.
 
@@ -75,6 +75,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 29. Conferir o que o robô vai responder — `testar-robo`
 
 **Ajuda**
+36. Perguntar à Nonna — `nonna`
 30. Falar com a Maxi — `falar-com-maxi`
 
 ---
@@ -955,6 +956,34 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Erro comum:** mandar no grupo das franquias. Dúvida da sua unidade vai no privado da Maxi.
 
 **Se não resolver:** a equipe responde no horário comercial.
+
+---
+
+## 36. Perguntar à Nonna
+`slug: nonna` · **Onde começa:** botão **Nonna**, no alto de qualquer tela (na tela Ajuda, a conversa fica no topo) · **Tempo:** 1 minuto
+> Fotos (16/12/2026): `nonna-1.webp`..`nonna-3.webp`, dos passos 1 a 3. Sucessora do GPT "Assistente Maxi Massas" do ChatGPT.
+
+**Quando usar:** tirar uma dúvida do app ou da rede, ou ver os números da sua unidade (vendas, a receber, estoque, pedidos) e pedir a análise do mês.
+
+**Passos**
+1. Toque em **Nonna**, no alto da tela, ao lado do sino. Na tela **Ajuda**, a conversa já fica no topo.
+   - Imagem: cabeçalho com o botão **Nonna**. Anel no botão.
+2. Toque numa das sugestões ou escreva a sua pergunta na caixa **Pergunte à Nonna** e toque na seta.
+   - Imagem: conversa aberta com as sugestões.
+3. Leia a resposta. Quando existe um guia para aquilo, ela mostra o guia: toque em **Abrir guia** para ver as fotos.
+   - Imagem: resposta com o botão **Abrir guia**. Anel no botão.
+4. Para os números, toque em **Faz uma análise do meu mês**. Ela lê as vendas, o estoque e os pedidos da sua unidade e mostra o que está bom, os pontos de atenção e o que fazer agora.
+5. Não resolveu? Toque em **Falar com a Maxi**, embaixo da conversa. O WhatsApp da Maxi abre com uma mensagem pronta.
+
+**Deu certo quando:** a resposta chegou. Para conferir um número, abra a tela do app que ela citou.
+
+**Dica:** escreva como no WhatsApp, com as suas palavras. Para os números, diga o período ("quanto vendi este mês?", "e na semana passada?").
+
+**Erro comum:** tomar a resposta como certeza sem olhar a tela. A Nonna pode errar: confira o número na tela do app.
+
+**Se não resolver:** Falar com a Maxi (guia 30).
+
+> A Nonna só lê: não lança venda, não muda preço e não faz pedido. Ela vê só a unidade que está aberta no app. Não precisa digitar vendas e despesas como no GPT antigo: ela lê do app.
 
 ---
 
