@@ -15,7 +15,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
 
 const MES = { type: ["string", "null"], description: "Mês no formato AAAA-MM. null = mês atual." };
-export const FERRAMENTAS = [
+export const FERRAMENTAS: any[] = [
   {
     type: "function", name: "vendas_do_mes", strict: true,
     description: "Quanto a unidade vendeu no mês: total, número de vendas, ticket médio e o mesmo período do mês anterior. Os mesmos números da tela Início e de Gestão › Resultado.",
@@ -50,8 +50,15 @@ FERRAMENTAS.push(
   },
   {
     type: "function", name: "mais_vendidos", strict: true,
-    description: "Os produtos que a unidade mais vendeu no mês (quantidade e valor).",
-    parameters: { type: "object", properties: { mes: MES }, required: ["mes"], additionalProperties: false },
+    description: "Vendas por produto no mês: os que mais venderam, os que MENOS venderam e os que estão no estoque sem nenhuma venda (com a quantidade parada). Use também para 'o que menos vende', 'o que não sai', 'o que encalhou'. Dá para filtrar por categoria (massas, molhos, outros).",
+    parameters: {
+      type: "object",
+      properties: {
+        mes: MES,
+        categoria: { type: "string", enum: ["todas", "massas", "molhos", "outros"], description: "Filtra por categoria. 'todas' = sem filtro." },
+      },
+      required: ["mes", "categoria"], additionalProperties: false,
+    },
   },
   {
     type: "function", name: "pedidos_fabrica", strict: true,
@@ -330,10 +337,29 @@ async function maisVendidos(sb: SupabaseClient, evo: string, args: any) {
     mapa[n] = mapa[n] || { q: 0, v: 0 };
     mapa[n].q += num(it.quantity); mapa[n].v += num(it.quantity) * num(it.unit_price);
   }
-  const top = Object.entries(mapa).sort((a, b) => b[1].q - a[1].q).slice(0, 8);
+  // Categoria pelo item do estoque de mesmo nome (origem conta: produto da unidade); sem item, só pelo nome.
+  const estoqueItens = (await todas(() => sb.from("inventory_items").select("product_name,quantity,active,created_by_franchisee").eq("franchise_id", evo).order("id")));
+  const porNome: Record<string, any> = {};
+  for (const i of estoqueItens) porNome[semAcento(String(i.product_name || ""))] = i;
+  const cat = String(args?.categoria || "todas");
+  const alvo = cat === "massas" ? "Massas" : cat === "molhos" ? "Molhos" : cat === "outros" ? "Outros" : null;
+  const daCategoria = (nome: string) => !alvo || categoriaDe(porNome[semAcento(nome)] || { product_name: nome }) === alvo;
+  const vendidos = Object.entries(mapa).filter(([n]) => daCategoria(n));
+  const top = [...vendidos].sort((a, b) => b[1].q - a[1].q).slice(0, 8);
+  const fundo = [...vendidos].sort((a, b) => a[1].q - b[1].q).slice(0, 8);
+  const vendidosNomes = new Set(Object.keys(mapa).map((n) => semAcento(n)));
+  const parados = estoqueItens
+    .filter((i) => i.active !== false && !vendidosNomes.has(semAcento(String(i.product_name || ""))) && daCategoria(String(i.product_name || "")))
+    .sort((a, b) => num(b.quantity) - num(a.quantity));
+  const linha = ([n, x]: [string, { q: number; v: number }]) => `${n}: ${x.q} un. (${brl(x.v)} a preço de tabela)`;
   return {
     mes: m.nome, periodo: m.atual ? `até hoje (${dataBR(m.ate)})` : "mês inteiro", vendas: ids.length,
-    mais_vendidos: top.length ? top.map(([n, x]) => `${n}: ${x.q} un. (${brl(x.v)} a preço de tabela)`) : ["Nenhum item vendido no período."],
+    categoria: alvo || "todas",
+    mais_vendidos: top.length ? top.map(linha) : ["Nenhum item vendido no período."],
+    menos_vendidos_entre_os_que_venderam: vendidos.length > 8 ? fundo.map(linha) : [],
+    no_estoque_sem_nenhuma_venda: parados.slice(0, 15).map((i) => `${i.product_name}: ${num(i.quantity) > 0 ? `${num(i.quantity)} un. paradas no estoque` : "zerado no app (sem estoque não tinha como vender)"}`),
+    no_estoque_sem_nenhuma_venda_total: parados.length,
+    como_ler_os_menos_vendidos: "Quem menos vende são primeiro os sem nenhuma venda com estoque parado, depois os menos vendidos. Produto zerado sem venda pode ser falta de estoque, não falta de procura. Mês em andamento: poucos dias pesam, compare com o mês anterior antes de sugerir tirar um produto.",
     aviso_valor: "o valor por produto é quantidade × preço do item, antes do desconto da venda: a soma pode passar do total vendido do mês. Se citar valor, diga que é a preço de tabela.",
     onde_ver: "Mais › Gestão › Resultado",
   };
