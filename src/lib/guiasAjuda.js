@@ -221,7 +221,7 @@ export const GUIAS = [
       { titulo: "Abra Vendas", texto: "Toque em Vendas, na barra de baixo.", botao: "Vendas", imagem: "/tutoriais/planilha-vendas-1.webp" },
       { titulo: "Escolha o mês", texto: "Use as setas ao lado do nome do mês. Nos botões A receber, Recebidas e Todas, deixe Todas.", botao: "Todas", imagem: "/tutoriais/planilha-vendas-2.webp" },
       { titulo: "Baixe", texto: "Toque em Excel, perto desses botões (no celular, ele pode ficar logo abaixo). O arquivo é baixado no aparelho.", botao: "Excel", imagem: "/tutoriais/planilha-vendas-3.webp" },
-      { titulo: "Abra o arquivo", texto: "No celular, ele fica em \"Downloads\" ou nas notificações. Tem uma linha por venda: data, cliente, telefone, como pagou, valores, taxa do cartão, se já foi recebida e quando. Embaixo vêm o TOTAL, o já recebido e o que falta receber. Os produtos não vêm nesta planilha: para eles, veja o guia Ver as vendas por produto." },
+      { titulo: "Abra o arquivo", texto: "No celular, ele fica em \"Downloads\" ou nas notificações. Tem uma linha por venda: data, cliente, o que ele levou (coluna Produtos), telefone, como pagou, valores, taxa do cartão, se já foi recebida e quando. Embaixo vêm o TOTAL, o já recebido e o que falta receber. Para somar quanto saiu de cada produto no mês, veja o guia Ver as vendas por produto." },
     ],
     whatsapp: "Precisa da lista de vendas numa planilha? Este guia mostra como baixar.",
   },

@@ -23,7 +23,20 @@ function registrarEvento(evento, formato) {
   try { gravarEvento(`${evento}_${formato}`); } catch { /* telemetria não pode derrubar o download */ }
 }
 
-export default function ExportButtons({ data, columns, filename, title, evento, nomeAba = "Dados", abas = null }) {
+export default function ExportButtons({ data, columns, filename, title, evento, nomeAba = "Dados", abas = null, prepararDados = null }) {
+  // prepararDados (opcional): async () => ({ data?, abas? }) na hora do clique, para o que a tela não
+  // carrega (ex.: os produtos de cada venda em Vendas). Falhou = sai com o que a tela já tem.
+  const dadosDoClique = async () => {
+    if (!prepararDados) return { data, abas };
+    try {
+      const extra = await prepararDados();
+      return { data: extra?.data || data, abas: extra?.abas || abas };
+    } catch (err) {
+      console.warn("prepararDados falhou, exportando sem o extra:", err);
+      toast.warning("Não deu para buscar tudo agora: o arquivo saiu sem os produtos de cada venda. Tente de novo.");
+      return { data, abas };
+    }
+  };
   // Trava contra clique repetido (S17 P3): um arquivo por vez; a ref segura o 2º toque antes
   // de o estado re-renderizar, o botão fica desligado e o finally sempre solta. Vale para
   // todas as telas que usam este componente.
@@ -47,7 +60,8 @@ export default function ExportButtons({ data, columns, filename, title, evento, 
       const { saveAs } = await import("file-saver");
 
       // Número e data vão como número e data (coluna com `type`), não como texto.
-      const wb = buildExportWorkbook(XLSX, abas?.length ? abas : [{ nome: nomeAba, data, columns }]);
+      const d = await dadosDoClique();
+      const wb = buildExportWorkbook(XLSX, d.abas?.length ? d.abas : [{ nome: nomeAba, data: d.data, columns }]);
 
       const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
       saveAs(new Blob([buf], { type: "application/octet-stream" }), `${filename}.xlsx`);
@@ -84,7 +98,7 @@ export default function ExportButtons({ data, columns, filename, title, evento, 
       // Tabela (montarTabelaPdf): texto pelo textoPdf (emoji no nome do cliente quebrava a célula inteira),
       // linhas de total (`__resumo`) no rodapé, em negrito, só na última página, e só as colunas do PDF
       // (`pdf: false` fica no Excel: a de vendas tem 8 das 21 do Excel). 16/12/2026.
-      const { cols, head, body, foot, columnStyles, larga } = montarTabelaPdf(data, columns);
+      const { cols, head, body, foot, columnStyles, larga } = montarTabelaPdf((await dadosDoClique()).data, columns);
 
       autoTable(doc, {
         startY: 38,

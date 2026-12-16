@@ -2,7 +2,7 @@
 // como data, hora de Brasília e nº/cliente/telefone vindos da própria venda.
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
-import { buildSalesExportRows, SALES_EXPORT_COLUMNS, SALES_EXPORT_QUERY_COLUMNS } from "./salesExport.js";
+import { buildSalesExportRows, produtosPorVenda, textoProdutos, SALES_EXPORT_COLUMNS, SALES_EXPORT_QUERY_COLUMNS } from "./salesExport.js";
 import { buildExportWorksheet, buildExportWorkbook, colunasDoPdf, nomeArquivo, pdfSemQuebra, textoPdf } from "./exportSheet.js";
 import { SALE_PNL_COLUMNS } from "../entities/columns.js";
 
@@ -134,8 +134,8 @@ test("o arquivo .xlsx tem célula de número, data e hora (lido de volta)", () =
   assert.equal(at(4, "net_value").v, 148.9);
   assert.equal(at(6, "customer").v, "Falta receber");
   assert.equal(at(6, "net_value").v, 98.9);
-  // 21 colunas no Excel (A a U): o filtro pega o cabeçalho e as 2 vendas
-  assert.equal(sh["!autofilter"]?.ref, "A1:U3");
+  // 22 colunas no Excel (A a V): o filtro pega o cabeçalho e as 2 vendas
+  assert.equal(sh["!autofilter"]?.ref, "A1:V3");
   // o TOTAL soma com SUBTOTAL (acompanha o filtro); "Já recebido" e "Falta receber" ficam fixos
   const L = XLSX.utils.encode_col(col("net_value"));
   assert.equal(at(4, "net_value").f, `SUBTOTAL(109,${L}2:${L}3)`);
@@ -235,13 +235,13 @@ test("Excel: forma e valor de cada pagamento, taxa e quem pagou, origem do desco
   assert.equal(at(5, "card_fee").f, `SUBTOTAL(109,${XLSX.utils.encode_col(doExcel.findIndex((x) => x.key === "card_fee"))}2:${XLSX.utils.encode_col(doExcel.findIndex((x) => x.key === "card_fee"))}4)`);
 });
 
-test("PDF de vendas: só as 8 colunas que cabem na folha; Excel sem o texto do pagamento (16/12/2026)", () => {
+test("PDF de vendas: só as 9 colunas que cabem na folha; Excel sem o texto do pagamento (16/12/2026)", () => {
   assert.deepEqual(colunasDoPdf(SALES_EXPORT_COLUMNS).map((c) => c.header), [
-    "Data", "Nº do pedido", "Cliente", "Pagamento", "Desconto (R$)", "Frete (R$)", "Total da venda (R$)", "Status",
+    "Data", "Nº do pedido", "Cliente", "Produtos", "Pagamento", "Desconto (R$)", "Frete (R$)", "Total da venda (R$)", "Status",
   ]);
   const doExcel = SALES_EXPORT_COLUMNS.filter((c) => c.excel !== false).map((c) => c.key);
   assert.ok(!doExcel.includes("payment_method"));
-  assert.equal(doExcel.length, 21);
+  assert.equal(doExcel.length, 22);
   // não quebra no meio: data, número e Status; quebra: Cliente e Pagamento
   const pdf = colunasDoPdf(SALES_EXPORT_COLUMNS);
   assert.deepEqual(pdf.filter(pdfSemQuebra).map((c) => c.key), ["sale_date", "sale_number", "discount_amount", "delivery_fee", "net_value", "status"]);
@@ -266,7 +266,7 @@ test("arquivo com várias abas, na ordem e com nome válido", () => {
   assert.equal(resumo.A3.v, "A", "cabeçalho depois do título e de uma linha em branco");
   assert.equal(resumo.A4.v, "x");
   assert.equal(resumo["!autofilter"], undefined);
-  assert.equal(wb.Sheets.Vendas["!autofilter"].ref, "A1:U3");
+  assert.equal(wb.Sheets.Vendas["!autofilter"].ref, "A1:V3");
   assert.equal(wb.Sheets["Vendas (2)"].A1.v, "Data", "aba sem venda fica só com o cabeçalho");
   // abre de volta (o arquivo é válido)
   const back = XLSX.read(XLSX.write(wb, { bookType: "xlsx", type: "array" }), { type: "array" });
@@ -276,6 +276,23 @@ test("arquivo com várias abas, na ordem e com nome válido", () => {
 test("coluna sem type continua como texto do format (compatível)", () => {
   const ws = buildExportWorksheet(XLSX, [{ a: 1.5 }], [{ key: "a", header: "A", format: (v) => `x${v}` }]);
   assert.equal(ws.A2.v, "x1.5");
+});
+
+test("produtos da venda: soma o mesmo produto, mantém a ordem e vai na linha certa (Suzano 16/12/2026)", () => {
+  const itens = [
+    { sale_id: "v1", product_name: "Lasanha 4 Queijos", quantity: 1 },
+    { sale_id: "v1", product_name: "Molho Branco", quantity: 2 },
+    { sale_id: "v1", product_name: "Lasanha 4 Queijos", quantity: 1 },
+    { sale_id: "v2", product_name: "Nhoque", quantity: 1.5 },
+    { sale_id: null, product_name: "Solto", quantity: 9 },
+  ];
+  assert.equal(textoProdutos(itens.filter((i) => i.sale_id === "v1")), "2x Lasanha 4 Queijos, 2x Molho Branco");
+  const mapa = produtosPorVenda(itens);
+  assert.deepEqual(mapa, { v1: "2x Lasanha 4 Queijos, 2x Molho Branco", v2: "1,5x Nhoque" });
+  const rows = buildSalesExportRows([{ id: "v1", sale_date: "2026-12-10", value: 10 }, { id: "v3", sale_date: "2026-12-10", value: 5 }], {}, { includeTotalsRow: true, produtosPorVenda: mapa });
+  assert.equal(rows[0].produtos, "2x Lasanha 4 Queijos, 2x Molho Branco");
+  assert.equal(rows[1].produtos, "", "venda sem item = vazio");
+  assert.equal(buildSalesExportRows([{ id: "v1", sale_date: "2026-12-10", value: 10 }])[0].produtos, "", "sem mapa = vazio");
 });
 
 console.log(`\n${passed} testes ok`);

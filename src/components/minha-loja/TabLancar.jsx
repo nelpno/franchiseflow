@@ -34,7 +34,7 @@ import { getSaleNetValue } from "@/lib/financialCalcs";
 import { formatBRL as formatCurrency } from "@/lib/formatters";
 import { linhasDesconto } from "@/lib/cupom";
 import { formatPhone, getWhatsAppLink } from "@/lib/whatsappUtils";
-import { SALES_EXPORT_COLUMNS, buildSalesExportRows } from "@/lib/salesExport";
+import { SALES_EXPORT_COLUMNS, buildSalesExportRows, produtosPorVenda } from "@/lib/salesExport";
 import { nomeArquivo } from "@/lib/exportSheet";
 import { fireCapiOnConfirm, fireCapiBatch } from "@/lib/capiManual";
 import { patchRecebimento } from "@/lib/recebimento";
@@ -710,7 +710,17 @@ export default function TabLancar({
     const filename = nomeArquivo("vendas", franchiseName || "franquia", periodLabel, soRecebido, today);
     const title = `Vendas — ${franchiseName || ""} (${filtros})`;
     const data = buildSalesExportRows(filteredSales, contactsMap, { includeTotalsRow: true });
-    return { filename, title, data };
+    // Produtos de cada venda (16/12/2026, Suzano): a lista não carrega os itens, então eles vêm na hora
+    // do download, em pedaços de 500 ids (limite de URL do PostgREST), como no Resultado.
+    const prepararDados = async () => {
+      const ids = filteredSales.map((s) => s.id).filter(Boolean);
+      const pedacos = [];
+      for (let i = 0; i < ids.length; i += 500) pedacos.push(ids.slice(i, i + 500));
+      const partes = await Promise.all(pedacos.map((p) =>
+        SaleItem.filter({ sale_id: p }, null, null, { columns: "sale_id, quantity, product_name", fetchAll: true })));
+      return { data: buildSalesExportRows(filteredSales, contactsMap, { includeTotalsRow: true, produtosPorVenda: produtosPorVenda(partes.flat()) }) };
+    };
+    return { filename, title, data, prepararDados };
   }, [filteredSales, contactsMap, period, monthOffset, franchiseName, confirmationFilter, searchTerm]);
 
   // Ações da venda aberta, lista nova (S12.5): tudo com texto; Excluir fica sozinho numa
@@ -1438,6 +1448,7 @@ export default function TabLancar({
             title={exportConfig.title}
             evento="planilha_vendas"
             nomeAba="Vendas"
+            prepararDados={exportConfig.prepararDados}
           />
         </div>
       </div>

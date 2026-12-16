@@ -101,6 +101,8 @@ export const SALES_EXPORT_COLUMNS = [
   { key: "hora", header: "Hora do lançamento", type: "time", format: formatExportTime, pdf: false },
   { key: "sale_number", header: "Nº do pedido", type: "int", format: formatInt },
   { key: "customer", header: "Cliente", type: "text", format: formatText },
+  // O que o cliente levou (16/12/2026, pedido de Suzano): "2x Lasanha 4 Queijos, 1x Molho Branco".
+  { key: "produtos", header: "Produtos", type: "text", format: formatText },
   { key: "phone", header: "Telefone", type: "text", format: formatText, pdf: false },
   { key: "payment_method", header: "Pagamento", type: "text", format: formatText, excel: false },
   { key: "forma_1", header: "Pagamento 1", type: "text", format: formatText, pdf: false },
@@ -154,7 +156,27 @@ function origemDoDesconto(sale) {
   return linhas.map((l) => `${l.rotulo} R$ ${formatExportMoney(round2(l.valor))}`).join(" + ");
 }
 
-function buildRow(sale, contactsMap) {
+/** Itens de uma venda em uma linha: soma a quantidade do mesmo produto e mantém a ordem do lançamento. */
+export function textoProdutos(itens) {
+  const soma = new Map();
+  for (const it of Array.isArray(itens) ? itens : []) {
+    const nome = String(it?.product_name || "").trim() || "Produto";
+    soma.set(nome, (soma.get(nome) || 0) + (parseFloat(it?.quantity) || 0));
+  }
+  return [...soma].map(([nome, q]) => `${Number.isInteger(q) ? q : String(q).replace(".", ",")}x ${nome}`).join(", ");
+}
+
+/** sale_items soltos → { sale_id: "2x Lasanha, 1x Molho" }, para o `produtosPorVenda` do buildSalesExportRows. */
+export function produtosPorVenda(itens) {
+  const porVenda = {};
+  for (const it of Array.isArray(itens) ? itens : []) {
+    if (!it?.sale_id) continue;
+    (porVenda[it.sale_id] = porVenda[it.sale_id] || []).push(it);
+  }
+  return Object.fromEntries(Object.entries(porVenda).map(([id, lista]) => [id, textoProdutos(lista)]));
+}
+
+function buildRow(sale, contactsMap, produtos = null) {
   const saleNumber = Number(sale?.sale_number);
   const pg = pagamentoDaVenda(sale);
   const total = round2(getSaleNetValue(sale));
@@ -164,6 +186,7 @@ function buildRow(sale, contactsMap) {
     hora: timeFractionBR(sale?.created_at),
     sale_number: sale?.sale_number != null && Number.isFinite(saleNumber) ? saleNumber : null,
     customer: resolveCustomerName(sale, contactsMap),
+    produtos: produtos?.[sale?.id] || "",
     phone: resolveCustomerPhone(sale, contactsMap),
     // dividido (09/12/2026): "PIX R$ 85,00 + Crédito R$ 76,60" (PDF)
     payment_method: pg.detalhe,
@@ -239,7 +262,7 @@ export function buildSalesExportRows(sales, contactsMap = {}, options = {}) {
     ? Object.fromEntries(contactsMap.map((c) => [c.id, c]))
     : contactsMap || {};
 
-  const rows = safeSales.map((s) => buildRow(s, map));
+  const rows = safeSales.map((s) => buildRow(s, map, options.produtosPorVenda || null));
   if (options.includeTotalsRow && safeSales.length > 0) {
     rows.push(...buildTotalsRows(safeSales));
   }

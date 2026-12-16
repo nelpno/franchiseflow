@@ -58,7 +58,7 @@ import {
   montarResultadoPeriodo,
 } from "@/lib/periodoResultado";
 import { getCategoryMeta, ehEstoqueInicial } from "@/lib/expenseCategories";
-import { SALES_EXPORT_COLUMNS, SALES_EXPORT_QUERY_COLUMNS, buildSalesExportRows } from "@/lib/salesExport";
+import { SALES_EXPORT_COLUMNS, SALES_EXPORT_QUERY_COLUMNS, buildSalesExportRows, produtosPorVenda } from "@/lib/salesExport";
 import { EXPENSES_EXPORT_COLUMNS, buildExpensesExportRows, sortExpenses } from "@/lib/expensesExport";
 import { RESUMO_EXPORT_COLUMNS, buildResumoExportRows } from "@/lib/resultadoExport";
 import { nomeArquivo } from "@/lib/exportSheet";
@@ -1058,9 +1058,11 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
     () => (modeloPeriodo ? buildExpensesExportRows(modeloPeriodo.recorte.expenses, { includeTotalsRow: true }) : []),
     [modeloPeriodo]
   );
+  // Produtos de cada venda na planilha (16/12/2026, Suzano): os itens já vêm carregados com as vendas.
+  const produtosDasVendas = useMemo(() => produtosPorVenda(saleItems), [saleItems]);
   const periodoExportVendas = useMemo(
-    () => (modeloPeriodo ? buildSalesExportRows(modeloPeriodo.recorte.sales, contactsMap, { includeTotalsRow: true }) : []),
-    [modeloPeriodo, contactsMap]
+    () => (modeloPeriodo ? buildSalesExportRows(modeloPeriodo.recorte.sales, contactsMap, { includeTotalsRow: true, produtosPorVenda: produtosDasVendas }) : []),
+    [modeloPeriodo, contactsMap, produtosDasVendas]
   );
 
   // Resumo de estoque (atual)
@@ -1325,8 +1327,8 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   // Export columns/data — fonte única em src/lib/salesExport.js
   const exportColumns = SALES_EXPORT_COLUMNS;
   const exportData = useMemo(
-    () => buildSalesExportRows(monthSales, contactsMap, { includeTotalsRow: true }),
-    [monthSales, contactsMap]
+    () => buildSalesExportRows(monthSales, contactsMap, { includeTotalsRow: true, produtosPorVenda: produtosDasVendas }),
+    [monthSales, contactsMap, produtosDasVendas]
   );
 
   // Arquivo e título com a unidade (16/12/2026, auditoria B5): quem tem 2 unidades baixava dois
