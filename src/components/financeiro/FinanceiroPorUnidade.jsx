@@ -6,6 +6,7 @@ import TabResultado from "@/components/minha-loja/TabResultado";
 import { useAuth } from "@/lib/AuthContext";
 import { listarFranquias } from "@/lib/franchisesCache";
 import { nomeCurto } from "@/lib/networkOverview";
+import { nomeDaUnidade } from "@/lib/franchiseUtils";
 
 // A origem veio da Ficha (state.from) quando o caminho é /Unidade — decisão 7 do redesenho.
 const vindoDaFicha = (from) => typeof from === "string" && /^\/Unidade(\?|$)/.test(from);
@@ -126,7 +127,14 @@ export default function FinanceiroPorUnidade({ franchiseId, initialMonth = null,
       </div>
 
       {franchiseId ? (
-        <TabResultado key={franchiseId} franchiseId={franchiseId} currentUser={user} hideFranchiseeLinks initialMonth={initialMonth} />
+        <TabResultado
+          key={franchiseId}
+          franchiseId={franchiseId}
+          currentUser={user}
+          hideFranchiseeLinks
+          initialMonth={initialMonth}
+          nomeUnidade={unidadeAtual ? nomeDaUnidade(unidadeAtual) : ""}
+        />
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-surface-line bg-white px-4 py-12 text-center">
           <MaterialIcon icon="storefront" size={32} className="text-ink-3" aria-hidden="true" />

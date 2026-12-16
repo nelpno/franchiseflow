@@ -160,8 +160,11 @@ test("Vendas por produto (Bragança): todos os produtos do mês, por quantidade,
   assert.deepEqual(setembro.maisVendidos, setembro.produtos.slice(0, 5));
   const rows = buildProductsExportRows(setembro.produtos, { includeTotalsRow: true });
   assert.deepEqual(rows[0], { produto: "Lasanha", quantidade: 6, valor: 150, pct: 0.3125 }); // % em fração (célula de %)
-  assert.deepEqual(rows[rows.length - 1], { produto: "TOTAL", quantidade: 11, valor: 480, pct: 1, __resumo: true });
-  perto(rows.slice(0, -1).reduce((s, r) => s + r.pct, 0), 1);
+  // TOTAL (soma com SUBTOTAL no Excel) e, por último, o aviso de que desconto e frete não entram (16/12/2026)
+  assert.deepEqual(rows[rows.length - 2], { produto: "TOTAL", quantidade: 11, valor: 480, pct: 1, __resumo: true, __soma: true });
+  assert.equal(rows[rows.length - 1].__resumo, true);
+  assert.match(rows[rows.length - 1].__nota, /desconto e o frete da venda não entram/);
+  perto(rows.slice(0, -2).reduce((s, r) => s + r.pct, 0), 1);
   const cols = productsExportColumns(setembro.produtos);
   assert.deepEqual(cols.map((c) => c.header), ["Produto", "Quantidade", "Valor vendido (R$)", "% do total"]);
   assert.equal(cols[1].type, "int");
@@ -181,6 +184,20 @@ test("Planilha de produtos abre com número de verdade (xlsx)", async () => {
   assert.equal(ws.C2.v, 150);
   assert.equal(ws.D2.v, 0.3125);
   assert.equal(ws.D2.z, "0.0%");
+  // com TOTAL e aviso: linha em branco, TOTAL com SUBTOTAL nas 3 colunas de número, aviso na coluna A
+  // sem alargar a coluna (a frase tem 70 letras; "Produto" e os nomes, 10)
+  const wsT = buildExportWorksheet(XLSX, buildProductsExportRows(setembro.produtos, { includeTotalsRow: true }), productsExportColumns(setembro.produtos));
+  assert.equal(wsT.A5, undefined);
+  assert.equal(wsT.A6.v, "TOTAL");
+  assert.equal(wsT.B6.f, "SUBTOTAL(109,B2:B4)");
+  assert.equal(wsT.B6.v, 11);
+  assert.equal(wsT.C6.f, "SUBTOTAL(109,C2:C4)");
+  assert.equal(wsT.D6.f, "SUBTOTAL(109,D2:D4)");
+  assert.equal(wsT.D6.z, "0.0%");
+  assert.match(wsT.A7.v, /^Valor = quantidade/);
+  assert.equal(wsT.B7, undefined);
+  assert.ok(wsT["!cols"][0].wch < 20, `coluna A com ${wsT["!cols"][0].wch}`);
+  assert.equal(wsT["!autofilter"].ref, "A1:D4");
 });
 
 test("P3 item 5: pedido aberto só conta se foi feito neste mês ou no anterior (dia de Brasília)", () => {

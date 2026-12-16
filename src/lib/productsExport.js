@@ -20,6 +20,8 @@ export function produtosComPercentual(produtos) {
   return (produtos || []).map((p) => ({ ...p, pct: total > 0 ? (p.revenue / total) * 100 : 0 }));
 }
 
+export const NOTA_VALOR_PRODUTO = "Valor = quantidade × preço do item. O desconto e o frete da venda não entram.";
+
 export function productsExportColumns(produtos) {
   const inteiros = (produtos || []).every((p) => Number.isInteger(p.quantity));
   return [
@@ -47,7 +49,10 @@ export function buildProductsExportRows(produtos, { includeTotalsRow = false } =
       valor: r2(lista.reduce((s, p) => s + p.revenue, 0)),
       pct: 1,
       __resumo: true,
+      __soma: true,
     });
+    // A tela avisa e o arquivo não avisava: por isso a soma passa do Entrou das mesmas vendas (16/12/2026).
+    rows.push({ __resumo: true, __nota: NOTA_VALOR_PRODUTO });
   }
   return rows;
 }

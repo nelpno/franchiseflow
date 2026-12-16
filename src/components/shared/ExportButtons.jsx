@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
-import { buildExportWorksheet, COLUNA_NUMERICA, separarResumo, textoPdf } from "@/lib/exportSheet";
+import { buildExportWorkbook, COLUNA_NUMERICA, montarTabelaPdf, textoPdf } from "@/lib/exportSheet";
 
 import { registrarEvento as gravarEvento } from "@/lib/telemetria";
 /**
@@ -10,17 +10,20 @@ import { registrarEvento as gravarEvento } from "@/lib/telemetria";
  *
  * Props:
  *   data      – array of objects
- *   columns   – [{ key, header, format? }]
+ *   columns   – [{ key, header, type?, format?, excel?, pdf?, semQuebra? }] (`excel: false` só no PDF, `pdf: false` só no Excel)
  *   filename  – base filename (no extension)
  *   title     – PDF header title
  *   evento    – (opcional) prefixo do evento no Clarity: "<evento>_excel" / "<evento>_pdf"
+ *   nomeAba   – (opcional) nome da aba do Excel ("Vendas", "Despesas"...); sem ele, "Dados"
+ *   abas      – (opcional) só o Excel: [{ nome, data, columns, titulo?, filtro? }] no lugar de data/columns
+ *               (o Resultado sai com Resumo, Vendas e Despesas; o PDF continua sendo o de data/columns)
  */
 function registrarEvento(evento, formato) {
   if (!evento) return;
   try { gravarEvento(`${evento}_${formato}`); } catch { /* telemetria não pode derrubar o download */ }
 }
 
-export default function ExportButtons({ data, columns, filename, title, evento }) {
+export default function ExportButtons({ data, columns, filename, title, evento, nomeAba = "Dados", abas = null }) {
   // Trava contra clique repetido (S17 P3): um arquivo por vez; a ref segura o 2º toque antes
   // de o estado re-renderizar, o botão fica desligado e o finally sempre solta. Vale para
   // todas as telas que usam este componente.
@@ -44,9 +47,7 @@ export default function ExportButtons({ data, columns, filename, title, evento }
       const { saveAs } = await import("file-saver");
 
       // Número e data vão como número e data (coluna com `type`), não como texto.
-      const ws = buildExportWorksheet(XLSX, data, columns);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Dados");
+      const wb = buildExportWorkbook(XLSX, abas?.length ? abas : [{ nome: nomeAba, data, columns }]);
 
       const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
       saveAs(new Blob([buf], { type: "application/octet-stream" }), `${filename}.xlsx`);
@@ -80,14 +81,10 @@ export default function ExportButtons({ data, columns, filename, title, evento }
       doc.setTextColor(150, 150, 150);
       doc.text(`Gerado em ${new Date().toLocaleDateString("pt-BR")}`, 14, 32);
 
-      // Tabela. Texto passa pelo textoPdf (emoji no nome do cliente quebrava a célula inteira);
-      // as linhas de total (`__resumo`) vão no rodapé, em negrito, só na última página (16/12/2026).
-      const celula = (row, col) => textoPdf(col.format ? col.format(row[col.key]) : row[col.key] ?? "");
-      const { dados, resumo } = separarResumo(data);
-      const head = [columns.map((c) => textoPdf(c.header))];
-      const body = dados.map((row) => columns.map((col) => celula(row, col)));
-      const foot = resumo.map((row) => columns.map((col) => celula(row, col)));
-      const larga = columns.length > 9; // vendas tem 13 colunas: letra menor para caber sem quebrar palavra
+      // Tabela (montarTabelaPdf): texto pelo textoPdf (emoji no nome do cliente quebrava a célula inteira),
+      // linhas de total (`__resumo`) no rodapé, em negrito, só na última página, e só as colunas do PDF
+      // (`pdf: false` fica no Excel: a de vendas tem 8 das 21 do Excel). 16/12/2026.
+      const { cols, head, body, foot, columnStyles, larga } = montarTabelaPdf(data, columns);
 
       autoTable(doc, {
         startY: 38,
@@ -95,7 +92,7 @@ export default function ExportButtons({ data, columns, filename, title, evento }
         body,
         foot,
         showFoot: "lastPage",
-        styles: { fontSize: larga ? 8 : 9, cellPadding: larga ? 2 : 3 },
+        styles: { fontSize: larga ? 8 : 9, cellPadding: larga ? 1.6 : 2 },
         headStyles: {
           fillColor: [185, 28, 28],
           textColor: 255,
@@ -104,9 +101,12 @@ export default function ExportButtons({ data, columns, filename, title, evento }
         footStyles: { fillColor: [243, 238, 238], textColor: [40, 40, 40], fontStyle: "bold" },
         alternateRowStyles: { fillColor: [251, 249, 250] },
         margin: { left: 14, right: 14 },
-        // número à direita (soma de olho, como no Excel)
+        rowPageBreak: "avoid",
+        columnStyles,
+        // número à direita (soma de olho, como no Excel), com o título da coluna em cima dele
         didParseCell: (cell) => {
-          if (cell.section !== "head" && COLUNA_NUMERICA.has(columns[cell.column.index]?.type)) cell.cell.styles.halign = "right";
+          if (cell.cell.colSpan > 1) return;
+          if (COLUNA_NUMERICA.has(cols[cell.column.index]?.type)) cell.cell.styles.halign = "right";
         },
       });
 

@@ -306,11 +306,11 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 4. Abra o arquivo baixado. No celular, ele fica em "Downloads" ou nas notificações.
    - Imagem: aviso de download do celular. Círculo no nome do arquivo.
 
-**Deu certo quando:** a planilha abre com uma linha por venda: data, hora, cliente, produtos, pagamento e valor.
+**Deu certo quando:** a planilha abre com uma linha por venda: data, cliente, telefone, como pagou, valores, taxa do cartão, se já foi recebida e quando. Embaixo vêm o TOTAL, o já recebido e o que falta receber.
 
-**Dica:** a mesma planilha sai em **Mais › Gestão**, no quadro **Planilha das vendas**. Para mandar ao contador, abra o arquivo e use o compartilhar do celular.
+**Dica:** em **Mais › Gestão**, no quadro **Planilha das vendas**, o Excel vem também com o resumo do mês e os gastos, cada um na sua aba. Para mandar ao contador, abra o arquivo e use o compartilhar do celular.
 
-**Erro comum:** a planilha sai faltando vendas porque um filtro ficou ligado (**A receber**, **Recebidas** ou a busca). Deixe **Todas** e a busca vazia antes de baixar.
+**Erro comum:** a planilha sai faltando vendas porque um filtro ficou ligado (**A receber**, **Recebidas** ou a busca); o título do PDF mostra qual. Deixe **Todas** e a busca vazia antes de baixar.
 
 **Se não resolver:** Falar com a Maxi (guia 30).
 

@@ -329,6 +329,7 @@ export default function Gestao() {
                 franchiseId={franchiseId}
                 currentUser={currentUser}
                 contacts={franchiseContacts}
+                nomeUnidade={nomeDaUnidade(primaryFranchise)}
               />
             </Suspense>
           </TabsContent>

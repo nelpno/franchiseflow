@@ -60,6 +60,8 @@ import {
 import { getCategoryMeta, ehEstoqueInicial } from "@/lib/expenseCategories";
 import { SALES_EXPORT_COLUMNS, SALES_EXPORT_QUERY_COLUMNS, buildSalesExportRows } from "@/lib/salesExport";
 import { EXPENSES_EXPORT_COLUMNS, buildExpensesExportRows, sortExpenses } from "@/lib/expensesExport";
+import { RESUMO_EXPORT_COLUMNS, buildResumoExportRows } from "@/lib/resultadoExport";
+import { nomeArquivo } from "@/lib/exportSheet";
 import { SALE_PNL_COLUMNS } from "@/entities/columns";
 import ErrorState from "@/components/shared/ErrorState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -810,7 +812,7 @@ function mesInicial(initialMonth) {
   return Number.isNaN(d.getTime()) ? new Date() : d;
 }
 
-export default function TabResultado({ franchiseId, currentUser, contacts = [], hideFranchiseeLinks = false, initialMonth = null }) {
+export default function TabResultado({ franchiseId, currentUser, contacts = [], hideFranchiseeLinks = false, initialMonth = null, nomeUnidade = "" }) {
   const navigate = useNavigate();
   const [selectedMonth, setSelectedMonth] = useState(() => mesInicial(initialMonth));
   // Período da tela nova (13/10/2026, pedido do Alex): { modo: "mes" } | { modo: "total" } |
@@ -1327,6 +1329,15 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
     [monthSales, contactsMap]
   );
 
+  // Arquivo e título com a unidade (16/12/2026, auditoria B5): quem tem 2 unidades baixava dois
+  // "vendas-2026-12.xlsx" e o PDF não dizia de qual era. "vendas_jardim_2026-12", "Vendas — Jardim (dezembro 2026)".
+  const comUnidade = (tipo, quando) => `${tipo}${nomeUnidade ? ` — ${nomeUnidade}` : ""} (${quando})`;
+  const arquivoMes = (tipo) => nomeArquivo(tipo, nomeUnidade, format(selectedMonth, "yyyy-MM"));
+  const arquivoPeriodo = (tipo) => (modeloPeriodo ? nomeArquivo(tipo, nomeUnidade, `${modeloPeriodo.periodo.de} a ${modeloPeriodo.periodo.ate}`) : tipo);
+  // Aba Resumo do Excel da "Planilha das vendas" (B6): a conta da tela, com os mesmos números.
+  const resumoMesExport = useMemo(() => (modeloV2 ? buildResumoExportRows(modeloV2.mes) : []), [modeloV2]);
+  const resumoPeriodoExport = useMemo(() => (modeloPeriodo ? buildResumoExportRows(modeloPeriodo.mes) : []), [modeloPeriodo]);
+
   const hasData = monthSales.length > 0 || monthExpenses.length > 0;
 
   // Diálogos (gasto, compra fora da fábrica, excluir) — os mesmos nas duas telas.
@@ -1483,17 +1494,23 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           exportDespesas={{
             data: periodoExportDespesas,
             columns: EXPENSES_EXPORT_COLUMNS,
-            filename: `despesas-${modeloPeriodo.periodo.de}-a-${modeloPeriodo.periodo.ate}`,
-            title: `Despesas — ${modeloPeriodo.periodo.rotulo}`,
+            filename: arquivoPeriodo("despesas"),
+            title: comUnidade("Despesas", modeloPeriodo.periodo.rotulo),
             evento: "planilha_despesas",
+            nomeAba: "Despesas",
           }}
           exportVendas={{
             count: modeloPeriodo.recorte.sales.length,
             data: periodoExportVendas,
             columns: exportColumns,
-            filename: `vendas-${modeloPeriodo.periodo.de}-a-${modeloPeriodo.periodo.ate}`,
-            title: `Vendas — ${modeloPeriodo.periodo.rotulo}`,
+            filename: arquivoPeriodo("vendas"),
+            title: comUnidade("Vendas", modeloPeriodo.periodo.rotulo),
             evento: "planilha_resultado",
+            abas: [
+              { nome: "Resumo", data: resumoPeriodoExport, columns: RESUMO_EXPORT_COLUMNS, titulo: comUnidade("Resultado", modeloPeriodo.periodo.rotulo), filtro: false },
+              { nome: "Vendas", data: periodoExportVendas, columns: exportColumns },
+              { nome: "Despesas", data: periodoExportDespesas, columns: EXPENSES_EXPORT_COLUMNS },
+            ],
           }}
           auditLogs={auditLogs}
           carregarProdutosDoPeriodo={carregarProdutosDoPeriodo}
@@ -1503,6 +1520,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           onAbrirPersonalizado={() => setDatasAbertas(true)}
           onIrParaMes={handleIrParaMes}
           dono={dono}
+          nomeUnidade={nomeUnidade}
         />
         {dialogos}
         {folhaDatas}
@@ -1533,17 +1551,23 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           exportDespesas={{
             data: expensesExportData,
             columns: EXPENSES_EXPORT_COLUMNS,
-            filename: `despesas-${format(selectedMonth, "yyyy-MM")}`,
-            title: `Despesas — ${monthLabel}`,
+            filename: arquivoMes("despesas"),
+            title: comUnidade("Despesas", monthLabel),
             evento: "planilha_despesas",
+            nomeAba: "Despesas",
           }}
           exportVendas={{
             count: monthSales.length,
             data: exportData,
             columns: exportColumns,
-            filename: `vendas-${format(selectedMonth, "yyyy-MM")}`,
-            title: `Vendas — ${monthLabel}`,
+            filename: arquivoMes("vendas"),
+            title: comUnidade("Vendas", monthLabel),
             evento: "planilha_resultado",
+            abas: [
+              { nome: "Resumo", data: resumoMesExport, columns: RESUMO_EXPORT_COLUMNS, titulo: comUnidade("Resultado", monthLabel), filtro: false },
+              { nome: "Vendas", data: exportData, columns: exportColumns },
+              { nome: "Despesas", data: expensesExportData, columns: EXPENSES_EXPORT_COLUMNS },
+            ],
           }}
           auditLogs={auditLogs}
           carregarProdutosDoPeriodo={carregarProdutosDoPeriodo}
@@ -1552,6 +1576,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           onEscolherModo={handleEscolherModo}
           onIrParaMes={handleIrParaMes}
           dono={dono}
+          nomeUnidade={nomeUnidade}
         />
         {dialogos}
         {folhaDatas}
@@ -1624,9 +1649,10 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
                   <ExportButtons
                     data={expensesExportData}
                     columns={EXPENSES_EXPORT_COLUMNS}
-                    filename={`despesas-${format(selectedMonth, "yyyy-MM")}`}
-                    title={`Despesas — ${monthLabel}`}
+                    filename={arquivoMes("despesas")}
+                    title={comUnidade("Despesas", monthLabel)}
                     evento="planilha_despesas"
+                    nomeAba="Despesas"
                   />
                   <Button size="sm" onClick={handleLancarDespesa} className="gap-1.5 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs">
                     <MaterialIcon icon="add" size={16} />
@@ -1697,9 +1723,10 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
                   <ExportButtons
                     data={exportData}
                     columns={exportColumns}
-                    filename={`vendas-${format(selectedMonth, "yyyy-MM")}`}
-                    title={`Vendas — ${monthLabel}`}
+                    filename={arquivoMes("vendas")}
+                    title={comUnidade("Vendas", monthLabel)}
                     evento="planilha_resultado"
+                    nomeAba="Vendas"
                   />
                 </div>
               </CardContent>

@@ -4,7 +4,9 @@ import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { InventoryItem, getStandardProductCatalog, updateInventoryCountIfUnchanged } from "@/entities/all";
 import { sanitizeCSVCell } from "@/lib/csvSanitize";
-import { buildExportWorksheet } from "@/lib/exportSheet";
+import { buildExportWorksheet, nomeArquivo } from "@/lib/exportSheet";
+import { dataHoraBR } from "@/lib/salesExport";
+import { nomeDaUnidade } from "@/lib/franchiseUtils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1085,16 +1087,18 @@ export default function TabEstoque({
       return;
     }
     const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+    // Quantidade contada em unidade sai sem casas ("8", não "8,00"); com kg, só as casas que tem (16/12/2026).
+    const inteiro = (campo) => filteredItems.every((item) => { const v = num(item[campo]); return v == null || Number.isInteger(v); });
     const columns = [
       { key: "produto", header: "Produto", type: "text" },
       { key: "categoria", header: "Categoria", type: "text" },
-      { key: "quantidade", header: "Quantidade", type: "brl" },
+      { key: "quantidade", header: "Quantidade", type: inteiro("quantity") ? "int" : "num" },
       { key: "unidade", header: "Unidade", type: "text" },
-      { key: "minimo", header: "Estoque Mínimo", type: "brl" },
-      { key: "custo", header: "Preço Custo", type: "brl" },
-      { key: "venda", header: "Preço Venda", type: "brl" },
-      { key: "giro", header: "Vendas por semana", type: "brl" },
-      { key: "atualizado", header: "Última Atualização", type: "datetime" },
+      { key: "minimo", header: "Estoque mínimo", type: inteiro("min_stock") ? "int" : "num" },
+      { key: "custo", header: "Preço de custo", type: "brl" },
+      { key: "venda", header: "Preço de venda", type: "brl" },
+      { key: "giro", header: "Vendas por semana", type: "num" },
+      { key: "atualizado", header: "Última atualização", type: "datetime" },
     ];
     const data = filteredItems.map((item) => ({
       produto: sanitizeCSVCell(item.product_name),
@@ -1105,7 +1109,7 @@ export default function TabEstoque({
       custo: num(item.cost_price),
       venda: num(item.sale_price),
       giro: Math.round((giroByItem[item.id] || 0) * 10) / 10,
-      atualizado: item.updated_at ? new Date(item.updated_at) : null,
+      atualizado: dataHoraBR(item.updated_at),
     }));
     try {
       const XLSX = await import("xlsx");
@@ -1114,7 +1118,8 @@ export default function TabEstoque({
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Estoque");
       const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-      saveAs(new Blob([buf], { type: "application/octet-stream" }), `estoque_${format(new Date(), "yyyy-MM-dd")}.xlsx`);
+      const unidade = franchises.find((f) => f.evolution_instance_id === franchiseId);
+      saveAs(new Blob([buf], { type: "application/octet-stream" }), `${nomeArquivo("estoque", unidade ? nomeDaUnidade(unidade) : "", format(new Date(), "yyyy-MM-dd"))}.xlsx`);
       toast.success("Planilha exportada.");
     } catch (err) {
       console.error("Erro ao exportar planilha:", err);

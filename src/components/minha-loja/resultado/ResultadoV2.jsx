@@ -13,6 +13,7 @@ import { formatBRL, formatBRLCompactResultado } from "@/lib/formatters";
 import { getCategoryMeta, ehEstoqueInicial } from "@/lib/expenseCategories";
 import { textoComparacaoSobrou, blocosDoResultado, fraseDeCada100, chaveDoGrupoDeGasto } from "@/lib/resultadoTela";
 import { buildProductsExportRows, productsExportColumns, produtosComPercentual } from "@/lib/productsExport";
+import { nomeArquivo } from "@/lib/exportSheet";
 import { limitesDoMes, validarPeriodo, rotuloPeriodo } from "@/lib/periodoProdutos";
 import { CARTAO, H2, TOM_ATENCAO, BTN_SECUNDARIO, BTN_PRIMARIO } from "@/components/shared/adminUi";
 import DinheiroDoDono from "@/components/minha-loja/resultado/DinheiroDoDono";
@@ -333,7 +334,7 @@ function ContaDoMes({ modelo, despesas }) {
 }
 
 // --------------------------------------------------------------- Mais vendidos
-function MaisVendidos({ modelo, monthLabel, carregarProdutosDoPeriodo }) {
+function MaisVendidos({ modelo, monthLabel, carregarProdutosDoPeriodo, nomeUnidade }) {
   const top = modelo.maisVendidos;
   const [todos, setTodos] = useState(false);
   return (
@@ -366,6 +367,7 @@ function MaisVendidos({ modelo, monthLabel, carregarProdutosDoPeriodo }) {
         limites={modelo.limites}
         monthLabel={monthLabel}
         carregarProdutosDoPeriodo={carregarProdutosDoPeriodo}
+        nomeUnidade={nomeUnidade}
       />
     </section>
   );
@@ -377,7 +379,7 @@ function MaisVendidos({ modelo, monthLabel, carregarProdutosDoPeriodo }) {
 // vendas daquele intervalo (carregarProdutosDoPeriodo, em TabResultado) e a planilha sai dele.
 // 13/10/2026: com o Resultado em "Desde o início"/"Personalizado", abre nas datas do período
 // (`limites`) em vez do mês.
-function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthLabel, carregarProdutosDoPeriodo }) {
+function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthLabel, carregarProdutosDoPeriodo, nomeUnidade }) {
   const mes = limites || limitesDoMes(chave);
   const chaveAbertura = limites ? `${limites.de}|${limites.ate}` : chave;
   const [de, setDe] = useState(mes.de);
@@ -465,9 +467,10 @@ function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthL
           <ExportButtons
             data={buildProductsExportRows(ativos, { includeTotalsRow: true })}
             columns={productsExportColumns(ativos)}
-            filename={periodo ? `vendas-por-produto-${periodo.de}-a-${periodo.ate}` : limites ? `vendas-por-produto-${limites.de}-a-${limites.ate}` : `vendas-por-produto-${chave}`}
-            title={`Vendas por produto · ${rotulo}`}
+            filename={nomeArquivo("vendas-por-produto", nomeUnidade, periodo ? `${periodo.de} a ${periodo.ate}` : limites ? `${limites.de} a ${limites.ate}` : chave)}
+            title={`Vendas por produto${nomeUnidade ? ` — ${nomeUnidade}` : ""} (${rotulo})`}
             evento="planilha_produtos"
+            nomeAba="Produtos"
           />
         </div>
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -755,6 +758,7 @@ export default function ResultadoV2({
   onAbrirPersonalizado,
   onIrParaMes,
   dono,
+  nomeUnidade = "",
 }) {
   const [escolhendo, setEscolhendo] = useState(false);
   const emPeriodo = !!modelo.periodo;
@@ -794,7 +798,7 @@ export default function ResultadoV2({
       {tem("doMes") && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5 [&>*]:min-w-0">
           <ContaDoMes modelo={modelo} despesas={despesas} />
-          <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} />
+          <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} nomeUnidade={nomeUnidade} />
         </div>
       )}
       {tem("vazio") && (
@@ -837,6 +841,7 @@ export default function ResultadoV2({
           <div>
             <h2 className="font-plus-jakarta text-base font-bold text-ink">Planilha das vendas</h2>
             <p className={CAP}>{exportVendas.count} venda{exportVendas.count !== 1 ? "s" : ""} {emPeriodo ? "no período" : `em ${monthLabel}`}</p>
+            {exportVendas.abas && <p className={CAP}>No Excel vão também o resumo e os gastos.</p>}
           </div>
           <ExportButtons
             data={exportVendas.data}
@@ -844,6 +849,8 @@ export default function ResultadoV2({
             filename={exportVendas.filename}
             title={exportVendas.title}
             evento={exportVendas.evento}
+            nomeAba="Vendas"
+            abas={exportVendas.abas}
           />
         </section>
       )}

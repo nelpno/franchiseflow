@@ -86,6 +86,29 @@ test("o .xlsx sai com valor numérico e data (lido de volta)", () => {
   assert.notEqual(at(1, "lancado_em").t, "s");
   assert.equal(at(5, "amount"), undefined); // linha em branco antes do total
   assert.equal(at(6, "amount").v, 692.5);
+  // sem estoque inicial o TOTAL é SUBTOTAL da coluna (acompanha o filtro) e guarda o valor
+  const L = XLSX.utils.encode_col(col("amount"));
+  assert.equal(ws[XLSX.utils.encode_cell({ r: 6, c: col("amount") })].f, `SUBTOTAL(109,${L}2:${L}5)`);
+  assert.equal(at(6, "amount").f, `SUBTOTAL(109,${L}2:${L}5)`, "a fórmula vai para o arquivo");
+});
+
+test("com estoque inicial o TOTAL fica número fixo (a fórmula somaria a abertura junto)", () => {
+  const comAbertura = [
+    ...despesas,
+    { id: "e5", expense_date: "2026-09-02", created_at: "2026-09-02T12:00:00Z", category: "estoque_inicial", description: "Pedido de abertura", amount: "4811.30", source: "purchase_order" },
+  ];
+  const ws = buildExportWorksheet(XLSX, buildExpensesExportRows(comAbertura, { includeTotalsRow: true }), EXPENSES_EXPORT_COLUMNS);
+  const c = EXPENSES_EXPORT_COLUMNS.findIndex((x) => x.key === "amount");
+  const total = ws[XLSX.utils.encode_cell({ r: 7, c })];
+  assert.equal(total.v, 692.5);
+  assert.equal(total.f, undefined);
+});
+
+test("no PDF, \"Lançado em\" fica de fora; no Excel, fica", () => {
+  const lancado = EXPENSES_EXPORT_COLUMNS.find((c) => c.key === "lancado_em");
+  assert.equal(lancado.pdf, false);
+  const ws = buildExportWorksheet(XLSX, buildExpensesExportRows(despesas), EXPENSES_EXPORT_COLUMNS);
+  assert.equal(ws.G1.v, "Lançado em");
 });
 
 console.log(`\n${passed} testes ok`);

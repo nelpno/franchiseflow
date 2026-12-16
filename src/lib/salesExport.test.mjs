@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import { buildSalesExportRows, SALES_EXPORT_COLUMNS, SALES_EXPORT_QUERY_COLUMNS } from "./salesExport.js";
-import { buildExportWorksheet, textoPdf } from "./exportSheet.js";
+import { buildExportWorksheet, buildExportWorkbook, colunasDoPdf, nomeArquivo, pdfSemQuebra, textoPdf } from "./exportSheet.js";
+import { SALE_PNL_COLUMNS } from "../entities/columns.js";
 
 let passed = 0;
 function test(name, fn) {
@@ -95,9 +96,13 @@ test("total da venda, já recebido e falta receber (16/12/2026: o \"Valor Recebi
 });
 
 test("a consulta traz as colunas que o export usa", () => {
-  for (const c of "sale_number customer_name contact_phone created_at".split(" ")) {
-    assert.ok(SALES_EXPORT_QUERY_COLUMNS.includes(c), c);
-  }
+  // o Resultado pede `id, sale_date, ${SALE_PNL_COLUMNS}, contact_id, source, net_value, ${SALES_EXPORT_QUERY_COLUMNS}`
+  const pedidas = new Set(`id, sale_date, ${SALE_PNL_COLUMNS}, contact_id, source, net_value, ${SALES_EXPORT_QUERY_COLUMNS}`.split(",").map((c) => c.trim()));
+  const usadas = "sale_number customer_name contact_phone created_at payment_confirmed confirmed_at payment_method payment_method_2 payment_value_2 delivery_method observacoes source value discount_amount delivery_fee card_fee_amount fee_passed_to_customer discount_type discount_input desconto_origem desconto_codigo credito_usado";
+  for (const c of usadas.split(" ")) assert.ok(pedidas.has(c), `a consulta do Resultado não traz ${c}`);
+  const lista = SALES_EXPORT_QUERY_COLUMNS.split(",").map((c) => c.trim());
+  assert.equal(new Set(lista).size, lista.length, "coluna repetida no select");
+  for (const c of lista) assert.ok(!`${SALE_PNL_COLUMNS}, id, sale_date, contact_id, source, net_value`.split(",").map((x) => x.trim()).includes(c), `${c} já vem no select do Resultado`);
 });
 
 test("o arquivo .xlsx tem célula de número, data e hora (lido de volta)", () => {
@@ -107,7 +112,8 @@ test("o arquivo .xlsx tem célula de número, data e hora (lido de volta)", () =
   const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
   const back = XLSX.read(buf, { type: "array", cellDates: true, cellNF: true });
   const sh = back.Sheets.Dados;
-  const col = (key) => SALES_EXPORT_COLUMNS.findIndex((c) => c.key === key);
+  const doExcel = SALES_EXPORT_COLUMNS.filter((c) => c.excel !== false);
+  const col = (key) => doExcel.findIndex((c) => c.key === key);
   const at = (r, key) => sh[XLSX.utils.encode_cell({ r, c: col(key) })];
 
   assert.equal(at(0, "hora").v, "Hora do lançamento");
@@ -128,14 +134,22 @@ test("o arquivo .xlsx tem célula de número, data e hora (lido de volta)", () =
   assert.equal(at(4, "net_value").v, 148.9);
   assert.equal(at(6, "customer").v, "Falta receber");
   assert.equal(at(6, "net_value").v, 98.9);
-  assert.equal(sh["!autofilter"]?.ref, "A1:M3");
+  // 21 colunas no Excel (A a U): o filtro pega o cabeçalho e as 2 vendas
+  assert.equal(sh["!autofilter"]?.ref, "A1:U3");
+  // o TOTAL soma com SUBTOTAL (acompanha o filtro); "Já recebido" e "Falta receber" ficam fixos
+  const L = XLSX.utils.encode_col(col("net_value"));
+  assert.equal(at(4, "net_value").f, `SUBTOTAL(109,${L}2:${L}3)`);
+  assert.equal(at(4, "value").f, `SUBTOTAL(109,${XLSX.utils.encode_col(col("value"))}2:${XLSX.utils.encode_col(col("value"))}3)`);
+  assert.equal(at(4, "sale_number"), undefined, "Nº do pedido não soma");
+  assert.equal(at(5, "net_value").f, undefined);
+  assert.equal(at(6, "net_value").f, undefined);
 });
 
 test("a data gravada no arquivo é o dia da venda, sem voltar pelo fuso de 1899", () => {
   // 16/12/2026: o xlsx convertia o Date pelo fuso de 1899 (São Paulo -3:06:28) e o 05/09 ia como
   // 04/09 23:59:32. O número de série tem de ser inteiro: 05/09/2026 = 46270, 01/09/2026 = 46266.
   const ws = buildExportWorksheet(XLSX, rows, SALES_EXPORT_COLUMNS);
-  const c = SALES_EXPORT_COLUMNS.findIndex((x) => x.key === "sale_date");
+  const c = SALES_EXPORT_COLUMNS.filter((x) => x.excel !== false).findIndex((x) => x.key === "sale_date");
   assert.equal(ws[XLSX.utils.encode_cell({ r: 1, c })].v, 46270);
   assert.equal(ws[XLSX.utils.encode_cell({ r: 2, c })].v, 46266);
   const wb = XLSX.utils.book_new();
@@ -153,6 +167,110 @@ test("PDF: emoji sai do texto; acento, Nº e travessão ficam (16/12/2026)", () 
   assert.equal(textoPdf(null), "");
   assert.equal(textoPdf("Joa\u0303o"), "João", "acento separado vira a letra acentuada");
   assert.equal(textoPdf("linha 1 \n linha 2"), "linha 1\nlinha 2");
+});
+
+test("Excel: forma e valor de cada pagamento, taxa e quem pagou, origem do desconto, quem lançou e quando recebeu (16/12/2026)", () => {
+  const vendas = [
+    // em 2 formas, com taxa do cartão paga pela unidade, desconto de cupom + crédito do cliente, recebida
+    {
+      id: "d1", sale_date: "2026-12-10", created_at: "2026-12-10T15:00:00Z", sale_number: 7, customer_name: "Ana",
+      payment_method: "pix", payment_method_2: "credit", payment_value_2: 76.6,
+      value: 180, discount_amount: 25, delivery_fee: 6.6, card_fee_amount: 3.83, fee_passed_to_customer: false,
+      desconto_origem: "cupom", desconto_codigo: "MAXI10", credito_usado: 20,
+      payment_confirmed: true, confirmed_at: "2026-12-11T01:15:00Z", source: "manual",
+    },
+    // do robô, uma forma só, taxa paga pelo cliente, a receber (confirmed_at velho não vale)
+    {
+      id: "d2", sale_date: "2026-12-12", created_at: "2026-12-12T13:00:00Z", sale_number: 8, customer_name: "Bia",
+      payment_method: "credit", value: 100, discount_amount: 10, delivery_fee: 0,
+      discount_type: "percent", discount_input: 10, desconto_origem: "promocao",
+      card_fee_amount: 4.5, fee_passed_to_customer: true, payment_confirmed: false, confirmed_at: "2026-12-12T14:00:00Z", source: "bot",
+    },
+    // à mão, dinheiro, sem taxa nem desconto
+    { id: "d3", sale_date: "2026-12-13", created_at: "2026-12-13T12:00:00Z", sale_number: 9, customer_name: "Caio", payment_method: "cash", value: 50, discount_amount: 0, delivery_fee: 0, payment_confirmed: true, confirmed_at: "2026-12-13T12:00:00Z" },
+  ];
+  const [a, b, c, total] = buildSalesExportRows(vendas, {}, { includeTotalsRow: true });
+  // 180 - 25 + 6,6 = 161,60: PIX 85,00 + Crédito 76,60
+  assert.equal(a.net_value, 161.6);
+  assert.equal(a.forma_1, "PIX");
+  assert.equal(a.valor_1, 85);
+  assert.equal(a.forma_2, "Crédito");
+  assert.equal(a.valor_2, 76.6);
+  assert.equal(a.payment_method, "PIX R$ 85,00 + Crédito R$ 76,60", "o PDF segue com o texto");
+  assert.equal(a.card_fee, 3.83);
+  assert.equal(a.taxa_paga_por, "Unidade");
+  assert.equal(a.desconto_origem, "Cupom MAXI10 R$ 5,00 + Crédito do cliente R$ 20,00");
+  assert.equal(a.quem_lancou, "À mão");
+  // 01:15 UTC do dia 11 = 22:15 do dia 10 em Brasília
+  assert.equal(a.recebido_em.getDate(), 10);
+  assert.equal(a.recebido_em.getHours(), 22);
+  assert.equal(a.recebido_em.getMinutes(), 15);
+  // uma forma só: o total inteiro nela
+  assert.equal(b.forma_1, "Crédito");
+  assert.equal(b.valor_1, 90);
+  assert.equal(b.forma_2, "");
+  assert.equal(b.valor_2, null);
+  assert.equal(b.taxa_paga_por, "Cliente");
+  assert.equal(b.desconto_origem, "Promoção (10%)");
+  assert.equal(b.quem_lancou, "Robô");
+  assert.equal(b.recebido_em, null, "a receber não tem data de recebido");
+  assert.equal(c.card_fee, null);
+  assert.equal(c.taxa_paga_por, "");
+  assert.equal(c.desconto_origem, "");
+  assert.equal(c.forma_1, "Dinheiro");
+  assert.equal(c.valor_1, 50);
+  // TOTAL soma a taxa das duas (a do cliente também: é a coluna); as formas não somam
+  assert.equal(total.card_fee, 8.33);
+  assert.equal(total.valor_1, null);
+  assert.equal(total.__soma, true);
+
+  // no arquivo: data e hora do recebido como data, valor como número
+  const ws = buildExportWorksheet(XLSX, buildSalesExportRows(vendas, {}, { includeTotalsRow: true }), SALES_EXPORT_COLUMNS);
+  const doExcel = SALES_EXPORT_COLUMNS.filter((x) => x.excel !== false);
+  const at = (r, k) => ws[XLSX.utils.encode_cell({ r, c: doExcel.findIndex((x) => x.key === k) })];
+  assert.equal(at(1, "recebido_em").z, "dd/mm/yyyy hh:mm");
+  assert.ok(Math.abs(at(1, "recebido_em").v - (46366 + 22.25 / 24)) < 1e-9, `22:15 de 10/12/2026, veio ${at(1, "recebido_em").v}`);
+  assert.equal(at(1, "valor_2").v, 76.6);
+  assert.equal(at(2, "valor_2"), undefined);
+  assert.equal(at(5, "card_fee").f, `SUBTOTAL(109,${XLSX.utils.encode_col(doExcel.findIndex((x) => x.key === "card_fee"))}2:${XLSX.utils.encode_col(doExcel.findIndex((x) => x.key === "card_fee"))}4)`);
+});
+
+test("PDF de vendas: só as 8 colunas que cabem na folha; Excel sem o texto do pagamento (16/12/2026)", () => {
+  assert.deepEqual(colunasDoPdf(SALES_EXPORT_COLUMNS).map((c) => c.header), [
+    "Data", "Nº do pedido", "Cliente", "Pagamento", "Desconto (R$)", "Frete (R$)", "Total da venda (R$)", "Status",
+  ]);
+  const doExcel = SALES_EXPORT_COLUMNS.filter((c) => c.excel !== false).map((c) => c.key);
+  assert.ok(!doExcel.includes("payment_method"));
+  assert.equal(doExcel.length, 21);
+  // não quebra no meio: data, número e Status; quebra: Cliente e Pagamento
+  const pdf = colunasDoPdf(SALES_EXPORT_COLUMNS);
+  assert.deepEqual(pdf.filter(pdfSemQuebra).map((c) => c.key), ["sale_date", "sale_number", "discount_amount", "delivery_fee", "net_value", "status"]);
+});
+
+test("nome do arquivo: sem acento, com a unidade, partes vazias puladas", () => {
+  assert.equal(nomeArquivo("vendas", "Itápolis Centro", "2026-12"), "vendas_itapolis-centro_2026-12");
+  assert.equal(nomeArquivo("vendas", "", "Dez/2026", null, "2026-12-16"), "vendas_dez-2026_2026-12-16");
+  assert.equal(nomeArquivo("despesas", "São José do Rio Preto (Centro)", "2026-12-01 a 2026-12-15"), "despesas_sao-jose-do-rio-preto-centro_2026-12-01-a-2026-12-15");
+});
+
+test("arquivo com várias abas, na ordem e com nome válido", () => {
+  const wb = buildExportWorkbook(XLSX, [
+    { nome: "Resumo", data: [{ a: "x" }], columns: [{ key: "a", header: "A", type: "text" }], filtro: false, titulo: "Resultado" },
+    { nome: "Vendas", data: rows, columns: SALES_EXPORT_COLUMNS },
+    { nome: "Vendas", data: [], columns: SALES_EXPORT_COLUMNS },
+    { nome: "Despesas: dez/2026 [x]", data: [], columns: [{ key: "a", header: "A" }] },
+  ]);
+  assert.deepEqual(wb.SheetNames, ["Resumo", "Vendas", "Vendas (2)", "Despesas dez 2026 x"]);
+  const resumo = wb.Sheets.Resumo;
+  assert.equal(resumo.A1.v, "Resultado");
+  assert.equal(resumo.A3.v, "A", "cabeçalho depois do título e de uma linha em branco");
+  assert.equal(resumo.A4.v, "x");
+  assert.equal(resumo["!autofilter"], undefined);
+  assert.equal(wb.Sheets.Vendas["!autofilter"].ref, "A1:U3");
+  assert.equal(wb.Sheets["Vendas (2)"].A1.v, "Data", "aba sem venda fica só com o cabeçalho");
+  // abre de volta (o arquivo é válido)
+  const back = XLSX.read(XLSX.write(wb, { bookType: "xlsx", type: "array" }), { type: "array" });
+  assert.equal(back.SheetNames.length, 4);
 });
 
 test("coluna sem type continua como texto do format (compatível)", () => {

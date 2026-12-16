@@ -35,6 +35,7 @@ import { formatBRL as formatCurrency } from "@/lib/formatters";
 import { linhasDesconto } from "@/lib/cupom";
 import { formatPhone, getWhatsAppLink } from "@/lib/whatsappUtils";
 import { SALES_EXPORT_COLUMNS, buildSalesExportRows } from "@/lib/salesExport";
+import { nomeArquivo } from "@/lib/exportSheet";
 import { fireCapiOnConfirm, fireCapiBatch } from "@/lib/capiManual";
 import { patchRecebimento } from "@/lib/recebimento";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
@@ -693,24 +694,24 @@ export default function TabLancar({
   // Summary for the filtered period (lista filtrada INTEIRA, nunca só a página visível)
   const periodStats = useMemo(() => resumoVendas(filteredSales), [filteredSales]);
 
-  // Export config — period label slug + filename
+  // Export config — período e filtro no nome e no título (16/12/2026, auditoria B5): o arquivo respeita a
+  // busca e o "A receber", e o título dizia só "(Este mês)"; alguém mandava o PDF de 3 vendas achando que
+  // era o mês. "Todas" carrega só os últimos 6 meses (Vendas.jsx) e agora diz isso.
   const exportConfig = useMemo(() => {
     const periodLabel = period === "month"
       ? formatMonthLabel(monthOffset)
-      : (PERIOD_FILTERS.find((p) => p.value === period)?.label || "vendas");
-    const slug = (s) =>
-      String(s || "")
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
+      : period === "all"
+        ? "últimos 6 meses"
+        : (PERIOD_FILTERS.find((p) => p.value === period)?.label || "vendas");
+    const soRecebido = { pending: "só a receber", confirmed: "só recebidas" }[confirmationFilter] || "";
+    const busca = searchTerm.trim();
+    const filtros = [periodLabel, soRecebido, busca ? `busca: ${busca}` : ""].filter(Boolean).join(", ");
     const today = format(new Date(), "yyyy-MM-dd");
-    const filename = `vendas_${slug(franchiseName) || "franquia"}_${slug(periodLabel)}_${today}`;
-    const title = `Vendas — ${franchiseName || ""} (${periodLabel})`;
+    const filename = nomeArquivo("vendas", franchiseName || "franquia", periodLabel, soRecebido, today);
+    const title = `Vendas — ${franchiseName || ""} (${filtros})`;
     const data = buildSalesExportRows(filteredSales, contactsMap, { includeTotalsRow: true });
     return { filename, title, data };
-  }, [filteredSales, contactsMap, period, monthOffset, franchiseName]);
+  }, [filteredSales, contactsMap, period, monthOffset, franchiseName, confirmationFilter, searchTerm]);
 
   // Ações da venda aberta, lista nova (S12.5): tudo com texto; Excluir fica sozinho numa
   // linha de baixo, do outro lado, longe do Editar. "Voltar para a receber" é o estorno
@@ -1436,6 +1437,7 @@ export default function TabLancar({
             filename={exportConfig.filename}
             title={exportConfig.title}
             evento="planilha_vendas"
+            nomeAba="Vendas"
           />
         </div>
       </div>
