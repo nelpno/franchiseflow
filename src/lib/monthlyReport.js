@@ -89,12 +89,19 @@ export function resumirLinhas({ mSales = [], mItems = [], mExp = [], ateDia = nu
 
   // De onde veio: robô × lançada à mão (sales.source) e formas de pagamento, em valor recebido.
   const porOrigem = { robo: { n: 0, valor: 0 }, manual: { n: 0, valor: 0 } };
+  // Ainda a receber (16/12/2026, relatório do mês): venda sem payment_confirmed, o mesmo Status da
+  // lista de vendas. Já conta no Entrou (contrato do Sobrou); é o estado de AGORA, não o do fim do mês.
+  const aReceber = { n: 0, valor: 0 };
   const pagamentos = {};
   for (const s of mSales) {
     const v = getSaleNetValue(s);
     const o = s.source === "bot" ? porOrigem.robo : porOrigem.manual;
     o.n += 1;
     o.valor += v;
+    if (!s.payment_confirmed) {
+      aReceber.n += 1;
+      aReceber.valor += v;
+    }
     // Dividida em 2 formas (09/12/2026): cada forma leva o valor DELA (v é sem taxa de cartão: a taxa sai em "saiu").
     // A venda conta 1 vez em cada forma que usou.
     const pg = pagamentoDaVenda(s);
@@ -172,6 +179,7 @@ export function resumirLinhas({ mSales = [], mItems = [], mExp = [], ateDia = nu
     entregas: mSales.filter((s) => num(s.delivery_fee) > 0).length,
     saiu: pnl.taxasCartao + pnl.outrasDespesas,
     porOrigem,
+    aReceber,
     porPagamento,
     paraOndeFoi,
     quantidades: quantidadesPorProduto(mItems),

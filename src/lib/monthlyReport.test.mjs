@@ -103,3 +103,29 @@ test("venda paga em 2 formas: cada forma leva o valor dela, sem taxa (a taxa sai
   assert.ok(Math.abs(por["Crédito"] - 100) < 0.01, `Crédito ${por["Crédito"]}`);
   assert.equal(set.saiu, 3); // a taxa do crédito
 });
+
+test("ainda a receber: venda sem payment_confirmed, já dentro do Entrou (relatório do mês, 16/12/2026)", () => {
+  const r = montarRelatorioMensal({
+    sales: [
+      { id: "r1", sale_date: "2026-09-03", value: 100, discount_amount: 0, delivery_fee: 10, payment_confirmed: true, source: "bot" },
+      { id: "r2", sale_date: "2026-09-04", value: 60, discount_amount: 5, delivery_fee: 0, payment_confirmed: false, source: "manual" },
+      { id: "r3", sale_date: "2026-09-05", value: 40, discount_amount: 0, delivery_fee: 0, source: "manual" }, // sem o campo = a receber
+    ],
+    saleItems: [], expenses: [], mesSelecionado: HOJE, hoje: HOJE,
+  });
+  const set = r.meses[r.meses.length - 1];
+  assert.deepEqual(set.aReceber, { n: 2, valor: 95 });
+  assert.equal(set.faturamento, 205);
+  assert.deepEqual(set.porOrigem, { robo: { n: 1, valor: 110 }, manual: { n: 2, valor: 95 } });
+  // mês sem venda: zero, não undefined (o PDF lê direto)
+  assert.deepEqual(r.meses[0].aReceber, { n: 0, valor: 0 });
+});
+
+test("PDF: dinheiro negativo sai -R$ (era R$ -1.337,78)", async () => {
+  const { brl } = await import("./monthlyReportPdf.js");
+  assert.equal(brl(-1337.78), "-R$ 1.337,78");
+  assert.equal(brl(1041.5), "R$ 1.041,50");
+  assert.equal(brl(0), "R$ 0,00");
+  assert.equal(brl(-0.001), "R$ 0,00", "arredonda para zero sem sinal");
+  assert.equal(brl(null), "R$ 0,00");
+});

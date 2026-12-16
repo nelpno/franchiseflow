@@ -634,10 +634,10 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: setas do mês. Círculo nas setas ◀ ▶.
 3. Toque em **Baixar relatório do mês (PDF)**, logo abaixo das barras Entrou e Saiu. Aparece "Relatório baixado!".
    - Imagem: botão **Baixar relatório do mês (PDF)**. Seta no botão.
-4. Abra o PDF pelo aviso de download.
-   - Imagem: página do PDF (unidade fictícia). Círculo nos três meses lado a lado.
+4. Abra o PDF pelo aviso de download. No topo, **Entrou**, **Saiu** e **Sobrou** do mês; em seguida, de onde veio o dinheiro (com o que ainda falta receber), como pagaram e quanto veio do robô; depois, 3 meses lado a lado, os mais vendidos e o anúncio (desde 16/12/2026).
+   - Imagem: página do PDF (unidade fictícia). Círculo no bloco do mês (de onde veio o dinheiro, como pagaram, quem lançou a venda).
 
-**Deu certo quando:** abre um PDF de 1 página com 3 meses lado a lado, os mais vendidos e o anúncio.
+**Deu certo quando:** abre um PDF de 1 página com a conta do mês, o que falta receber, 3 meses lado a lado e os mais vendidos.
 
 **Dica:** para mandar a alguém, abra o PDF e use o compartilhar do celular.
 
