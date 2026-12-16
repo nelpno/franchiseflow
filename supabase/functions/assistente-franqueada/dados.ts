@@ -165,8 +165,19 @@ async function aReceber(sb: SupabaseClient, evo: string) {
   };
 }
 
+// Categoria pelo NOME e pela origem, igual ao quadro "No estoque" (TabEstoque getCategoryFromName/categoriaDe):
+// massa criada pela própria unidade não é da linha Maxi e fica em Outros.
+const SECOES_MASSA = [/^canel+on/i, /^conchiglione/i, /^massa\b/i, /^nhoque/i, /^rondel+i/i, /^sofioli/i];
+function categoriaDe(i: any): "Massas" | "Molhos" | "Outros" {
+  const n = String(i?.product_name || "").trim();
+  if (!n) return "Outros";
+  if (SECOES_MASSA.some((re) => re.test(n))) return i?.created_by_franchisee ? "Outros" : "Massas";
+  if (/^(molho|passata)\b/i.test(n)) return "Molhos";
+  return "Outros";
+}
+
 async function estoque(sb: SupabaseClient, evo: string, args: any) {
-  const itens = (await todas(() => sb.from("inventory_items").select("product_name,quantity,min_stock,active").eq("franchise_id", evo).order("id")))
+  const itens = (await todas(() => sb.from("inventory_items").select("product_name,quantity,min_stock,active,created_by_franchisee,cost_price,sale_price").eq("franchise_id", evo).order("id")))
     .filter((i) => i.active !== false);
   const q = (i: any) => num(i.quantity);
   const minimo = (i: any) => num(i.min_stock) || 5;
@@ -185,6 +196,20 @@ async function estoque(sb: SupabaseClient, evo: string, args: any) {
   return {
     produtos: itens.length,
     unidades_no_estoque: itens.reduce((t, i) => t + Math.max(0, q(i)), 0),
+    pecas_por_categoria: {
+      massas: itens.filter((i) => categoriaDe(i) === "Massas").reduce((t, i) => t + Math.max(0, q(i)), 0),
+      molhos: itens.filter((i) => categoriaDe(i) === "Molhos").reduce((t, i) => t + Math.max(0, q(i)), 0),
+      outros: itens.filter((i) => categoriaDe(i) === "Outros").reduce((t, i) => t + Math.max(0, q(i)), 0),
+    },
+    valor_em_estoque_pelo_custo: brl(itens.reduce((t, i) => t + Math.max(0, q(i)) * num(i.cost_price), 0)),
+    se_vender_tudo_pelo_preco_de_venda: brl(itens.reduce((t, i) => t + Math.max(0, q(i)) * num(i.sale_price), 0)),
+    ...(() => {
+      const semCusto = itens.filter((i) => q(i) > 0 && !(num(i.cost_price) > 0)).length;
+      const semPreco = itens.filter((i) => q(i) > 0 && !(num(i.sale_price) > 0)).length;
+      return semCusto || semPreco
+        ? { aviso_valores: `Valores parciais: ${semCusto} produto(s) com estoque sem custo e ${semPreco} sem preço de venda cadastrado entram como zero.` }
+        : {};
+    })(),
     zerados: zerados.length, zerados_lista: zerados.slice(0, 15).map((i) => i.product_name),
     acabando: baixos.length, acabando_lista: baixos.slice(0, 15).map((i) => `${i.product_name} (${q(i)})`),
     onde_ver: "tela Estoque; para repor, Estoque › Reposição",

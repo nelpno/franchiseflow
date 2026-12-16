@@ -51,6 +51,35 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 - Venda para restaurante, mercado, empório ou revenda é combinada caso a caso pela unidade. Antes de fechar preço especial ou venda fixa para um comércio, alinhe com a Maxi pelo **Falar com a Maxi**.
 - Divulgação em comércio parceiro (cartão com QR no balcão de academia, salão, padaria) pode e funciona.
 
+## Encomendas (Vendas › Encomendas)
+- Encomenda é o pedido do cliente anotado para depois. Não mexe no estoque nem no faturamento: só a venda baixa o estoque e conta no resultado.
+- Na entrega, toque em **Já entreguei** na encomenda: o app abre a venda já preenchida para você registrar. Se a venda já foi lançada por fora, use o link **Já lancei esta venda por fora**.
+- Encomenda entregue que ficou sem venda aparece na aba **Entregues** com o botão **Lançar venda**, que registra a venda com a data da entrega. Lance para não faltar no estoque e no resultado.
+- Encomenda com produto da sua unidade (vinho, molho seu) entra no pedido à fábrica só com a parte da fábrica. Cancelar o pedido à fábrica devolve as encomendas dele para abertas.
+
+## Chamar Uber na venda com entrega
+- Venda com entrega e endereço mostra o botão **Chamar Uber** na tela Vendas. Ele abre o app da Uber da sua conta, com a retirada na unidade e a entrega no endereço do cliente já preenchidos. A corrida e o preço são os da sua conta.
+- Embaixo aparece "Pino na porta de: ...". O Uber pode mostrar um número vizinho, mas o motoboy vai até o pino.
+- No computador o site da Uber não preenche a entrega: chame pelo celular. A 99 não tem esse atalho.
+
+## Cortesia, brinde e permuta
+- Venda de cortesia ou brinde: lance a venda normalmente com os produtos, para o estoque baixar, e dê o desconto do valor todo no campo Desconto (motivo "Outro"). Se em vez disso zerar o preço, o app avisa que a venda ficou zerada e deixa registrar mesmo assim.
+- Permuta, troco que ficou ou cliente que pagou a mais: vira crédito do cliente (tela Clientes › cliente › Dar crédito, motivo Permuta). O crédito se usa à mão no Desconto de uma venda futura. O robô e o cardápio não sabem do crédito: não prometa ao cliente que o robô desconta.
+
+## Sugestão da Reposição (o que pedir)
+- A sugestão olha o ritmo de venda de cada produto: o maior entre a média das últimas 4 e das últimas 12 semanas.
+- Ela cobre o tempo até o seu próximo pedido (o intervalo que a sua unidade costuma ter entre pedidos; sem histórico, 21 dias), mais uns 5 dias de entrega e 1 semana de folga.
+- Desconta o que você tem no estoque e o que já está a caminho em pedido aberto. O estoque mínimo cadastrado só vale como piso para produto que vende; produto sem venda em 12 semanas não recebe sugestão.
+- Por isso o estoque contado certo faz a sugestão acertar: conte o estoque antes de pedir.
+
+## Produto: peso e porção
+- O peso de cada produto está no nome dele no app e na tabela (ex.: 500 g, 700 g, 1 kg). Não há número oficial de quantas pessoas cada produto serve: não invente. Use a porção de 700 g como refeição para a família dividir, como orienta a apostila de vendas.
+
+## Outros produtos na unidade (doce, polpa, pão de queijo, sorvete)
+- Pode colocar como complemento, mas não espere vender igual à massa. Em 90 dias (estudo de 16/12/2026) a massa foi 90% da venda da rede.
+- Pelo custo que as próprias unidades cadastram, a massa da Maxi tem markup mediano de 100%. Pão de queijo de marca fica em 48% e sorvete e açaí em 61%. Esses produtos o cliente acha no mercado e no atacarejo.
+- Quem traz o cliente é a marca e a massa, com o robô e o tráfego atrás. Foco é dizer não: a unidade não deve virar loja de congelados de várias marcas.
+
 ## Quem ajuda na Maxi
 - Dúvida que este assistente não resolve: botão **Falar com a Maxi** (na tela Ajuda e embaixo desta conversa; abre o WhatsApp da equipe).
 - O Celso é o responsável pelo acompanhamento das unidades (Customer Success).

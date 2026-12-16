@@ -31,34 +31,45 @@ export default function NonnaGaveta({ role, tela, guiaDaTela }) {
         <MaterialIcon icon="help_outline" size={20} />
       </button>
       <Sheet open={aberto} onOpenChange={setAberto}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b border-surface-line px-4 py-4 pr-12 text-left">
-            <SheetTitle className="font-plus-jakarta text-lg font-bold text-ink">Pergunte à Nonna</SheetTitle>
-            <SheetDescription className="text-sm text-ink-2">
-              A assistente da Maxi: dúvidas do app e da rede, e os números da sua unidade.
-            </SheetDescription>
+        <SheetContent
+          side="right"
+          className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-lg"
+          // Não foca o X ao abrir (contorno de foco sem motivo). No computador o cursor já vai para a caixa; no
+          // celular não, para o teclado não cobrir as sugestões.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            if (window.matchMedia?.("(pointer: fine)").matches) {
+              setTimeout(() => document.querySelector('[data-nonna-caixa="gaveta"]')?.focus(), 50);
+            }
+          }}
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Nonna, a assistente da Maxi</SheetTitle>
+            <SheetDescription>Dúvidas do app e da rede, e os números da sua unidade.</SheetDescription>
           </SheetHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
-            {guia && (
-              <button type="button" onClick={() => abrirGuia(guia.slug)}
-                className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-brand/30 bg-white px-3 py-2 text-left text-sm font-semibold text-brand">
-                <MaterialIcon icon="menu_book" size={18} />
-                <span className="min-w-0 flex-1">Guia desta tela: {guia.titulo}</span>
-              </button>
-            )}
-            <AssistenteAjuda role={role} onAbrir={abrirGuia} variante="gaveta" tela={tela} />
-            <div className="flex flex-wrap items-center justify-center gap-x-4">
-              {linkMaxi && (
-                <a href={linkMaxi} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-brand"
-                  onClick={() => { try { registrarEvento("nonna_falar_maxi"); } catch { /* sem telemetria */ } }}>
-                  <MaterialIcon icon="chat" size={18} /> Falar com a Maxi
-                </a>
-              )}
-              <Link to="/Tutoriais" onClick={() => setAberto(false)} className="min-h-11 py-2 text-sm font-semibold text-brand">
-                Ver todos os guias
-              </Link>
-            </div>
-          </div>
+          <AssistenteAjuda
+            role={role}
+            onAbrir={abrirGuia}
+            variante="gaveta"
+            tela={tela}
+            guiaTela={guia}
+            rodape={
+              <div className="mt-1 flex items-center justify-center gap-1 text-xs">
+                {linkMaxi && (
+                  <a href={linkMaxi} target="_blank" rel="noopener noreferrer"
+                    className="flex min-h-9 items-center gap-1 rounded-full px-2 font-semibold text-ink-2 hover:text-brand"
+                    onClick={() => { try { registrarEvento("nonna_falar_maxi"); } catch { /* sem telemetria */ } }}>
+                    <MaterialIcon icon="chat" size={15} /> Falar com a Maxi
+                  </a>
+                )}
+                <span className="text-ink-4" aria-hidden="true">·</span>
+                <Link to="/Tutoriais" onClick={() => setAberto(false)}
+                  className="flex min-h-9 items-center gap-1 rounded-full px-2 font-semibold text-ink-2 hover:text-brand">
+                  <MaterialIcon icon="menu_book" size={15} /> Todos os guias
+                </Link>
+              </div>
+            }
+          />
         </SheetContent>
       </Sheet>
     </>
