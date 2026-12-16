@@ -11,7 +11,7 @@
 // Desligar as ferramentas sem mexer no código: secret ASSISTENTE_FERRAMENTAS=0.
 // Segurança: leitura e 👍/👎 com o JWT de quem perguntou. O log (`assistente_log`, de onde se afina o assistente)
 // é gravado SÓ aqui, com a service role: a franqueada não tem insert (senão gravaria custo falso e travaria o teto
-// da rede). Teto diário pela RPC `assistente_gasto_hoje()`.
+// da rede). Teto diário (opcional) pela RPC `assistente_gasto_hoje()`.
 // IA: OpenAI Responses, chave OPENAI_API_KEY_ASSESSOR (a mesma da Maxi do Assessor do CS); modelo pelo env
 // ASSISTENTE_MODELO (padrão gpt-6.2-sol, esforço low).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
@@ -32,7 +32,9 @@ const PRECOS: Record<string, [number, number, number]> = {
 };
 const MODELO = PRECOS[Deno.env.get("ASSISTENTE_MODELO") || ""] ? Deno.env.get("ASSISTENTE_MODELO")! : "gpt-6.2-sol";
 const ESFORCO = Deno.env.get("ASSISTENTE_ESFORCO") || "low";
-const TETO_DIARIO_USD = 3;
+// Sem teto desde 16/12/2026 (Nelson: "não deixa teto, estamos na fase de aperfeiçoar"). Voltar = secret
+// ASSISTENTE_TETO_USD com o valor em US$ por dia na rede (era 3), sem mexer no código.
+const TETO_DIARIO_USD = Number(Deno.env.get("ASSISTENTE_TETO_USD") || 0);
 const LIMITE_POR_PESSOA = 40; // perguntas por dia: uma pessoa não esgota o teto da rede
 // Cache de 12 h (16/12/2026): pergunta espaçada perdia o cache de 30 min e cada uma custava ~US$ 0,05 (base de
 // 28 mil tokens). Com 12 h a base é escrita ~2 vezes por dia a 2,5× e o resto lê a 0,1×.
@@ -226,11 +228,13 @@ Deno.serve(async (req) => {
     return data?.id ?? null;
   };
 
-  const { data: gasto, error: eGasto } = await sb.rpc("assistente_gasto_hoje");
-  if (eGasto) { console.error("teto", eGasto.message); return json({ error: "O assistente está indisponível no momento." }, 503); }
-  if (Number(gasto || 0) >= TETO_DIARIO_USD) {
-    await grava({ erro: "teto diário atingido" });
-    return json({ error: "O assistente atingiu o limite de hoje e volta amanhã. Se for urgente, toque em Falar com a Maxi." }, 429);
+  if (TETO_DIARIO_USD > 0) {
+    const { data: gasto, error: eGasto } = await sb.rpc("assistente_gasto_hoje");
+    if (eGasto) { console.error("teto", eGasto.message); return json({ error: "O assistente está indisponível no momento." }, 503); }
+    if (Number(gasto || 0) >= TETO_DIARIO_USD) {
+      await grava({ erro: "teto diário atingido" });
+      return json({ error: "O assistente atingiu o limite de hoje e volta amanhã. Se for urgente, toque em Falar com a Maxi." }, 429);
+    }
   }
   const inicioDiaBRT = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())}T00:00:00-03:00`).toISOString();
   const { count: hojeDela } = await admin.from("assistente_log").select("id", { count: "exact", head: true })
