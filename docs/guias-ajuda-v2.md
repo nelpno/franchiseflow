@@ -176,7 +176,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: barra de baixo. Seta no botão redondo. (existe: `vendas-1.webp`)
 2. Em **Cliente**, digite o nome ou o telefone e toque na pessoa. Cliente novo? Toque em **Novo contato**, preencha o nome e o telefone com DDD e toque em **Criar e selecionar**.
    - Imagem: campo **Cliente** com uma sugestão. (existe: `vendas-2.webp`)
-3. Em **Produtos**, busque cada produto e digite a quantidade em **Qtd.**. Para mais um produto, toque em **Adicionar produto**.
+3. Em **Produtos**, busque cada produto e digite a quantidade em **Qtd.**. Para mais um produto, toque em **Adicionar produto**. Tem leitor de código de barras? Toque na busca e bipe a embalagem: cada bip soma 1 (os molhos de 250 g e o pão de queijo ainda não têm código).
    - Imagem: produtos da venda. (existe: `vendas-3.webp`)
 4. Vendeu um kit da promoção? Toque em **Kit da promoção**, embaixo dos produtos, escolha o kit e o sabor de cada item à escolha e toque em **Pôr o kit na venda**. Os produtos entram na venda (a bolsa também, e sai do Estoque) e a diferença até o preço do kit vai para o **Desconto**, com o motivo Promoção. Levou dois kits? Faça de novo. O botão só aparece quando a unidade tem kit no Cardápio digital (desde 24/11/2026).
    - Imagem: janela do kit com os sabores escolhidos. Contorno em **Pôr o kit na venda**. (existe: `vendas-kit.webp`)
@@ -972,7 +972,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: conversa aberta com as sugestões.
 3. Leia a resposta. Quando existe um guia para aquilo, ela mostra o guia: toque em **Abrir guia** para ver as fotos.
    - Imagem: resposta com o botão **Abrir guia**. Anel no botão.
-4. Para os números, toque em **Faz uma análise do meu mês**. Ela lê as vendas, o estoque e os pedidos da sua unidade e mostra o que está bom, os pontos de atenção e o que fazer agora.
+4. Para os números, toque em **Faz uma análise do meu mês**. Ela lê as vendas, o estoque e os pedidos da sua unidade e mostra o que está bom, os pontos de atenção e o que fazer agora. Pergunte também "quais massas menos vendem?": ela mostra o que mais e o que menos vendeu e o que está parado no estoque.
 5. Não resolveu? Toque em **Falar com a Maxi**, embaixo da conversa. O WhatsApp da Maxi abre com uma mensagem pronta.
 
 **Deu certo quando:** a resposta chegou. Para conferir um número, abra a tela do app que ela citou.
