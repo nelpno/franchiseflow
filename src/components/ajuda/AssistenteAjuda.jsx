@@ -7,22 +7,26 @@ import { BTN_PRIMARIO, CARTAO, H3_CARTAO } from "@/components/shared/adminUi";
 import { acharGuia } from "@/lib/guiasAjuda";
 import { registrarEvento } from "@/lib/telemetria";
 
-// Assistente da franqueada na tela Ajuda (15/12/2026): substitui o GPT "Assistente Maxi Massas" do ChatGPT.
-// Edge `assistente-franqueada` (base = guias da Ajuda + perguntas frequentes + base-maxi.md; sem dado da unidade).
-// Cada pergunta fica em `assistente_log` (a equipe lê para afinar). A conversa fica no sessionStorage: abrir um
-// guia e voltar não perde o que já foi respondido.
+// Nonna, a assistente da franqueada (15/12/2026; nome em 16/12): substitui o GPT "Assistente Maxi Massas" do ChatGPT.
+// Edge `assistente-franqueada` (base = guias da Ajuda + perguntas frequentes + regras da rede + apostilas; ferramentas
+// só de leitura com os números da unidade). Duas formas: `cartao` (tela Ajuda) e `gaveta` (o "?" do cabeçalho, em
+// todas as telas: NonnaGaveta). Cada pergunta fica em `assistente_log` (a equipe lê para afinar). A conversa fica no
+// sessionStorage e é a MESMA nas duas formas (evento EVENTO_CONVERSA avisa a outra instância aberta).
 const chaveDe = (userId, evo) => `assistente-ajuda-v1:${userId || "-"}:${evo || "-"}`;
+const EVENTO_CONVERSA = "nonna-conversa";
 const SUGESTOES = [
   "Como lanço uma venda feita no balcão?",
+  "Quanto eu vendi este mês?",
   "Até quando posso fazer o pedido da semana?",
-  "O cliente pagou metade no Pix e metade no cartão. Como coloco?",
 ];
 
 function lerConversa(chave) {
   try { return JSON.parse(sessionStorage.getItem(chave) || "[]"); } catch { return []; }
 }
 
-export default function AssistenteAjuda({ role, onAbrir }) {
+export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", tela = "Ajuda" }) {
+  const gaveta = variante === "gaveta";
+  const origem = useRef(Math.random().toString(36).slice(2)); // ignora o próprio aviso de conversa mudada
   const { user, selectedFranchise } = useAuth();
   // Conversa por usuário e por unidade: outra pessoa na mesma aba, ou a troca de unidade, não herda o histórico.
   const chave = chaveDe(user?.id, selectedFranchise?.evolution_instance_id);
@@ -38,8 +42,22 @@ export default function AssistenteAjuda({ role, onAbrir }) {
     setMsgs(lerConversa(chave));
   }, [chave]);
   useEffect(() => {
-    try { sessionStorage.setItem(chaveAtual.current, JSON.stringify(msgs.slice(-20))); } catch { /* sem storage */ }
+    try {
+      const novo = JSON.stringify(msgs.slice(-20));
+      if (sessionStorage.getItem(chaveAtual.current) === novo) return;
+      sessionStorage.setItem(chaveAtual.current, novo);
+      window.dispatchEvent(new CustomEvent(EVENTO_CONVERSA, { detail: { chave: chaveAtual.current, origem: origem.current } }));
+    } catch { /* sem storage */ }
   }, [msgs]);
+  // A outra forma (cartão × gaveta) mudou a conversa: relê.
+  useEffect(() => {
+    const ouvir = (e) => {
+      if (e.detail?.origem === origem.current || e.detail?.chave !== chaveAtual.current) return;
+      setMsgs(lerConversa(chaveAtual.current));
+    };
+    window.addEventListener(EVENTO_CONVERSA, ouvir);
+    return () => window.removeEventListener(EVENTO_CONVERSA, ouvir);
+  }, []);
   useEffect(() => {
     if (msgs.length) fimRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [msgs.length, pendente]);
@@ -57,6 +75,7 @@ export default function AssistenteAjuda({ role, onAbrir }) {
         body: {
           messages: novas.filter((m) => !m.erro).map(({ role: r, content }) => ({ role: r, content })),
           franchise_evo: selectedFranchise?.evolution_instance_id || undefined,
+          tela,
         },
       });
       if (error) {
@@ -81,22 +100,28 @@ export default function AssistenteAjuda({ role, onAbrir }) {
     } catch { /* o 👍/👎 não pode atrapalhar */ }
   }
 
+  const novaConversa = msgs.length > 0 && !pendente && (
+    <button type="button" onClick={() => setMsgs([])} className="min-h-11 shrink-0 px-2 text-sm font-semibold text-brand">
+      Nova conversa
+    </button>
+  );
+
   return (
-    <section className={`${CARTAO} flex flex-col gap-3`} aria-label="Assistente da Maxi">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-dark">
-          <MaterialIcon icon="support_agent" size={20} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className={H3_CARTAO}>Pergunte ao assistente</p>
-          <p className="mt-1 text-sm text-ink-2">Dúvidas do app e da rede Maxi, respondidas na hora.</p>
+    <section className={gaveta ? "flex flex-col gap-3" : `${CARTAO} flex flex-col gap-3`} aria-label="Nonna, a assistente da Maxi">
+      {gaveta ? (
+        novaConversa && <div className="flex justify-end">{novaConversa}</div>
+      ) : (
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-dark">
+            <MaterialIcon icon="support_agent" size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className={H3_CARTAO}>Pergunte à Nonna</p>
+            <p className="mt-1 text-sm text-ink-2">A assistente da Maxi: dúvidas do app e da rede, e os números da sua unidade.</p>
+          </div>
+          {novaConversa}
         </div>
-        {msgs.length > 0 && !pendente && (
-          <button type="button" onClick={() => setMsgs([])} className="min-h-11 shrink-0 px-2 text-sm font-semibold text-brand">
-            Nova conversa
-          </button>
-        )}
-      </div>
+      )}
 
       {msgs.length === 0 && (
         <div className="flex flex-wrap gap-2">

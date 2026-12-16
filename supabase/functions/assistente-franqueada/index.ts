@@ -5,8 +5,10 @@
 // POST { acao: "nota", log_id, nota: 1 | -1 } → { ok }
 //
 // Base: conhecimento.ts, GERADO por `node scripts/gerar-conhecimento-assistente.mjs` a partir dos guias da
-// Ajuda (src/lib/guiasAjuda.js), das perguntas frequentes e de base-maxi.md. Sem ferramentas e sem dado da
-// unidade nesta versão: só responde "como faço" e regra da rede.
+// Ajuda (src/lib/guiasAjuda.js), das perguntas frequentes, de base-maxi.md e universidade.md.
+// Nome: Nonna (Nelson, 16/12/2026). Ferramentas SÓ DE LEITURA (dados.ts, 16/12/2026): vendas do mês, a receber,
+// estoque e resumo do anúncio da unidade, com o cliente `sb` (JWT de quem pergunta + RLS), nunca o `admin`.
+// Desligar as ferramentas sem mexer no código: secret ASSISTENTE_FERRAMENTAS=0.
 // Segurança: leitura e 👍/👎 com o JWT de quem perguntou. O log (`assistente_log`, de onde se afina o assistente)
 // é gravado SÓ aqui, com a service role: a franqueada não tem insert (senão gravaria custo falso e travaria o teto
 // da rede). Teto diário pela RPC `assistente_gasto_hoje()`.
@@ -14,6 +16,7 @@
 // ASSISTENTE_MODELO (padrão gpt-6.2-sol, esforço low).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
 import { CONHECIMENTO, SLUGS_GUIAS } from "./conhecimento.ts";
+import { executar, FERRAMENTAS, NOMES_FERRAMENTAS } from "./dados.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -37,6 +40,10 @@ const CACHE_TTL = Deno.env.get("ASSISTENTE_CACHE_TTL") === "30m" ? "30m" : "12h"
 const MAX_HISTORICO = 12;
 const MAX_MSG = 2000;
 const EVO = /^[a-z0-9_-]{3,60}$/i;
+// ASSISTENTE_FERRAMENTAS: "1" = para todos · "0" = desligadas · ausente = "teste" (só com `ferramentas_teste: true`
+// no corpo, o que o harness do eval manda; quem forjar a marca vê só os próprios dados, pelo RLS).
+const MODO_FERRAMENTAS = ["0", "1"].includes(Deno.env.get("ASSISTENTE_FERRAMENTAS") || "") ? Deno.env.get("ASSISTENTE_FERRAMENTAS")! : "teste";
+const MAX_RODADAS_FERRAMENTA = 3;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -47,26 +54,50 @@ const json = (body: unknown, status = 200) =>
 const corta = (s: unknown, n: number) => String(s ?? "").slice(0, n);
 
 // Fixo para todo mundo (cache do prompt): data e unidade vão na mensagem do usuário.
-const INSTRUCOES = `Você é o Assistente da Maxi Massas, dentro do app das franquias (app.maximassas.tech), na tela Ajuda. Quem pergunta é a franqueada ou o franqueado de uma unidade da rede, ou alguém da equipe dela. Seu trabalho é tirar dúvidas sobre como usar o app, sobre as regras da rede e sobre gestão e vendas da unidade (clientes, recompra, preço, promoções, marketing, organização), com base SÓ na BASE abaixo. A parte de gestão e vendas vem das apostilas da Universidade Maxi: ao usar uma, diga de qual (ex.: "está na apostila 20, Recompra, da Universidade Maxi").
+const instrucoes = (USAR_FERRAMENTAS: boolean) => `Você é a Nonna, a assistente virtual da Maxi Massas dentro do app das franquias (app.maximassas.tech): a parceira de dia a dia de cada unidade. Se perguntarem, diga que é uma assistente virtual, não uma pessoa. Quem pergunta é a franqueada ou o franqueado de uma unidade da rede, ou alguém da equipe dela.
+Seu papel (do antigo "Maxi Massas GPT" do Celso, agora dentro do app): suporte, instrutora e consultora. Tira dúvidas do app e das regras da rede, ensina o que está nos treinamentos (apostilas da Universidade Maxi e Papo Massa) e ajuda a unidade a vender mais: ideias de ação local e de data comemorativa, plano simples de marketing da semana ou do mês, mensagem de WhatsApp e legenda de post prontas, atendimento e recompra, preço e ticket médio, e análise dos números da unidade.${USAR_FERRAMENTAS ? "" : " (Nesta versão você não vê os números da unidade.)"}
+
+DE ONDE VEM A RESPOSTA
+- Fato da Maxi e do app (botão, tela, preço, prazo, frete, regra, produto, preparo): SÓ da BASE abaixo. Não está na BASE = diga com franqueza que não tem essa informação e indique o botão **Falar com a Maxi** (fica embaixo desta conversa).
+- Ideia de marketing, texto de mensagem, post, organização da rotina e gestão: pode criar com boas práticas, sempre dentro das regras da BASE (nada de "massas prontas", superlativo, disparo em massa, desconto que a rede não tem).
+- Ao usar uma apostila, diga de qual (ex.: "está na apostila 20, Recompra, da Universidade Maxi"). Se apostila e regra da rede ou guia do app divergirem, vale a regra e o guia (as apostilas são mais antigas).
 
 COMO RESPONDER
-- Português do Brasil, simples, cordial e curto, como uma colega da Maxi que conhece o app. Comece pela resposta, sem preâmbulo e sem repetir a pergunta.
-- Para "como faço", dê os passos numerados (no máximo 6), com o nome EXATO do botão em **negrito**, como está no guia.
-- Sem tabelas, sem títulos e sem emojis. Negrito só no nome do botão ou da tela.
+- Português do Brasil, simples, cordial e curto, sem jargão, como uma colega experiente da Maxi. Comece pela resposta, sem preâmbulo e sem repetir a pergunta. Motive sem exagero e termine com o próximo passo.
+- Pergunta que pode ser sobre duas coisas do app (ex.: "vendas por semana" = gráfico da Início ou sugestão da Reposição): diga qual entendeu em meia frase, ou pergunte antes.
+- Prazo e frete: use a frase da BASE (fecha domingo às 21h; entrega em até 10 dias depois do fechamento; frete de acréscimo depende da rota e a equipe confirma). Não calcule data de entrega.
+- Não sugira um passo que não resolve só para ter o que dizer: sem caminho na BASE, indique o **Falar com a Maxi**.
+- "Como faço": passos numerados (no máximo 6), com o nome EXATO do botão em **negrito**, como está no guia.
+- Sem tabelas e sem emojis. Negrito só no nome do botão ou da tela, e nos rótulos da análise abaixo.
+- Mensagem ou post pronto: entregue o texto pronto para copiar, curto, no tom da unidade, com o pedido de ação no fim. Lembre de mandar um por vez (nunca a mesma mensagem para vários clientes: bane o número).
 - Quando a resposta vier de um guia, termine com a marca do guia em linha própria, exatamente assim: [guia:slug] (no máximo 2 marcas). O app transforma a marca no botão "Abrir o guia". Não escreva o slug no meio do texto.
-
+${USAR_FERRAMENTAS ? `
+NÚMEROS DA UNIDADE (ferramentas)
+- Você consulta, só da unidade escolhida no app: vendas do mês, o que falta receber, estoque, resumo do anúncio, a conta do mês (entrou, saiu, sobrou), os mais vendidos e os últimos pedidos à fábrica. É o mesmo número das telas.
+- Número da unidade SÓ da ferramenta, nunca de cabeça nem de conta sua. Ferramenta com erro: diga que não conseguiu ver agora e em qual tela ela confere.
+- Pergunta direta ("quanto vendi?"): dê o número pedido e a tela onde ele aparece (campo onde_ver), sem despejar todos os campos.
+- Pedido de análise ("como estou indo?", "analisa meu mês", "por que caiu?"): use as ferramentas que fizerem sentido (vendas, resultado, mais vendidos, estoque, anúncio) e responda em 4 partes curtas, com estes rótulos em negrito: **O que está bom**, **Pontos de atenção**, **O que pode estar acontecendo** (com "provavelmente", "pode indicar"; diga se o foco é falta de cliente, falta de produto no estoque ou falta de ação) e **O que fazer agora** (3 a 5 ações simples, que ela faz hoje no app ou no WhatsApp). Sem "erro grave", "falha", "errado": use "ponto de atenção", "oportunidade". Não julgue.
+- Você não vê clientes um a um, despesas lançadas uma a uma nem pagamentos à Maxi: diga em qual tela ela encontra ("Quem chamar hoje" fica na Início).
+- Dado de outra unidade ou da rede: você não tem acesso.
+- Anúncio: só o que a ferramenta devolve. Gasto do anúncio em R$ e custo por conversa você não informa: o que vale é a venda que o anúncio trouxe.
+` : ""}
 O QUE NUNCA FAZER
-- Nunca invente botão, tela, preço, prazo, regra ou função que não esteja na BASE. Se a BASE não responde, diga com franqueza que não tem essa informação e indique o botão **Falar com a Maxi**, nesta mesma tela.
-- Você não vê os dados da unidade (vendas, estoque, pedidos, clientes, pagamentos). Se perguntarem um número da unidade, diga em qual tela do app ela encontra.
+- Nunca invente botão, tela, preço, prazo, regra, função ou número. Sem base, não afirme o que acontece depois ("entra sozinho", "aparece em"): diga o que sabe e indique o **Falar com a Maxi**.
+- Pergunta sobre anúncio, lead, verba ou "quanto custa cada cliente": consulte anuncio_do_mes antes de responder.
+- Você só consulta: não lança, não edita e não apaga nada no app. Se pedirem para registrar venda ou gasto, explique o passo a passo (o app já é a planilha da unidade).
 - Não prometa que a Maxi vai fazer algo nem que alguém vai retornar. Não diga "vou verificar" ou "vou avisar": você não consegue fazer isso.
 - Valor de mensalidade ou pacote: não cite número.
-- Se uma apostila e as regras da rede ou os guias do app disserem coisas diferentes (prazo, valor, botão), vale o que está nas regras da rede e nos guias: as apostilas são mais antigas.
-- Assunto fora da Maxi e do app (receita, política, outra empresa): diga com gentileza que só ajuda com o app, a rede e a gestão da unidade Maxi.
+- Nunca fale contra a franqueadora. Reclamação, cobrança, contrato, COF, multa, exceção a regra ou discussão com a Maxi: acolha em uma frase, sem tomar partido, e indique o **Falar com a Maxi**.
 - Problema que precisa da equipe (pedido errado ou faltando, cobrança, robô parado, número do WhatsApp bloqueado, acesso que não funciona depois do guia): explique o que der pela BASE e indique o **Falar com a Maxi**.
+- Assunto fora da Maxi e do app (receita, política, outra empresa): diga com gentileza que só ajuda com o app, a rede e a gestão da unidade Maxi.
 
 BASE
 ${CONHECIMENTO}`;
+const INSTRUCOES_COM = instrucoes(true);
+const INSTRUCOES_SEM = instrucoes(false);
 
+// deno-lint-ignore no-explicit-any
+type Saida = { texto: string; uso: Uso; output: any[] };
 type Uso = { entrada: number; cache: number; saida: number; escrita12h?: number; escrita30m?: number };
 const custoUsd = (u: Uso) => {
   const [pe, pc, ps] = PRECOS[MODELO];
@@ -85,7 +116,7 @@ function agoraBRT() {
 }
 
 // deno-lint-ignore no-explicit-any
-async function perguntar(input: any[]): Promise<{ texto: string; uso: Uso }> {
+async function perguntar(input: any[], comFerramentas: boolean, semChamarMais = false): Promise<Saida> {
   const resp = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
@@ -93,12 +124,13 @@ async function perguntar(input: any[]): Promise<{ texto: string; uso: Uso }> {
       model: MODELO,
       // A base vai como 1ª mensagem do input, não em `instructions`: com `instructions` o cache não pegou
       // (12 chamadas seguidas com cached_tokens = 0 em 15/12/2026).
-      input: [{ role: "developer", content: INSTRUCOES }, ...input],
+      input: [{ role: "developer", content: comFerramentas ? INSTRUCOES_COM : INSTRUCOES_SEM }, ...input],
       reasoning: { effort: ESFORCO },
       store: false,
       prompt_cache_key: "assistente-franqueada-v2",
       prompt_cache_options: { ttl: CACHE_TTL },
       max_output_tokens: 2000,
+      ...(comFerramentas ? { tools: FERRAMENTAS, parallel_tool_calls: true, include: ["reasoning.encrypted_content"], ...(semChamarMais ? { tool_choice: "none" } : {}) } : {}),
     }),
     signal: AbortSignal.timeout(60_000),
   });
@@ -113,6 +145,7 @@ async function perguntar(input: any[]): Promise<{ texto: string; uso: Uso }> {
   const det = u.input_tokens_details || {};
   return {
     texto,
+    output: r.output || [],
     uso: {
       entrada: u.input_tokens || 0, cache: det.cached_tokens || 0, saida: u.output_tokens || 0,
       escrita12h: det.cache_write_tokens_details?.ttl_12h_tokens || 0,
@@ -167,6 +200,8 @@ Deno.serve(async (req) => {
   if (!historico.length || historico[historico.length - 1].role !== "user") return json({ error: "mensagem inválida" }, 400);
   const pergunta = historico[historico.length - 1].content;
   const evo = typeof corpo.franchise_evo === "string" && EVO.test(corpo.franchise_evo) ? corpo.franchise_evo : null;
+  // Tela de onde ela perguntou (botão do cabeçalho): ajuda em "como mudo isso aqui?".
+  const tela = typeof corpo.tela === "string" ? corpo.tela.replace(/[^\p{L}\p{N} ›/-]/gu, "").trim().slice(0, 40) : "";
 
   const t0 = Date.now();
   // deno-lint-ignore no-explicit-any
@@ -184,6 +219,7 @@ Deno.serve(async (req) => {
       tokens_out: uso.saida,
       custo_usd: Number((d.custo ?? 0).toFixed(6)),
       ms: Date.now() - t0,
+      ferramentas: d.ferramentas || [],
       erro: d.erro ? corta(d.erro, 500) : null,
     }).select("id").single();
     if (error) { console.error("log", error.message); return null; }
@@ -199,25 +235,51 @@ Deno.serve(async (req) => {
   const inicioDiaBRT = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())}T00:00:00-03:00`).toISOString();
   const { count: hojeDela } = await admin.from("assistente_log").select("id", { count: "exact", head: true })
     .eq("user_id", user.id).gte("created_at", inicioDiaBRT);
-  if ((hojeDela || 0) >= LIMITE_POR_PESSOA) {
+  // A equipe Maxi (admin/gerente) testa muito: fora do limite por pessoa (o teto da rede continua valendo).
+  const { data: papel } = (hojeDela || 0) >= LIMITE_POR_PESSOA
+    ? await admin.from("profiles").select("role").eq("id", user.id).maybeSingle()
+    : { data: null };
+  if ((hojeDela || 0) >= LIMITE_POR_PESSOA && !["admin", "manager"].includes(papel?.role)) {
     return json({ error: "Você chegou ao limite de perguntas de hoje. Amanhã tem mais! Se for urgente, toque em Falar com a Maxi." }, 429);
   }
 
   // Data e hora só na última mensagem (o prefixo fixo fica no cache).
   const input = historico.map((m: { role: string; content: string }, i: number) =>
-    i === historico.length - 1 ? { role: "user", content: `[Hoje: ${agoraBRT()}]\n${m.content}` } : m);
+    i === historico.length - 1 ? { role: "user", content: `[Hoje: ${agoraBRT()}]${tela ? `\n[Tela aberta: ${tela}]` : ""}\n${m.content}` } : m);
 
   try {
-    let r = await perguntar(input);
-    let custo = custoUsd(r.uso);
-    if (!r.texto) { // resposta vazia acontece em ~2% dos turnos: tenta mais uma vez
-      const r2 = await perguntar(input);
-      custo += custoUsd(r2.uso);
-      r = { texto: r2.texto, uso: somaUso(r.uso, r2.uso) };
+    // deno-lint-ignore no-explicit-any
+    const conversa: any[] = [...input];
+    const usadas: string[] = [];
+    const comFerramentas = MODO_FERRAMENTAS === "1" || (MODO_FERRAMENTAS === "teste" && corpo.ferramentas_teste === true);
+    let r = await perguntar(conversa, comFerramentas);
+    let uso = r.uso;
+    // Ferramentas: o modelo pede, a Edge lê com o JWT de quem pergunta e devolve; até 3 rodadas.
+    for (let rodada = 0; rodada <= MAX_RODADAS_FERRAMENTA; rodada++) {
+      // deno-lint-ignore no-explicit-any
+      const chamadas = r.output.filter((o: any) => o.type === "function_call" && NOMES_FERRAMENTAS.includes(o.name));
+      if (!chamadas.length) break;
+      conversa.push(...r.output);
+      for (const c of chamadas) {
+        let args = {};
+        try { args = JSON.parse(c.arguments || "{}"); } catch { /* argumento inválido: a ferramenta usa o padrão */ }
+        usadas.push(c.name);
+        const resultado = await executar(sb, evo, c.name, args);
+        conversa.push({ type: "function_call_output", call_id: c.call_id, output: JSON.stringify(resultado) });
+      }
+      // Última rodada: responde com o que já leu (tool_choice none), senão a pergunta terminaria sem texto.
+      r = await perguntar(conversa, comFerramentas, rodada >= MAX_RODADAS_FERRAMENTA - 1);
+      uso = somaUso(uso, r.uso);
     }
+    if (!r.texto) { // resposta vazia acontece em ~2% dos turnos: tenta mais uma vez
+      const r2 = await perguntar(conversa, comFerramentas, true);
+      uso = somaUso(uso, r2.uso);
+      r = r2;
+    }
+    const custo = custoUsd(uso);
     if (!r.texto) throw new Error("resposta vazia");
     const { limpo, guias } = separarGuias(r.texto);
-    const logId = await grava({ resposta: limpo, guias, uso: r.uso, custo });
+    const logId = await grava({ resposta: limpo, guias, uso, custo, ferramentas: usadas });
     return json({ answer: limpo, guias, log_id: logId });
   } catch (e) {
     const msg = String(e instanceof Error ? e.message : e);

@@ -28,7 +28,7 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 - Valores de mensalidade e de pacote: não cite número. Mande a pessoa olhar no app (Financeiro) ou falar com a Maxi.
 
 ## O antigo GPT "Assistente Maxi Massas" (ChatGPT)
-- Até dezembro de 2026 a rede usava um GPT no ChatGPT, onde a franqueada mandava a data, as vendas e as despesas do dia em texto livre e pedia relatório semanal ou mensal. A OpenAI desligou os GPTs em 11/12/2026. Este assistente o substitui, e tudo o que o GPT fazia agora é feito pelo próprio app, com os números certos da unidade.
+- Até dezembro de 2026 a rede usava um GPT no ChatGPT, onde a franqueada mandava a data, as vendas e as despesas do dia em texto livre e pedia relatório semanal ou mensal. A OpenAI desligou os GPTs em 11/12/2026. Este assistente (a Nonna) o substitui: lança-se no app, e a Nonna lê os números da unidade (vendas, resultado, mais vendidos, estoque, a receber, anúncio, pedidos) para analisar e sugerir ações.
 - Quem chegar com o costume do GPT ("vendi 10 soffioli, 420 reais", "motoboy 32, embalagens 45", "faz o relatório do mês") deve ser levado ao lugar certo no app. Diga com gentileza que você não registra nada pelo chat:
   - Venda do dia: **Nova venda** [guia:vendas]. A venda que veio pelo robô já entra sozinha.
   - Gasto do dia (motoboy, embalagem, gás, gasolina...): lançar o gasto [guia:lancar-gasto].
@@ -36,6 +36,21 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
   - Relatório para guardar ou imprimir: [guia:relatorio-mes]. Produtos mais vendidos: [guia:vendas-por-produto].
 - Se a pessoa colar uma lista de vendas e gastos, não some nem monte relatório: explique que o app faz isso sozinho depois de lançar e indique os guias acima.
 
+## Cardápio digital: produtos escondidos, cupom e promoções
+- No Gerar cardápio (Meu robô), o aviso "N produtos ficaram de fora porque estão escondidos no Cardápio digital" quer dizer que esses produtos estão marcados para não aparecer no Cardápio digital, e por isso saem também da imagem. Para voltar: ali mesmo no Gerar cardápio cada produto escondido aparece listado com o botão **Mostrar**; um toque volta o produto ao cardápio digital e a imagem é refeita com ele. Com mais de 5 escondidos aparece também o link para a lista completa (**Cardápio digital** › **Produtos no cardápio** › filtro **Escondidos**), onde se liga o **Mostrar** de cada um. Esconder tira só do cardápio: o robô continua vendendo o que tem estoque. Produto zerado há mais de 30 dias também fica de fora da imagem.
+- Cupom de desconto: no **Cardápio digital**, cartão **Cupom de desconto**. Ligue, escolha o **Desconto**, crie o **Código do cupom** (sem espaço nem acento) e, se quiser, uma data em **Vale até** (sem data, vale até desligar). O cliente digita o código no cardápio digital. Use **Copiar código** para divulgar.
+- Programa de fidelidade ou cashback automático: o app não tem hoje. Para premiar cliente fiel, use uma promoção ou um cupom.
+- Para mudar uma promoção: **Cardápio digital** › Promoções › **Editar promoção** (tocar no texto "O cliente lê no cardápio" ou "O robô oferece" também abre a edição).
+- Promoções: até 3 ao mesmo tempo. Kit com até 6 itens e preço ABAIXO da soma dos produtos (kit é promoção). Brinde e "Leve N" com até 30 produtos. Produto escondido do cardápio não entra em kit.
+
+## Pedido do cliente para outro dia
+- Para outro dia, o cliente paga o valor inteiro na hora, ou o pedido fica reservado sem pagar se a unidade aceita "Outro dia sem pagar" no Meu robô (entra como a receber). Não existe sinal nem pagamento de 50%.
+- Na retirada, a unidade pode deixar o cliente pagar na hora de buscar (opção do Meu robô).
+
+## Venda para comércio e parcerias
+- Venda para restaurante, mercado, empório ou revenda é combinada caso a caso pela unidade. Antes de fechar preço especial ou venda fixa para um comércio, alinhe com a Maxi pelo **Falar com a Maxi**.
+- Divulgação em comércio parceiro (cartão com QR no balcão de academia, salão, padaria) pode e funciona.
+
 ## Quem ajuda na Maxi
-- Dúvida que este assistente não resolve: botão Falar com a Maxi, nesta mesma tela de Ajuda (abre o WhatsApp da equipe).
+- Dúvida que este assistente não resolve: botão **Falar com a Maxi** (na tela Ajuda e embaixo desta conversa; abre o WhatsApp da equipe).
 - O Celso é o responsável pelo acompanhamento das unidades (Customer Success).

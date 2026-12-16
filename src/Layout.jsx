@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createPageUrl } from "@/utils";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import NotificationBell from "@/components/ui/NotificationBell";
+import NonnaGaveta from "@/components/ajuda/NonnaGaveta";
 import SubscriptionPaywall from "@/components/shared/SubscriptionPaywall";
 import logoImg from "@/assets/logo-maxi-massas-optimized.png";
 import {
@@ -541,6 +542,8 @@ export default function Layout({ children, currentPageName }) {
   const currentPageTitle = filteredNavigationItems.find((item) =>
     isNavItemActive(item, { pathname: location.pathname, search: location.search, currentPageName, uiV2 })
   )?.title || currentPageName || "Dashboard";
+  // "?" do cabeçalho = Nonna (16/12/2026), em toda tela menos a própria Ajuda (lá ela já está no topo).
+  const mostrarNonna = Boolean(currentUser) && currentPageName !== "Tutoriais";
 
   // Ajuda vai pro rodapé (admin/gerente/CS); o resto do menu admin se divide em
   // "principal" (flat) e "Mais" (recolhido). Franqueado mantém a lista única de sempre.
@@ -761,15 +764,7 @@ export default function Layout({ children, currentPageName }) {
                 {!isAdmin && availableFranchises.length > 0 && (
                   <FranchiseSelector franchises={availableFranchises} />
                 )}
-                {guiaDaTela && (
-                  <Link
-                    to={`/Tutoriais?abrir=${guiaDaTela}`}
-                    aria-label="Ajuda desta tela"
-                    className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 transition-colors hover:bg-white/50"
-                  >
-                    <MaterialIcon icon="help_outline" size={20} />
-                  </Link>
-                )}
+                {mostrarNonna && <NonnaGaveta role={currentUser?.role} tela={currentPageTitle} guiaDaTela={guiaDaTela} />}
                 <NotificationBell size={20} />
               </div>
             </header>
@@ -796,15 +791,7 @@ export default function Layout({ children, currentPageName }) {
               )}
             </div>
             <div className={uiV2 ? "flex shrink-0 items-center gap-2" : "flex items-center gap-2"}>
-              {guiaDaTela && (
-                <Link
-                  to={`/Tutoriais?abrir=${guiaDaTela}`}
-                  aria-label="Ajuda desta tela"
-                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-ink-2 transition-colors hover:bg-white/50"
-                >
-                  <MaterialIcon icon="help_outline" size={20} />
-                </Link>
-              )}
+              {mostrarNonna && <NonnaGaveta role={currentUser?.role} tela={currentPageTitle} guiaDaTela={guiaDaTela} />}
               <div className="min-h-[40px] min-w-[40px] flex items-center justify-center">
                 <NotificationBell size={20} />
               </div>
