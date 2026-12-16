@@ -10,8 +10,9 @@ import { formatExportMoney } from "./salesExport.js";
 const formatText = (v) => (v == null ? "" : String(v));
 const formatQtd = (n) =>
   typeof n === "number" && Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : "";
+// % em fração (0,4237): no Excel vira célula de porcentagem (42,4%), antes saía "42,37" sem o % (16/12/2026).
 const formatPct = (n) =>
-  typeof n === "number" && Number.isFinite(n) ? `${n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "";
+  typeof n === "number" && Number.isFinite(n) ? `${(n * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "";
 
 /** Lista completa [{ name, quantity, revenue, pct }] (pct = % do valor vendido). */
 export function produtosComPercentual(produtos) {
@@ -23,9 +24,10 @@ export function productsExportColumns(produtos) {
   const inteiros = (produtos || []).every((p) => Number.isInteger(p.quantity));
   return [
     { key: "produto", header: "Produto", type: "text", format: formatText },
-    { key: "quantidade", header: "Quantidade", type: inteiros ? "int" : "brl", format: formatQtd },
+    // quantidade em kg mostra só as casas que tem (era sempre com 2: "3,00")
+    { key: "quantidade", header: "Quantidade", type: inteiros ? "int" : "num", format: formatQtd },
     { key: "valor", header: "Valor vendido (R$)", type: "brl", format: formatExportMoney },
-    { key: "pct", header: "% do total", type: "brl", format: formatPct },
+    { key: "pct", header: "% do total", type: "pct", format: formatPct },
   ];
 }
 
@@ -36,14 +38,15 @@ export function buildProductsExportRows(produtos, { includeTotalsRow = false } =
     produto: sanitizeCSVCell(p.name || "Produto"),
     quantidade: Math.round(p.quantity * 1000) / 1000,
     valor: r2(p.revenue),
-    pct: r2(p.pct),
+    pct: Math.round(p.pct * 100) / 10000,
   }));
   if (includeTotalsRow && rows.length > 0) {
     rows.push({
       produto: "TOTAL",
       quantidade: Math.round(lista.reduce((s, p) => s + p.quantity, 0) * 1000) / 1000,
       valor: r2(lista.reduce((s, p) => s + p.revenue, 0)),
-      pct: 100,
+      pct: 1,
+      __resumo: true,
     });
   }
   return rows;

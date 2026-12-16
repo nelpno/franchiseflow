@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
-import { buildExportWorksheet } from "@/lib/exportSheet";
+import { buildExportWorksheet, COLUNA_NUMERICA, separarResumo, textoPdf } from "@/lib/exportSheet";
 
 import { registrarEvento as gravarEvento } from "@/lib/telemetria";
 /**
@@ -74,30 +74,40 @@ export default function ExportButtons({ data, columns, filename, title, evento }
 
       doc.setFontSize(12);
       doc.setTextColor(83, 67, 67); // #4a3d3d
-      doc.text(title || filename, 14, 26);
+      doc.text(textoPdf(title || filename), 14, 26);
 
       doc.setFontSize(9);
       doc.setTextColor(150, 150, 150);
       doc.text(`Gerado em ${new Date().toLocaleDateString("pt-BR")}`, 14, 32);
 
-      // Table
-      const head = [columns.map((c) => c.header)];
-      const body = data.map((row) =>
-        columns.map((col) => (col.format ? col.format(row[col.key]) : row[col.key] ?? ""))
-      );
+      // Tabela. Texto passa pelo textoPdf (emoji no nome do cliente quebrava a célula inteira);
+      // as linhas de total (`__resumo`) vão no rodapé, em negrito, só na última página (16/12/2026).
+      const celula = (row, col) => textoPdf(col.format ? col.format(row[col.key]) : row[col.key] ?? "");
+      const { dados, resumo } = separarResumo(data);
+      const head = [columns.map((c) => textoPdf(c.header))];
+      const body = dados.map((row) => columns.map((col) => celula(row, col)));
+      const foot = resumo.map((row) => columns.map((col) => celula(row, col)));
+      const larga = columns.length > 9; // vendas tem 13 colunas: letra menor para caber sem quebrar palavra
 
       autoTable(doc, {
         startY: 38,
         head,
         body,
-        styles: { fontSize: 9, cellPadding: 3 },
+        foot,
+        showFoot: "lastPage",
+        styles: { fontSize: larga ? 8 : 9, cellPadding: larga ? 2 : 3 },
         headStyles: {
           fillColor: [185, 28, 28],
           textColor: 255,
           fontStyle: "bold",
         },
+        footStyles: { fillColor: [243, 238, 238], textColor: [40, 40, 40], fontStyle: "bold" },
         alternateRowStyles: { fillColor: [251, 249, 250] },
         margin: { left: 14, right: 14 },
+        // número à direita (soma de olho, como no Excel)
+        didParseCell: (cell) => {
+          if (cell.section !== "head" && COLUNA_NUMERICA.has(columns[cell.column.index]?.type)) cell.cell.styles.halign = "right";
+        },
       });
 
       doc.save(`${filename}.pdf`);

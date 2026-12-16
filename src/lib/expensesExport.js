@@ -2,7 +2,7 @@
 // Pedido da unidade de Ubatuba (28/09/2026): a lista saía na ordem do `id` (aleatória) e não
 // havia como exportar. Ordem = data da despesa, mais recente primeiro; no mesmo dia, a lançada
 // por último primeiro. A planilha usa o mesmo formato tipado da de vendas (número e data de verdade).
-import { getCategoryMeta } from "./expenseCategories.js";
+import { getCategoryMeta, ehEstoqueInicial } from "./expenseCategories.js";
 import { sanitizeCSVCell } from "./csvSanitize.js";
 import { formatExportDate, formatExportMoney } from "./salesExport.js";
 
@@ -60,8 +60,12 @@ export const EXPENSES_EXPORT_COLUMNS = [
   { key: "lancado_em", header: "Lançado em", type: "datetime", format: formatDateTime },
 ];
 
+// TOTAL = o "Saiu" da tela: o estoque inicial (pedido de abertura, investimento) fica FORA, como no
+// Sobrou (16/12/2026; antes o total do arquivo somava os R$ 4.811 da abertura e não batia com a tela).
+// A linha dele continua na lista e o valor aparece à parte, embaixo.
 export function buildExpensesExportRows(expenses, { includeTotalsRow = false } = {}) {
   const ordered = sortExpenses(expenses);
+  const r2 = (n) => Math.round(n * 100) / 100;
   const rows = ordered.map((e) => ({
     expense_date: parseDateOnlyLocal(e?.expense_date || e?.created_at),
     categoria: getCategoryMeta(e?.category)?.label || formatText(e?.category),
@@ -72,11 +76,12 @@ export function buildExpensesExportRows(expenses, { includeTotalsRow = false } =
     lancado_em: lancadoEmBR(e?.created_at),
   }));
   if (includeTotalsRow && rows.length > 0) {
-    rows.push({
-      expense_date: null, categoria: "TOTAL", descricao: "", fornecedor: "", origem: "",
-      amount: Math.round(rows.reduce((s, r) => s + r.amount, 0) * 100) / 100,
-      lancado_em: null,
-    });
+    const vazia = { expense_date: null, descricao: "", fornecedor: "", origem: "", lancado_em: null, __resumo: true };
+    const fora = ordered.map((e, i) => (ehEstoqueInicial(e) ? rows[i].amount : 0));
+    const totalFora = r2(fora.reduce((s, v) => s + v, 0));
+    const temFora = ordered.some(ehEstoqueInicial);
+    rows.push({ ...vazia, categoria: temFora ? "TOTAL (sem o estoque inicial)" : "TOTAL", amount: r2(rows.reduce((s, r, i) => s + (fora[i] ? 0 : r.amount), 0)) });
+    if (temFora) rows.push({ ...vazia, categoria: "Estoque inicial, fora do total", amount: totalFora });
   }
   return rows;
 }

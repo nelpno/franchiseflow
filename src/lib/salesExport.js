@@ -78,7 +78,9 @@ export const SALES_EXPORT_COLUMNS = [
   { key: "value", header: "Valor Bruto (R$)", type: "brl", format: formatExportMoney },
   { key: "discount_amount", header: "Desconto (R$)", type: "brl", format: formatExportMoney },
   { key: "delivery_fee", header: "Frete (R$)", type: "brl", format: formatExportMoney },
-  { key: "net_value", header: "Valor Recebido (R$)", type: "brl", format: formatExportMoney },
+  // "Total da venda" (16/12/2026): era "Valor Recebido" e somava também o que está A RECEBER (a coluna
+  // Status do lado dizia o contrário). O que já entrou e o que falta vêm nas linhas de baixo.
+  { key: "net_value", header: "Total da venda (R$)", type: "brl", format: formatExportMoney },
   { key: "status", header: "Status", type: "text", format: formatText },
   { key: "delivery_method", header: "Tipo", type: "text", format: formatText },
   { key: "observacoes", header: "Observações", type: "text", format: formatText },
@@ -124,32 +126,51 @@ function buildRow(sale, contactsMap) {
   };
 }
 
-function buildTotalsRow(sales) {
+const LINHA_VAZIA = {
+  sale_date: null,
+  hora: null,
+  sale_number: null,
+  customer: "",
+  phone: "",
+  payment_method: "",
+  value: null,
+  discount_amount: null,
+  delivery_fee: null,
+  net_value: null,
+  status: "",
+  delivery_method: "",
+  observacoes: "",
+};
+
+// TOTAL + "Já recebido" + "Falta receber" (linhas de resumo: no Excel ficam abaixo da lista, fora
+// do filtro; no PDF, no rodapé). Recebido = venda com payment_confirmed, a mesma regra do Status.
+function buildTotalsRows(sales) {
   let value = 0;
   let discount = 0;
   let fee = 0;
   let net = 0;
+  let recebido = 0;
   for (const s of sales) {
     value += parseFloat(s?.value) || 0;
     discount += parseFloat(s?.discount_amount) || 0;
     fee += parseFloat(s?.delivery_fee) || 0;
-    net += getSaleNetValue(s);
+    const liquido = getSaleNetValue(s);
+    net += liquido;
+    if (s?.payment_confirmed) recebido += liquido;
   }
-  return {
-    sale_date: null,
-    hora: null,
-    sale_number: null,
-    customer: "TOTAL",
-    phone: "",
-    payment_method: "",
-    value: round2(value),
-    discount_amount: round2(discount),
-    delivery_fee: round2(fee),
-    net_value: round2(net),
-    status: "",
-    delivery_method: "",
-    observacoes: "",
-  };
+  return [
+    {
+      ...LINHA_VAZIA,
+      customer: "TOTAL",
+      value: round2(value),
+      discount_amount: round2(discount),
+      delivery_fee: round2(fee),
+      net_value: round2(net),
+      __resumo: true,
+    },
+    { ...LINHA_VAZIA, customer: "Já recebido", net_value: round2(recebido), __resumo: true },
+    { ...LINHA_VAZIA, customer: "Falta receber", net_value: round2(round2(net) - round2(recebido)), __resumo: true },
+  ];
 }
 
 /**
@@ -164,7 +185,7 @@ export function buildSalesExportRows(sales, contactsMap = {}, options = {}) {
 
   const rows = safeSales.map((s) => buildRow(s, map));
   if (options.includeTotalsRow && safeSales.length > 0) {
-    rows.push(buildTotalsRow(safeSales));
+    rows.push(...buildTotalsRows(safeSales));
   }
   return rows;
 }

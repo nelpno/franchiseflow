@@ -159,13 +159,14 @@ test("Vendas por produto (Bragança): todos os produtos do mês, por quantidade,
   // o card mostra os 5 primeiros da MESMA lista
   assert.deepEqual(setembro.maisVendidos, setembro.produtos.slice(0, 5));
   const rows = buildProductsExportRows(setembro.produtos, { includeTotalsRow: true });
-  assert.deepEqual(rows[0], { produto: "Lasanha", quantidade: 6, valor: 150, pct: 31.25 });
-  assert.deepEqual(rows[rows.length - 1], { produto: "TOTAL", quantidade: 11, valor: 480, pct: 100 });
-  perto(rows.slice(0, -1).reduce((s, r) => s + r.pct, 0), 100);
+  assert.deepEqual(rows[0], { produto: "Lasanha", quantidade: 6, valor: 150, pct: 0.3125 }); // % em fração (célula de %)
+  assert.deepEqual(rows[rows.length - 1], { produto: "TOTAL", quantidade: 11, valor: 480, pct: 1, __resumo: true });
+  perto(rows.slice(0, -1).reduce((s, r) => s + r.pct, 0), 1);
   const cols = productsExportColumns(setembro.produtos);
   assert.deepEqual(cols.map((c) => c.header), ["Produto", "Quantidade", "Valor vendido (R$)", "% do total"]);
   assert.equal(cols[1].type, "int");
-  assert.equal(productsExportColumns([{ quantity: 1.5 }])[1].type, "brl");
+  assert.equal(productsExportColumns([{ quantity: 1.5 }])[1].type, "num"); // kg: só as casas que tem
+  assert.equal(cols[3].format(0.4237), "42,4%");
   // nome que começa com "=" não vira fórmula
   assert.ok(!buildProductsExportRows([{ name: "=HYPERLINK()", quantity: 1, revenue: 1 }])[0].produto.startsWith("="));
 });
@@ -178,7 +179,8 @@ test("Planilha de produtos abre com número de verdade (xlsx)", async () => {
   assert.equal(ws.B2.t, "n");
   assert.equal(ws.B2.v, 6);
   assert.equal(ws.C2.v, 150);
-  assert.equal(ws.D2.v, 31.25);
+  assert.equal(ws.D2.v, 0.3125);
+  assert.equal(ws.D2.z, "0.0%");
 });
 
 test("P3 item 5: pedido aberto só conta se foi feito neste mês ou no anterior (dia de Brasília)", () => {

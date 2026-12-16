@@ -42,6 +42,35 @@ test("linhas com número, data, origem e anti-fórmula", () => {
   assert.equal(total.amount, 692.5);
 });
 
+test("estoque inicial fica fora do TOTAL, como no Sobrou da tela (16/12/2026)", () => {
+  const comAbertura = [
+    ...despesas,
+    { id: "e5", expense_date: "2026-09-02", created_at: "2026-09-02T12:00:00Z", category: "estoque_inicial", description: "Pedido de abertura", amount: "4811.30", source: "purchase_order" },
+  ];
+  const rows = buildExpensesExportRows(comAbertura, { includeTotalsRow: true });
+  const [total, fora] = rows.slice(-2);
+  assert.equal(total.categoria, "TOTAL (sem o estoque inicial)");
+  assert.equal(total.amount, 692.5);
+  assert.equal(fora.categoria, "Estoque inicial, fora do total");
+  assert.equal(fora.amount, 4811.3);
+  assert.ok(rows.some((r) => !r.__resumo && r.categoria === "Estoque inicial (investimento)"), "a linha da abertura segue na lista");
+  // sem abertura: só o TOTAL
+  const sem = buildExpensesExportRows(despesas, { includeTotalsRow: true });
+  assert.equal(sem.filter((r) => r.__resumo).length, 1);
+  assert.equal(sem[sem.length - 1].categoria, "TOTAL");
+});
+
+test("data e hora gravadas no arquivo são as de Brasília, sem o fuso de 1899 (16/12/2026)", () => {
+  const rows = buildExpensesExportRows(despesas, { includeTotalsRow: true });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, buildExportWorksheet(XLSX, rows, EXPENSES_EXPORT_COLUMNS), "Dados");
+  const sh = XLSX.read(XLSX.write(wb, { bookType: "xlsx", type: "array" }), { type: "array" }).Sheets.Dados;
+  const at = (k) => sh[XLSX.utils.encode_cell({ r: 1, c: EXPENSES_EXPORT_COLUMNS.findIndex((c) => c.key === k) })];
+  assert.equal(at("expense_date").v, 46285); // 20/09/2026, inteiro
+  assert.ok(Math.abs(at("lancado_em").v - (46285 + 23.5 / 24)) < 1e-9, `23:30 do dia 20, veio ${at("lancado_em").v}`);
+  assert.equal(at("lancado_em").w, "20/09/2026 23:30");
+});
+
 test("o .xlsx sai com valor numérico e data (lido de volta)", () => {
   const rows = buildExpensesExportRows(despesas, { includeTotalsRow: true });
   const ws = buildExportWorksheet(XLSX, rows, EXPENSES_EXPORT_COLUMNS);
@@ -55,7 +84,8 @@ test("o .xlsx sai com valor numérico e data (lido de volta)", () => {
   assert.equal(at(1, "amount").v, 12.5);
   assert.equal(at(1, "expense_date").t, "d");
   assert.notEqual(at(1, "lancado_em").t, "s");
-  assert.equal(at(5, "amount").v, 692.5);
+  assert.equal(at(5, "amount"), undefined); // linha em branco antes do total
+  assert.equal(at(6, "amount").v, 692.5);
 });
 
 console.log(`\n${passed} testes ok`);

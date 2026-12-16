@@ -67,7 +67,7 @@ Nenhuma das 3 tinha venda "a receber" em agosto. Nenhuma venda da base tem `sale
 
 ## A planilha (S6.3)
 
-`src/lib/salesExport.js` (colunas com `type`) + `src/lib/exportSheet.js` (célula de número/data/hora no .xlsx). Colunas: Data, Hora do lançamento (Brasília), Nº Pedido, Cliente, Telefone (texto), Pagamento, Valor Bruto, Desconto, Frete, Valor Recebido, Status (Recebido / A receber), Tipo, Observações + linha TOTAL. A consulta do Resultado traz `SALES_EXPORT_QUERY_COLUMNS` (sem elas o Nº saía vazio e o Cliente "—" no admin). Testes: `node src/lib/salesExport.test.mjs` (lê o .xlsx de volta).
+`src/lib/salesExport.js` (colunas com `type`) + `src/lib/exportSheet.js` (célula de número/data/hora no .xlsx). Colunas: Data, Hora do lançamento (Brasília), Nº Pedido, Cliente, Telefone (texto), Pagamento, Valor Bruto, Desconto, Frete, Total da venda (era "Valor Recebido" e somava o a receber; trocado em 16/12/2026), Status (Recebido / A receber), Tipo, Observações + linhas de resumo TOTAL, Já recebido e Falta receber (`__resumo`: no Excel abaixo de uma linha em branco e fora do filtro, no PDF no rodapé). Data vai como número de série das partes locais (`serialExcel`: o xlsx 0.18.5 voltava 28 s pelo fuso de 1899 e o 01/09 aparecia 31/08). PDF passa o texto por `textoPdf` (emoji quebrava a célula). Despesas: TOTAL sem o estoque inicial, que vem numa linha à parte. Produtos: % em célula de porcentagem. A consulta do Resultado traz `SALES_EXPORT_QUERY_COLUMNS` (sem elas o Nº saía vazio e o Cliente "—" no admin). Testes: `node src/lib/salesExport.test.mjs` (lê o .xlsx de volta).
 
 ## Medição (S6.4)
 
