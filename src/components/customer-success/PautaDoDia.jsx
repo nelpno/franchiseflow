@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { H3_CARTAO } from "@/components/shared/adminUi";
 import { formatPhone } from "@/lib/whatsappUtils";
-import { montarMensagemFranqueado } from "@/lib/mensagemFranqueado";
 import { linkFicha, nomeCurto } from "@/lib/networkOverview";
 import { registrarEvento } from "@/lib/telemetria";
 import {
@@ -23,43 +22,12 @@ import {
   motivoDoCartao,
   lerCartaoTrafego,
   rotuloVoltaEm,
+  mensagemDoCartao,
 } from "@/lib/csMural";
 import RegistrarSheet from "./RegistrarSheet";
 
-// Pedido em lote do Nelson (cartão manual com o mesmo título em várias unidades): a frase que o
-// Celso manda. Fora daqui, a mensagem vem do motivo do cartão (mensagemFranqueado.js).
-const MENSAGEM_LOTE = {
-  "Oferecer o cardápio digital":
-    "Seu cardápio digital já está pronto no app, é só ligar em Cardápio digital. Quer que eu te ajude agora?",
-  "Preencher o prazo de entrega no Meu robô":
-    "Quando o cliente pergunta em quanto tempo chega, o robô hoje só fala a janela do dia. Se você entrega em até um tempo depois do pedido, dá para marcar no Meu robô, em Entrega. Te ajudo?",
-  "Sem pedido na fábrica há mais de 5 semanas":
-    "Faz umas semanas do último pedido à fábrica. Como está o estoque aí? Posso te ajudar a montar o próximo?",
-  "Parar de mandar a mesma mensagem para muitos clientes":
-    "Mandar a mesma mensagem para muitos clientes no mesmo dia pode bloquear o número da unidade. Link e arte vão na bio, no status e na resposta para quem chamar. Para cliente antigo, um por vez e com mensagem pessoal, combinado?",
-  "Tocar Recebido nas vendas pagas na entrega":
-    "Tem venda paga na entrega ainda como a receber no app. Quando receber, é só tocar em Recebido na venda, assim o caixa fica certo.",
-};
-const MOTIVO_PARA_MENSAGEM = { sem_venda: "sem_venda", caiu: "caiu", robo_parado: "robo_parado", sem_comprar: "stopped_buying", sem_verba: "sem_verba" };
-
-function mensagemDaUnidade(card) {
-  const trafego = lerCartaoTrafego(card);
-  if (trafego?.mensagem) return trafego.mensagem;
-  const primeiro = String(card.owner_name || "").trim().split(/\s+/)[0];
-  const oi = primeiro ? `Oi, ${primeiro}!` : "Oi!";
-  const lote = MENSAGEM_LOTE[String(card.title || "").trim()];
-  const base = lote
-    ? `${oi} ${lote}`
-    : montarMensagemFranqueado({
-        motivo: MOTIVO_PARA_MENSAGEM[motivoDoCartao(card)] || "default",
-        nome: card.owner_name,
-        franchiseName: card.franchise_name,
-        dias: card.days_since_last_sale,
-        mes: card.marketing_month || new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date()),
-      });
-  const outras = (card.extras || []).map((x) => MENSAGEM_LOTE[String(x.title || "").trim()]).filter(Boolean);
-  return [base, ...outras.map((t) => `Outra coisa: ${t}`)].join("\n\n");
-}
+// A mensagem pronta (pedido em lote, tráfego ou motivo) vem de mensagemDoCartao (lib/csMural):
+// a mesma do Mural e da Ficha (16/12/2026).
 
 async function copiar(texto) {
   try {
@@ -81,7 +49,7 @@ function ItemPauta({ card, n, onMudou }) {
   const resposta = linhaResposta(card);
   const risco = linhaRisco(card);
   const ligar = precisaLigar(card);
-  const mensagem = mensagemDaUnidade(card);
+  const mensagem = mensagemDoCartao(card);
   const telefone = card.phone ? formatPhone(card.phone) : null;
   const { to, state } = linkFicha(card.franchise_id, { from: location.pathname + location.search, label: "Mural do CS" });
   const ev = (nomeEv) => registrarEvento(nomeEv, { detalhe: ligar ? "ligar" : "mensagem" });

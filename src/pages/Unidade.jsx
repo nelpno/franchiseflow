@@ -9,9 +9,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/AuthContext";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { dataCurta } from "@/lib/adminFormat";
-import { LINK_ACAO, LINK_VOLTAR, PAGINA, TOM_MAXI } from "@/components/shared/adminUi";
+import { LINK_ACAO, LINK_VOLTAR, PAGINA, ROTULO, TOM_CHEGADA, TOM_MAXI } from "@/components/shared/adminUi";
 import { getUnitDetail } from "@/entities/all";
 import { createCsTask, updateCsTask } from "@/entities/all";
+import { getCartoesAbertosDaUnidade } from "@/entities/csMural";
+import { cartoesParaFicha, ehCartaoManual, mensagemDoCartao, temFraseDoCartao } from "@/lib/csMural";
 import { diagnosticar, roteiroPara, montarMensagemUnidade, guiaPara } from "@/lib/fichaUnidade";
 import { linhaDaFicha, nomeCurto, rotuloMesVerba, voltarDaFicha } from "@/lib/networkOverview";
 import RaioXPanel from "@/components/unidade/RaioXPanel";
@@ -27,6 +29,23 @@ import AssessorChat from "@/components/customer-success/AssessorChat";
 
 const CS_ROLES = ["admin", "manager", "customer_success"];
 
+// 16/12/2026 (Celso: "no Mural aparece uma coisa, na ficha aparece outra"): cartão manual do Mural com
+// frase própria (pedido em lote, tráfego) manda na mensagem, a mesma do Mural e da Pauta; sem ele, a do diagnóstico.
+function mensagemInicial(unit, tarefas) {
+  const manuais = (tarefas || []).filter(ehCartaoManual);
+  const comFrase = manuais.find(temFraseDoCartao);
+  if (!comFrase) return montarMensagemUnidade(unit);
+  const row = linhaDaFicha(unit) || {};
+  return mensagemDoCartao({
+    ...comFrase,
+    owner_name: row.owner_name,
+    franchise_name: row.franchise_name,
+    days_since_last_sale: row.days_since_last_sale,
+    marketing_month: row.marketing_month,
+    extras: manuais.filter((t) => t !== comFrase),
+  });
+}
+
 export default function Unidade() {
   const { user } = useAuth();
   const location = useLocation();
@@ -34,6 +53,7 @@ export default function Unidade() {
   const evo = searchParams.get("id");
 
   const [unit, setUnit] = useState(null);
+  const [tarefas, setTarefas] = useState([]); // cartões abertos no Mural (com descrição)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [mensagem, setMensagem] = useState("");
@@ -62,10 +82,12 @@ export default function Unidade() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getUnitDetail(evo);
+      // Cartões do Mural: se falhar, a Ficha abre igual (sem o quadro do Mural).
+      const [data, abertos] = await Promise.all([getUnitDetail(evo), getCartoesAbertosDaUnidade(evo).catch(() => [])]);
       if (!mountedRef.current || seqRef.current !== minhaSeq) return;
       setUnit(data);
-      if (!mensagemEditadaRef.current) setMensagem(data ? montarMensagemUnidade(data) : "");
+      setTarefas(abertos);
+      if (!mensagemEditadaRef.current) setMensagem(data ? mensagemInicial(data, abertos) : "");
     } catch (e) {
       if (mountedRef.current && seqRef.current === minhaSeq) {
         setError(safeErrorMessage(e, "Não foi possível carregar a ficha desta unidade."));
@@ -212,6 +234,7 @@ export default function Unidade() {
   // isso o admin manda a mensagem pronta contradizendo o que já foi combinado (Itatiba:
   // prazo até 02/10; Uberlândia: "não pressionar, você assume").
   const ultimoCombinado = notasRelevantes(unit.cs, 1)[0] || null;
+  const pedidosMural = cartoesParaFicha(tarefas);
 
   return (
     <div className={`${PAGINA} pb-36 md:pb-6`}>
@@ -229,6 +252,20 @@ export default function Unidade() {
         acaoExtra={<AssessorChat franchiseEvo={evo} nomeUnidade={nomeCurto(unit.franchise_name)} onRegistrado={load} />}
       />
 
+      {pedidosMural.length > 0 && (
+        <section aria-label="Cartões do Mural" className={TOM_CHEGADA}>
+          <div className={ROTULO}>{pedidosMural.length > 1 ? "Cartões abertos no Mural" : "Cartão aberto no Mural"}</div>
+          <ul className="mt-1.5 space-y-2.5">
+            {pedidosMural.map((c) => (
+              <li key={c.id}>
+                <p className="text-base font-semibold text-ink">{c.titulo}</p>
+                {c.texto && <p className="mt-0.5 whitespace-pre-line text-sm text-ink-2">{c.texto}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {ultimoCombinado && (
         <div className={TOM_MAXI}>
           <div className="text-xs font-bold uppercase tracking-wide text-ink-3">Último combinado</div>
@@ -241,7 +278,7 @@ export default function Unidade() {
       )}
 
       <section aria-label="Diagnóstico e ação" className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4">
-        <DiagnosisCard diagnostico={diagnostico} roteiro={roteiro} />
+        <DiagnosisCard diagnostico={diagnostico} roteiro={roteiro} titulo={pedidosMural.length ? "Nos números da unidade" : undefined} />
         <MessageCard
           mensagem={mensagem}
           onChangeMensagem={(v) => { setMensagem(v); setMensagemEditada(true); }}

@@ -2,6 +2,7 @@
 // O Progresso do CS (agente separado) importa os rótulos daqui (contrato Onda 2).
 // Puro, sem alias "@/": roda em `node src/lib/csMural.test.mjs`.
 import { formatBRLInteger } from "./formatters.js";
+import { montarMensagemFranqueado } from "./mensagemFranqueado.js";
 
 // ---------- Rótulos (contrato Onda 2, seção 2) ----------
 
@@ -371,6 +372,70 @@ export function lerCartaoTrafego(card) {
     baloes,
     mensagem: baloes.join("\n\n"),
   };
+}
+
+// ---------- Mensagem do cartão: Mural, Pauta e Ficha falam a MESMA coisa ----------
+// 16/12/2026 (Celso: "no mural aparece uma coisa, na ficha aparece outra"): até aqui só a Pauta
+// conhecia as frases dos pedidos em lote, o Mural mandava a mensagem genérica do motivo e a Ficha a
+// do próprio diagnóstico. Pedido em lote do Nelson = cartão manual com o mesmo título em várias unidades.
+export const MENSAGEM_LOTE = {
+  "Oferecer o cardápio digital":
+    "Seu cardápio digital já está pronto no app, é só ligar em Cardápio digital. Quer que eu te ajude agora?",
+  "Preencher o prazo de entrega no Meu robô":
+    "Quando o cliente pergunta em quanto tempo chega, o robô hoje só fala a janela do dia. Se você entrega em até um tempo depois do pedido, dá para marcar no Meu robô, em Entrega. Te ajudo?",
+  "Sem pedido na fábrica há mais de 5 semanas":
+    "Faz umas semanas do último pedido à fábrica. Como está o estoque aí? Posso te ajudar a montar o próximo?",
+  "Parar de mandar a mesma mensagem para muitos clientes":
+    "Mandar a mesma mensagem para muitos clientes no mesmo dia pode bloquear o número da unidade. Link e arte vão na bio, no status e na resposta para quem chamar. Para cliente antigo, um por vez e com mensagem pessoal, combinado?",
+  "Tocar Recebido nas vendas pagas na entrega":
+    "Tem venda paga na entrega ainda como a receber no app. Quando receber, é só tocar em Recebido na venda, assim o caixa fica certo.",
+};
+const MOTIVO_PARA_MENSAGEM = { sem_venda: "sem_venda", caiu: "caiu", robo_parado: "robo_parado", sem_comprar: "stopped_buying", sem_verba: "sem_verba" };
+const mesEmSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date());
+
+/** O cartão tem frase própria? (tráfego com mensagem pronta ou pedido em lote) */
+export function temFraseDoCartao(card) {
+  return !!(lerCartaoTrafego(card)?.mensagem || MENSAGEM_LOTE[String(card?.title || "").trim()]);
+}
+
+/**
+ * A mensagem pronta do cartão. `card` = linha do get_cs_mural (owner_name, franchise_name,
+ * days_since_last_sale, marketing_month, extras = outros cartões da unidade juntados).
+ */
+export function mensagemDoCartao(card) {
+  const trafego = lerCartaoTrafego(card);
+  if (trafego?.mensagem) return trafego.mensagem;
+  const primeiro = String(card?.owner_name || "").trim().split(/\s+/)[0];
+  const oi = primeiro ? `Oi, ${primeiro}!` : "Oi!";
+  const lote = MENSAGEM_LOTE[String(card?.title || "").trim()];
+  const base = lote
+    ? `${oi} ${lote}`
+    : montarMensagemFranqueado({
+        motivo: MOTIVO_PARA_MENSAGEM[motivoDoCartao(card)] || "default",
+        nome: card?.owner_name,
+        franchiseName: card?.franchise_name,
+        dias: card?.days_since_last_sale,
+        // mês da verba: o Mural não traz; o do calendário em SP serve (nos últimos 5 dias o alvo é o seguinte, raro aqui)
+        mes: card?.marketing_month || mesEmSP(),
+      });
+  const outras = (card?.extras || []).map((x) => MENSAGEM_LOTE[String(x?.title || "").trim()]).filter(Boolean);
+  return [base, ...outras.map((t) => `Outra coisa: ${t}`)].join("\n\n");
+}
+
+/**
+ * Ficha da unidade: os cartões abertos que pedem algo escrito (pedido em lote, tráfego, tarefa
+ * manual) com o pedido deles. O automático ("Cuidar da ...", source auto) é o diagnóstico da
+ * própria Ficha e não se repete. Manual = `ehCartaoManual` (source manual ou motive_key "manual"),
+ * a mesma regra do Mural. `tasks` = linhas de cs_tasks (id, title, description, motive_key, source).
+ */
+export function cartoesParaFicha(tasks) {
+  return (tasks || [])
+    .filter((t) => t && ehCartaoManual(t) && String(t.title || "").trim())
+    .map((t) => {
+      const tr = lerCartaoTrafego(t);
+      const texto = tr ? tr.porque : String(t.description || "").replace(/\r\n/g, "\n").split(MARCA_MENSAGEM)[0].trim();
+      return { id: t.id, titulo: String(t.title).trim(), texto: texto || null };
+    });
 }
 
 /** Motivo que manda no chip: no manual com alarme, o alarme mais grave de hoje (D5). */

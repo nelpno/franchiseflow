@@ -12,7 +12,6 @@ import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { safeHref } from "@/lib/safeHref";
 import { estacionarCsCartao } from "@/entities/csMural";
 import { getWhatsAppLink } from "@/lib/whatsappUtils";
-import { montarMensagemFranqueado } from "@/lib/mensagemFranqueado";
 import { linkFicha, nomeCurto } from "@/lib/networkOverview";
 import { registrarEvento } from "@/lib/telemetria";
 import {
@@ -33,19 +32,10 @@ import {
   ehCartaoManual,
   rotuloVoltaEm,
   lerCartaoTrafego,
+  mensagemDoCartao,
 } from "@/lib/csMural";
 import RegistrarSheet from "./RegistrarSheet";
 import CartaoAcoesDialog from "./CartaoAcoesDialog";
-
-// motive_key do Mural → motivo do gerador de mensagem (mensagemFranqueado.js). Sem
-// correspondência exata cai no texto genérico ("default") — melhor que inventar frase.
-const MOTIVO_PARA_MENSAGEM = {
-  sem_venda: "sem_venda",
-  caiu: "caiu",
-  robo_parado: "robo_parado",
-  sem_comprar: "stopped_buying",
-  sem_verba: "sem_verba",
-};
 
 // Cartão de tráfego (01/12/2026, Nelson: "direcionar sem perder tempo"): por quê, a causa que o
 // sistema leu nas conversas, até 2 tarefas e a mensagem pronta (o botão do WhatsApp leva ela).
@@ -133,15 +123,8 @@ export default function MuralCard({ card, lane, onMudou, compacto = false }) {
   // Telemetria do Mural (10/11/2026): nunca nome nem telefone; só raia e motivo.
   const evento = (nomeEvento, extra) => registrarEvento(nomeEvento, { detalhe: [lane, motivo, extra].filter(Boolean).join("|") });
 
-  const mensagem = trafego?.mensagem || montarMensagemFranqueado({
-    // o mesmo motivo do chip (revisão de 10/11): manual da Limeira abre a mensagem de "sem venda"
-    motivo: MOTIVO_PARA_MENSAGEM[motivo] || "default",
-    nome: card.owner_name,
-    franchiseName: card.franchise_name,
-    dias: card.days_since_last_sale,
-    // mês da verba: o Mural não traz; o do calendário em SP serve (nos últimos 5 dias o alvo é o seguinte, raro aqui)
-    mes: card.marketing_month || new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date()),
-  });
+  // A mesma mensagem da Pauta e da Ficha (pedido em lote, tráfego ou motivo), 16/12/2026.
+  const mensagem = mensagemDoCartao(card);
   const linkWhats = card.phone ? getWhatsAppLink(card.phone, mensagem) : null;
   const { to: toFicha, state: stateFicha } = linkFicha(card.franchise_id, {
     from: location.pathname + location.search,

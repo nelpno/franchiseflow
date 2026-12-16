@@ -95,3 +95,22 @@ export async function estacionarCsCartao(taskId, ate, motivo) {
   if (error) throw error;
   return data ?? null;
 }
+
+/**
+ * Cartões abertos de UMA unidade, com título e descrição (a get_unit_360 só traz o título).
+ * Ficha da unidade (16/12/2026): mostra o pedido do cartão do Mural no topo. RLS de cs_tasks (equipe).
+ */
+export async function getCartoesAbertosDaUnidade(franchiseId, { signal } = {}) {
+  if (!franchiseId) return [];
+  let query = supabase
+    .from("cs_tasks")
+    .select("id, title, description, motive_key, source, created_at")
+    .eq("franchise_id", franchiseId)
+    .is("resolved_at", null)
+    .is("archived_at", null)
+    .order("created_at", { ascending: true });
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await withTimeout(query);
+  if (error) throw error;
+  return data ?? [];
+}

@@ -26,6 +26,10 @@ import {
   precisaLigar,
   linhaSemResposta,
   motivoDoCartao,
+  mensagemDoCartao,
+  cartoesParaFicha,
+  temFraseDoCartao,
+  MENSAGEM_LOTE,
   SEM_RESPOSTA_LIGAR,
   FALAR_HOJE_VISIVEIS,
   lerCartaoTrafego,
@@ -448,7 +452,6 @@ test("linhaResposta: a resposta mais nova do cartão ou dos extras; nada em fech
   assert.equal(linhaResposta({ last_event: r1, extras: [{ out_of_rule_since: "2026-12-13", last_event: r2 }] }), r1.note);
 });
 
-console.log(`csMural.test.mjs: ${n} testes OK`);
 
 test("linhaVoltou: motivo da volta até alguém registrar", () => {
   const nota = "Voltou antes dos 14 dias: a venda piorou desde o fechamento de 08/12, de -22% para -35% em 28 dias · Venda -39% no mês";
@@ -459,3 +462,44 @@ test("linhaVoltou: motivo da volta até alguém registrar", () => {
   assert.equal(linhaVoltou({ lane: "resolvidos", last_event: { event_type: "auto_open", note: nota } }), null);
   assert.equal(linhaVoltou(null), null);
 });
+
+test("mensagemDoCartao: Mural, Pauta e Ficha com a mesma frase (16/12, Celso)", () => {
+  const prazo = "Preencher o prazo de entrega no Meu robô";
+  const card = { title: prazo, source: "manual", owner_name: "Bianca Souza", franchise_name: "Maxi Massas Campo Limpo" };
+  assert.equal(mensagemDoCartao(card), `Oi, Bianca! ${MENSAGEM_LOTE[prazo]}`);
+  // outros cartões juntados da unidade entram como "Outra coisa"
+  const junto = mensagemDoCartao({ ...card, extras: [{ title: "Oferecer o cardápio digital" }, { title: "Tarefa sem frase" }] });
+  assert.equal(junto, `Oi, Bianca! ${MENSAGEM_LOTE[prazo]}\n\nOutra coisa: ${MENSAGEM_LOTE["Oferecer o cardápio digital"]}`);
+  // sem nome: "Oi!"
+  assert.ok(mensagemDoCartao({ title: prazo }).startsWith("Oi! Quando o cliente"));
+  // tráfego: a mensagem pronta do cartão, sem saudação extra
+  const trafego = { title: "Muita conversa e pouca venda", description: "Por quê: x\nO que o sistema viu: y\n---mensagem---\nOi, Ana!\nOuvi 3 conversas." };
+  assert.equal(mensagemDoCartao(trafego), "Oi, Ana!\n\nOuvi 3 conversas.");
+  // manual sem frase: cai na mensagem do motivo (nunca vazia)
+  assert.ok(mensagemDoCartao({ title: "Acompanhar a volta do robô", source: "manual", owner_name: "Rita" }).length > 10);
+  // controle: temFraseDoCartao separa quem tem frase própria
+  assert.equal(temFraseDoCartao(card), true);
+  assert.equal(temFraseDoCartao(trafego), true);
+  assert.equal(temFraseDoCartao({ title: "Acompanhar a volta do robô" }), false);
+  assert.equal(temFraseDoCartao(null), false);
+});
+
+test("cartoesParaFicha: o pedido escrito do cartão, sem repetir o automático", () => {
+  const lista = cartoesParaFicha([
+    { id: "a", title: "Preencher o prazo de entrega no Meu robô", description: "A janela é longa.", motive_key: null, source: "manual" },
+    { id: "b", title: "Cuidar da Maxi Massas Barretos", description: null, motive_key: "sem_venda", source: "auto" },
+    { id: "c", title: "Muita conversa e pouca venda", description: "Por quê: muita conversa\r\nO que o sistema viu: y\r\n---mensagem---\r\nOi!", motive_key: null, source: "manual" },
+    { id: "d", title: "   ", description: "sem título", motive_key: null, source: "manual" },
+    { id: "e", title: "Ligar para a unidade", description: null, motive_key: null, source: "manual" },
+    // manual marcado como na migração de set/2026 (motive_key "manual") entra; automático antigo sem motivo não
+    { id: "f", title: "Conferir o Pix da unidade", description: "Pediu ajuda.", motive_key: "manual", source: null },
+    { id: "g", title: "Cuidar da Maxi Massas Antiga", description: null, motive_key: null, source: "auto" },
+  ]);
+  assert.deepEqual(lista.map((c) => c.id), ["a", "c", "e", "f"]);
+  assert.equal(lista[0].texto, "A janela é longa.");
+  assert.equal(lista[1].texto, "muita conversa"); // tráfego mostra o "Por quê", nunca a mensagem
+  assert.equal(lista[2].texto, null);
+  assert.deepEqual(cartoesParaFicha(null), []);
+});
+
+console.log(`csMural.test.mjs: ${n} testes OK`);
