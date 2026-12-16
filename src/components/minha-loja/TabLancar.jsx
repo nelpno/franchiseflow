@@ -359,7 +359,9 @@ export default function TabLancar({
   // S12.6: "Recebi" ganha "Desfazer" no aviso (chave ligada) — o toque errado volta na hora,
   // sem ter de achar a venda (e o mês dela) para "Voltar para a receber". O anúncio já recebeu
   // a compra no "Recebi"; desfazer não a retira (igual ao "Voltar para a receber").
-  const alterarRecebimento = async (sale, newValue) => {
+  // `restaurarData`: no "Desfazer", a data que a venda tinha antes do "Recebi" (reserva paga na
+  // entrega que veio para hoje, ver patchRecebimento).
+  const alterarRecebimento = async (sale, newValue, restaurarData = null) => {
     // Dois toques no mesmo quadro passam antes do disabled pintar: a ref segura o 2º.
     if (togglingRef.current.has(sale.id)) return;
     togglingRef.current.add(sale.id);
@@ -369,9 +371,12 @@ export default function TabLancar({
 
     setTogglingIds((prev) => new Set(prev).add(sale.id));
     try {
-      await Sale.update(sale.id, patchRecebimento(newValue));
+      const patch = patchRecebimento(newValue, new Date(), sale, restaurarData);
+      await Sale.update(sale.id, patch);
+      const movidaDe = newValue && patch.sale_date ? sale.sale_date : null;
+      const msgRecebido = movidaDe ? "Recebido! A venda passou para hoje." : "Recebido!";
       if (uiV2 && newValue && geracao === telaGeracaoRef.current) {
-        const id = toast.success("Recebido!", {
+        const id = toast.success(msgRecebido, {
           action: {
             label: "Desfazer",
             onClick: () => {
@@ -380,14 +385,14 @@ export default function TabLancar({
                 toast.info("Essa venda já mudou. Abra a venda para ajustar.");
                 return;
               }
-              alterarRecebimento(sale, false);
+              alterarRecebimento(sale, false, movidaDe);
             },
           },
         });
         desfazerToastsRef.current.add(id);
-      } else if (uiV2 && newValue) toast.success("Recebido!");
+      } else if (uiV2 && newValue) toast.success(msgRecebido);
       else if (uiV2) toast.success("Voltou para a receber.");
-      else toast.success(newValue ? "Pagamento confirmado!" : "Confirmação removida.");
+      else toast.success(newValue ? (movidaDe ? "Pagamento confirmado! A venda passou para hoje." : "Pagamento confirmado!") : "Confirmação removida.");
       // Dispara CAPI Purchase apenas na flip false -> true
       if (newValue) fireCapiOnConfirm(sale.id);
       onRefresh();
@@ -431,7 +436,7 @@ export default function TabLancar({
         const batch = pendingSales.slice(i, i + BATCH_SIZE);
         const results = await Promise.allSettled(
           batch.map((s) =>
-            Sale.update(s.id, patchRecebimento(true, agora))
+            Sale.update(s.id, patchRecebimento(true, agora, s))
           )
         );
         results.forEach((r, idx) => {

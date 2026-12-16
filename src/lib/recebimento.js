@@ -20,13 +20,34 @@ export function nasceRecebida({ uiV2, isEditing, aindaVouReceber }) {
   return !aindaVouReceber;
 }
 
+// Reserva do robô paga na entrega/retirada (observação "RESERVA sem pagamento — pagar Cartão na
+// entrega"). "Pix no dia, até a saída da entrega" NÃO entra: esse o cliente pode pagar antes
+// e a entrega segue no dia marcado.
+const PAGA_NA_ENTREGA = /^\s*RESERVA sem pagamento\b.*\bna (entrega|retirada)\b/i;
+
+export function hojeBRT(agora = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+}
+
 /**
  * Patch que marca/desmarca o recebimento. `confirmed_at` vai só por compatibilidade
  * (sem o trigger no banco); com o trigger, vale a hora do servidor.
+ *
+ * Mogi 16/12/2026: reserva paga na entrega com data futura e "Recebi" hoje = entregou hoje
+ * (adiantou a entrega). A data da venda vem para hoje, senão a venda some das de hoje.
+ * Venda paga adiantado (Pix antes) segura a data da entrega.
+ * `dataOriginal` (no desfazer) devolve a data que a venda tinha antes do "Recebi".
  */
-export function patchRecebimento(recebida, agora = new Date()) {
-  return {
+export function patchRecebimento(recebida, agora = new Date(), sale = null, dataOriginal = null) {
+  const patch = {
     payment_confirmed: !!recebida,
     confirmed_at: recebida ? agora.toISOString() : null,
   };
+  const hoje = hojeBRT(agora);
+  if (recebida && sale?.sale_date && sale.sale_date > hoje && PAGA_NA_ENTREGA.test(sale.observacoes || "")) {
+    patch.sale_date = hoje;
+  } else if (!recebida && dataOriginal) {
+    patch.sale_date = dataOriginal;
+  }
+  return patch;
 }
