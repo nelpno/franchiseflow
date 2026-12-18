@@ -24,6 +24,8 @@ export function linksDoCardapio(url) {
     divulgar: `${base}?utm_source=bio&utm_medium=perfil`,
     qr: `${base}?utm_source=qr&utm_medium=impresso`,
     teste: `${base}?mx_teste=1`,
+    // 18/12/2026: folha do modo de preparo com o WhatsApp e o QR da unidade (site/pedido/_preparo)
+    preparo: `${base}preparo`,
   };
 }
 

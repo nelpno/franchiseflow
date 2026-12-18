@@ -176,6 +176,11 @@ export default function LinkCard({ painel, ligando, onLigar, onRecusado, onUsarR
               <MaterialIcon icon="open_in_new" size={18} aria-hidden="true" />
               Ver como o cliente vê
             </a>
+            <a className={`${BTN_SECUNDARIO} min-h-11`} href={links.preparo} target="_blank" rel="noopener noreferrer"
+              onClick={() => registrarEvento("cardapio_preparo_aberto")}>
+              <MaterialIcon icon="menu_book" size={18} aria-hidden="true" />
+              Modo de preparo com seu WhatsApp
+            </a>
           </div>
           <PedidoDestino painel={painel} />
           {ativo && <p className="text-sm text-ink-3">O robô já manda este link junto com o catálogo.</p>}
