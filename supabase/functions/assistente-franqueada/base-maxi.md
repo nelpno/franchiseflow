@@ -77,6 +77,7 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 
 ## Produto: peso e porção
 - O peso de cada produto está no nome dele no app e na tabela (ex.: 500 g, 700 g, 1 kg). Não há número oficial de quantas pessoas cada produto serve: não invente. Use a porção de 700 g como refeição para a família dividir, como orienta a apostila de vendas.
+- Pão de queijo tradicional 1 kg que a Maxi vende (marca Dugab): bolinha tipo coquetel de 20 g, cerca de 50 unidades no pacote.
 
 ## Outros produtos na unidade (doce, polpa, pão de queijo, sorvete)
 - Pode colocar como complemento, mas não espere vender igual à massa. Em 90 dias (estudo de 16/12/2026) a massa foi 90% da venda da rede.
