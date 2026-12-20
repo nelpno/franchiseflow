@@ -255,6 +255,11 @@ function limparZona(z) {
   if (preenchido(z.valor)) out.valor = numero(z.valor);
   else if (!z.nao_atende) out.valor = null;
   else delete out.valor;
+  // valor próprio num dia (por_dia, editável desde 20/12/2026): só dia com valor; bairro sem entrega não tem
+  const porDia = {};
+  for (const d of ORDEM) if (numero(z.por_dia?.[d]) !== null) porDia[d] = numero(z.por_dia[d]);
+  if (!z.nao_atende && Object.keys(porDia).length) out.por_dia = porDia;
+  else delete out.por_dia;
   return out;
 }
 
@@ -345,6 +350,24 @@ export function problemasDoModelo(modelo, { estruturado = false } = {}) {
       const diasEntrega = new Set((modelo?.grupos || []).flatMap((g) => g.dias || []));
       if (diasEntrega.size && !z.nao_atende && (z.dias || []).length && !z.dias.some((d) => diasEntrega.has(d))) {
         out.push({ chave: `z${zi}.dias`, msg: `${nomes[0] || "Bairro"}: só ${rotuloDias(z.dias)}, mas nesse dia não há entrega. Marque um dia de entrega.` });
+      }
+      // valor num dia: o motor cota por GRUPO de dias e usa o 1º dia do grupo que tiver valor próprio
+      // (cotaValorZona); dia que divide o grupo com outros dias levaria o valor para o grupo inteiro
+      if (!z.nao_atende && !z.especial) {
+        for (const d of ORDEM.filter((x) => Object.prototype.hasOwnProperty.call(z.por_dia || {}, x))) {
+          const nomeB = nomes[0] || "Bairro";
+          const chave = `z${zi}.por_dia.${d}`;
+          const grupoDoDia = (modelo?.grupos || []).find((g) => (g.dias || []).includes(d));
+          if (numero(z.por_dia[d]) === null) out.push({ chave, msg: `${nomeB}: falta o valor de ${NOME_DIA[d]}.` });
+          else if (!grupoDoDia) out.push({ chave, msg: `${nomeB}: ${NOME_DIA[d]} não tem entrega. Tire esse dia de "Outro valor em".` });
+          else if ((z.dias || []).length && !z.dias.includes(d)) out.push({ chave, msg: `${nomeB}: ${NOME_DIA[d]} não está marcado em "Só em". Marque o dia lá ou tire de "Outro valor em".` });
+          else {
+            const doGrupo = (grupoDoDia.dias || []).filter((x) => !(z.dias || []).length || z.dias.includes(x));
+            // valor efetivo de cada dia (sem valor próprio = o valor do bairro): igual no grupo inteiro = o motor acerta
+            const iguais = doGrupo.every((x) => (numero(z.por_dia?.[x]) ?? numero(z.valor)) === numero(z.por_dia[d]));
+            if (!iguais) out.push({ chave, msg: `${nomeB}: ${NOME_DIA[d]} está no mesmo grupo de dias que ${rotuloDias(doGrupo.filter((x) => x !== d))}. Para outro valor só nesse dia, separe ${NOME_DIA[d]} num grupo próprio em "Dias, horários e taxas".` });
+          }
+        }
       }
       if (!z.nao_atende && !z.especial && (preenchido(z.inicio) || preenchido(z.fim))) {
         const zi0 = minutosDe(z.inicio), zf = minutosDe(z.fim);

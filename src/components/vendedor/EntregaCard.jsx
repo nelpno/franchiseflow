@@ -309,13 +309,15 @@ function NomesBairro({ nomes, onChange, invalido }) {
   );
 }
 
-// o que o suporte cadastrou e a tela ainda não edita (valor num dia, regra especial): aparece escrito. Os dias do bairro
-// viraram editáveis em 26/11/2026 (Indaiatuba: "região fora do raio só num dia da semana").
-const DIA_CURTO = { seg: "Seg", ter: "Ter", qua: "Qua", qui: "Qui", sex: "Sex", sab: "Sáb", dom: "Dom" };
+// o que o suporte cadastrou e a tela ainda não edita (regra especial, fora da cidade): aparece escrito. Os dias do bairro
+// viraram editáveis em 26/11/2026 (Indaiatuba: "região fora do raio só num dia da semana") e o valor num dia em
+// 20/12/2026 (Santos: para cobrar R$ 12 no domingo ela marcou o bairro "só domingo" e cortou a entrega da semana).
+const DIA_EXTENSO = { seg: "segunda", ter: "terça", qua: "quarta", qui: "quinta", sex: "sexta", sab: "sábado", dom: "domingo" };
 function detalheDaZona(z) {
   const partes = [];
   if (z.fora_da_cidade) partes.push("vale para endereço fora da cidade");
-  for (const [d, v] of Object.entries(z.por_dia || {})) partes.push(`${DIA_CURTO[d] || d}: ${dinheiro(v)}`);
+  // regra especial não abre o editor do valor no dia: o que o suporte gravou segue escrito
+  if (z.especial) for (const [d, v] of Object.entries(z.por_dia || {})) partes.push(`${DIA_EXTENSO[d] || d}: ${dinheiro(v)}`);
   if (z.especial) partes.push(`o robô diz que a unidade confirma a taxa (${z.especial})`);
   return partes.length ? `${partes.join(" · ")}. Para mudar isso, fale com o suporte.` : "";
 }
@@ -327,7 +329,7 @@ function Bairros({ zonas, onChange, marcas, problemas }) {
     <div className="space-y-3 border-b border-surface-line/20 pb-4">
       <div>
         <p className="text-sm font-bold text-ink-2 flex items-center gap-1.5"><MaterialIcon icon="location_on" size={16} />Bairros com taxa própria <HelpTip tip="bairrosTaxaPropria" /></p>
-        <p className={dica}>Cada bairro ou condomínio com o seu valor (R$ 0 é grátis), mesmo além do raio. Atende só em alguns dias ou horários? Marque em "Só em" e "Horário" (ex.: Jardim X só na quarta, das 10h às 16h). O que não estiver aqui segue a taxa de cada dia, logo abaixo.</p>
+        <p className={dica}>Cada bairro ou condomínio com o seu valor (R$ 0 é grátis), mesmo além do raio. Atende só em alguns dias ou horários? Marque em "Só em" e "Horário" (ex.: Jardim X só na quarta, das 10h às 16h). Valor diferente num dia? Marque em "Outro valor em" (ex.: R$ 10 na semana e R$ 12 no domingo). O que não estiver aqui segue a taxa de cada dia, logo abaixo.</p>
       </div>
       {zonas.map((z, i) => (
         <div key={i} className="rounded-xl bg-surface p-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3">
@@ -372,6 +374,37 @@ function Bairros({ zonas, onChange, marcas, problemas }) {
               <span className="text-[11px] text-ink-2/60">{z.inicio && z.fim ? `aqui a entrega é só das ${horaCurta(z.inicio)} às ${horaCurta(z.fim)}` : "em branco = o horário de entrega do dia"}</span>
             </div>
           )}
+          {!z.nao_atende && !z.especial && (
+            <div className="sm:basis-full flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-ink-2/70">Outro valor em:</span>
+              {WEEKDAYS.map((day) => {
+                const pd = z.por_dia || {};
+                const marcado = Object.prototype.hasOwnProperty.call(pd, day.value);
+                return (
+                  <button key={day.value} type="button" aria-pressed={marcado}
+                    onClick={() => {
+                      const novoPd = { ...pd };
+                      if (marcado) delete novoPd[day.value];
+                      else novoPd[day.value] = "";
+                      const novo = { ...z, por_dia: novoPd };
+                      if (!Object.keys(novoPd).length) delete novo.por_dia;
+                      set(i, novo);
+                    }}
+                    className={`px-2 py-1 rounded-full text-[11px] font-bold transition-all${marcas.has(`z${i}.por_dia.${day.value}`) ? erroRing : ""} ${marcado ? "bg-brand text-white" : "bg-white text-ink-2/70 hover:bg-surface-2"}`}>
+                    {day.label}
+                  </button>
+                );
+              })}
+              <span className="text-[11px] text-ink-2/60">{Object.keys(z.por_dia || {}).length ? "nesse dia o bairro cobra o valor abaixo" : "nenhum marcado = o mesmo valor todo dia"}</span>
+            </div>
+          )}
+          {!z.nao_atende && !z.especial && WEEKDAYS.filter((day) => Object.prototype.hasOwnProperty.call(z.por_dia || {}, day.value)).map((day) => (
+            <div key={day.value} className="sm:basis-full flex items-center gap-1.5">
+              <span className="text-xs text-ink-2/70">Valor no {DIA_EXTENSO[day.value] || day.label}:</span>
+              <Dinheiro value={z.por_dia[day.value]} onChange={(v) => set(i, { ...z, por_dia: { ...z.por_dia, [day.value]: v } })}
+                invalido={marcas.has(`z${i}.por_dia.${day.value}`)} ariaLabel={`Taxa do bairro no ${DIA_EXTENSO[day.value] || day.label}`} />
+            </div>
+          ))}
           {detalheDaZona(z) && <p className="text-[11px] text-ink-2/70 sm:basis-full">{detalheDaZona(z)}</p>}
         </div>
       ))}

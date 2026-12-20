@@ -30,7 +30,7 @@ export const HELP_TIPS = {
   bairrosTaxaPropria: {
     titulo: "Bairro ou condomínio com taxa própria",
     texto:
-      "Para dar frete grátis ou cobrar outro valor num lugar: toque em \"Adicionar bairros com outra taxa\", escreva o nome, toque em Enter e ponha o valor (R$ 0 é grátis). Vale em qualquer dia. O robô procura esse nome no endereço que o cliente escreve, então cadastre o condomínio do jeito que o cliente fala. Se o cliente costuma mandar só a rua e o bairro, cadastre o bairro também: aí a taxa vale para o bairro inteiro. Depois confira no Teste rápido, em Bairro do cliente.",
+      "Para dar frete grátis ou cobrar outro valor num lugar: toque em \"Adicionar bairros com outra taxa\", escreva o nome, toque em Enter e ponha o valor (R$ 0 é grátis). Vale em todo dia de entrega. Valor diferente num dia? Marque o dia em \"Outro valor em\" e ponha o valor dele (ex.: R$ 10 na semana e R$ 12 no domingo). Atende o bairro só em alguns dias? Marque em \"Só em\". O robô procura esse nome no endereço que o cliente escreve, então cadastre o condomínio do jeito que o cliente fala. Se o cliente costuma mandar só a rua e o bairro, cadastre o bairro também: aí a taxa vale para o bairro inteiro. Depois confira no Teste rápido, em Bairro do cliente.",
     exemplo: "Villa Verona com R$ 0: quem escreve \"Condomínio Villa Verona\" no endereço recebe sem frete.",
   },
   freteBairroSemCalculado: {

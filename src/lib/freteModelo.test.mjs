@@ -246,3 +246,44 @@ console.log("freteModelo: ok");
   assert.match(JSON.stringify(modeloParaLegado(limparPricing({ ...base, zonas: [{ nomes: ["X"], valor: 5, dias: ["seg","ter","qua","qui","sex","sab","dom"], inicio: "10:00", fim: "16:00" }] }), { estruturado: true })), /Bairro X \(só das 10h às 16h\)/);
   console.log("freteModelo 26/11c (horário do bairro): ok");
 }
+
+// Santos 20/12: valor próprio do bairro num dia (por_dia) editável na tela (R$ 10 na semana, R$ 12 no domingo)
+{
+  const tipo = (inicio, fim) => ({ nome: "Entrega", inicio, fim, promessa: "janela", taxa: { modo: "fixa", valor: 8 } });
+  const base = { versao: 1, raio_km: 9, grupos: [
+    { dias: ["seg", "ter", "qua", "qui", "sex", "sab"], tipos: [tipo("10:00", "18:00")] },
+    { dias: ["dom"], tipos: [tipo("09:30", "13:00")] },
+  ] };
+  const com = (z) => ({ ...base, zonas: [{ nomes: ["Santos"], valor: 10, ...z }] });
+  assert.deepEqual(limparPricing(com({ por_dia: { dom: "12" } })).zonas[0].por_dia, { dom: 12 }, "texto vira número");
+  assert.equal("por_dia" in limparPricing(com({ por_dia: { dom: "" } })).zonas[0], false, "dia sem valor não vai ao banco");
+  assert.equal("por_dia" in limparPricing(com({ por_dia: { dom: 12 }, nao_atende: true })).zonas[0], false);
+  assert.deepEqual(limparPricing(com({ por_dia: { dom: 0 } })).zonas[0].por_dia, { dom: 0 }, "R$ 0 = grátis nesse dia");
+  const lim = limparPricing(com({ por_dia: { dom: 12 } }));
+  assert.deepEqual(limparPricing(lim), lim, "limpar é idempotente");
+  assert.deepEqual(problemasDoModelo(com({ por_dia: { dom: 12 } }), { estruturado: true }), []);
+  const leg = modeloParaLegado(lim, { estruturado: true });
+  assert.deepEqual(leg.delivery_schedule.map((g) => g.fee_rules.rules.find((r) => /Santos/.test(r.label)).fee), ["10.00", "12.00"]);
+  assert.match(problemasDoModelo(com({ por_dia: { dom: "" } }), { estruturado: true })[0].msg, /falta o valor de domingo/);
+  // dia que divide o grupo com outros dias: o motor levaria o valor ao grupo inteiro
+  const p1 = problemasDoModelo(com({ por_dia: { sab: 15 } }), { estruturado: true });
+  assert.equal(p1[0].chave, "z0.por_dia.sab");
+  assert.match(p1[0].msg, /mesmo grupo de dias/);
+  // todos os dias do grupo com o mesmo valor: pode
+  assert.deepEqual(problemasDoModelo(com({ por_dia: { seg: 9, ter: 9, qua: 9, qui: 9, sex: 9, sab: 9 } }), { estruturado: true }), []);
+  // bairro "só em" alguns dias: o grupo conta só esses dias
+  assert.deepEqual(problemasDoModelo(com({ dias: ["sab", "dom"], por_dia: { sab: 15 } }), { estruturado: true }), []);
+  assert.match(problemasDoModelo(com({ dias: ["dom"], por_dia: { sab: 15 } }), { estruturado: true })[0].msg, /não está marcado em "Só em"/);
+  // dia sem entrega
+  const semDom = { ...base, grupos: [base.grupos[0]], zonas: [{ nomes: ["Santos"], valor: 10, por_dia: { dom: 12 } }] };
+  assert.match(problemasDoModelo(semDom, { estruturado: true })[0].msg, /não tem entrega/);
+  console.log("freteModelo 20/12 (valor do bairro num dia): ok");
+}
+
+// Astra 20/12: dia com valor próprio igual ao do bairro, no mesmo grupo, pode (o motor cobra o mesmo)
+{
+  const g = { versao: 1, raio_km: 9, grupos: [{ dias: ["sab", "dom"], tipos: [{ nome: "Entrega", inicio: "10:00", fim: "14:00", promessa: "janela", taxa: { modo: "fixa", valor: 8 } }] }] };
+  assert.deepEqual(problemasDoModelo({ ...g, zonas: [{ nomes: ["X"], valor: 10, por_dia: { dom: 10 } }] }, { estruturado: true }), []);
+  assert.match(problemasDoModelo({ ...g, zonas: [{ nomes: ["X"], valor: 10, por_dia: { dom: 12 } }] }, { estruturado: true })[0].msg, /mesmo grupo/);
+  console.log("freteModelo 20/12b (valor efetivo no grupo): ok");
+}
