@@ -61,6 +61,7 @@ const initialFormData = {
   max_delivery_radius_km: null,
   min_order_value: null,
   delivery_method: null,
+  entrega_periodo_unico: false,
   avg_prep_time_minutes: null,
   welcome_message: '',
   // New wizard fields (may not exist in DB yet)
@@ -443,6 +444,7 @@ function FranchiseSettingsContent() {
       max_delivery_radius_km: config.max_delivery_radius_km ?? null,
       min_order_value: config.min_order_value ?? null,
       delivery_method: config.delivery_method ?? null,
+      entrega_periodo_unico: config.entrega_periodo_unico ?? false,
       avg_prep_time_minutes: config.avg_prep_time_minutes ?? null,
       welcome_message: config.welcome_message || '',
       has_delivery: config.has_delivery ?? true,
@@ -1183,6 +1185,8 @@ function FranchiseSettingsContent() {
                     onMinOrderChange={(v) => handleInputChange('min_order_value', v)}
                     quemEntrega={formData.delivery_method}
                     onQuemEntregaChange={(v) => handleInputChange('delivery_method', v)}
+                    periodoUnico={formData.entrega_periodo_unico}
+                    onPeriodoUnicoChange={(v) => handleInputChange('entrega_periodo_unico', v)}
                     problemas={problemasFrete}
                     semHorarioSalvo={semHorarioSalvo}
                     onUsarSugestao={() => handleFreteChange(modeloFrete)}

@@ -84,6 +84,7 @@ const NOME_CAMPO = {
   max_delivery_radius_km: "raio de entrega",
   min_order_value: "pedido mínimo",
   delivery_method: "quem leva os pedidos",
+  entrega_periodo_unico: "escolha de horário no cardápio",
   avg_prep_time_minutes: "tempo de entrega",
   pickup_schedule: "horário de retirada",
   horario_especial: "horário especial",

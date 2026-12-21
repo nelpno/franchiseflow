@@ -165,6 +165,36 @@ function ComoChega({ promessa, minutos, saidas, onChange, invalido, invalidoSaid
   );
 }
 
+// 21/12/2026 (Vila Formosa): na "Dentro da janela" o robô já diz só o período, mas o cardápio oferecia faixas de 2 h, e o
+// cliente escolhia uma hora que a unidade sem motoboy próprio não cumpre. Coluna entrega_periodo_unico, padrão desligado.
+// Só aparece quando TODA entrega é por janela: com "Em até X min" ou "Saídas fixas" o cardápio já segue aquela opção.
+export const soPorJanela = (modelo) => {
+  const tipos = (modelo?.grupos || []).flatMap((g) => g.tipos || []);
+  return tipos.length > 0 && tipos.every((t) => t.promessa !== "minutos" && t.promessa !== "saidas");
+};
+
+function EscolhaNoCardapio({ modelo, unico, onChange }) {
+  const t0 = modelo.grupos[0].tipos[0];
+  const temHora = preenchido(t0.inicio) && preenchido(t0.fim);
+  const [h0, m0] = String(t0.inicio || "").split(":");
+  const mais2 = `${String(Number(h0) + 2).padStart(2, "0")}:${m0}`;
+  const exemplo = !temHora ? "" : unico ? `${horaCurta(t0.inicio)} às ${horaCurta(t0.fim)}` : `${horaCurta(t0.inicio)} às ${horaCurta(mais2 < t0.fim ? mais2 : t0.fim)}`;
+  return (
+    <div className="rounded-xl bg-surface p-3">
+      <span className={rotulo}>No cardápio, o que o cliente escolhe?</span>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" aria-pressed={!unico} className={pill(!unico)} onClick={() => unico && onChange(false)}>Dia e horário (de 2 em 2 h)</button>
+        <button type="button" aria-pressed={!!unico} className={pill(!!unico)} onClick={() => !unico && onChange(true)}>Só o dia</button>
+      </div>
+      <p className={dica}>
+        {unico
+          ? `Bom para quem junta os pedidos ou usa app de entrega. O cliente vê ${exemplo ? `"${exemplo}"` : "o período inteiro"} e o aviso de que horário certo se combina com você no WhatsApp.`
+          : `Bom para quem consegue cumprir a hora. O cliente escolhe uma faixa${exemplo ? `, como "${exemplo}"` : ""}, e espera receber dentro dela.`}
+      </p>
+    </div>
+  );
+}
+
 function Tipo({ tipo, prefixo, estruturado, temBairros, podeRemover, onChange, onRemove, marcas, erroMsg }) {
   const set = (patch) => onChange({ ...tipo, ...patch });
   return (
@@ -581,7 +611,7 @@ export function QuemEntrega({ value, onChange }) {
   );
 }
 
-export default function EntregaCard({ modelo, onChange, estruturado, minOrder, onMinOrderChange, quemEntrega, onQuemEntregaChange, problemas = [], semHorarioSalvo, onUsarSugestao }) {
+export default function EntregaCard({ modelo, onChange, estruturado, minOrder, onMinOrderChange, quemEntrega, onQuemEntregaChange, periodoUnico, onPeriodoUnicoChange, problemas = [], semHorarioSalvo, onUsarSugestao }) {
   const marcas = useMemo(() => new Set(problemas.map((p) => p.chave)), [problemas]);
   const setGrupo = (gi, g) => onChange({ ...modelo, grupos: modelo.grupos.map((x, j) => (j === gi ? g : x)) });
   const removerGrupo = (gi) => onChange({ ...modelo, grupos: modelo.grupos.filter((_, j) => j !== gi) });
@@ -626,6 +656,7 @@ export default function EntregaCard({ modelo, onChange, estruturado, minOrder, o
             invalidoSaidas={[...marcas].some((k) => k.endsWith(".saidas"))} saidasNoGrupo />
         </div>
       )}
+      {onPeriodoUnicoChange && soPorJanela(modelo) && <EscolhaNoCardapio modelo={modelo} unico={!!periodoUnico} onChange={onPeriodoUnicoChange} />}
       {!estruturado && (
         <p className="text-[11px] text-ink-2/70 flex items-start gap-1.5">
           <MaterialIcon icon="lightbulb" size={14} className="mt-0.5 shrink-0 text-brand-gold-ink" />
