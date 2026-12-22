@@ -205,7 +205,27 @@ function cartaoDestaque(ctx, d, { x, y, w, k, desenhar, rec, alturaFixa }) {
 
 const fotoDe = (base) => { const h = Math.max(18, base - 4); return { h, w: Math.min(46, h * 1.77) }; };
 
-function planejar(ctx, cardapio, base, k) {
+// Unidade com muito produto próprio (Uberaba 22/12/2026: 15 doces e geleias cortados atrás do rodapé): "Outros produtos"
+// sai das 3 colunas de cima e ganha uma seção só dele, na largura toda, em ordem alfabética descendo cada coluna.
+function partirOutros(ctx, linhas, colW, k, ncol) {
+  const alts = linhas.map((l) => linhaPreco(ctx, { x: 0, y: 0, w: colW, rotulo: l.rotulo, preco: l.preco, tam: 3.6 * k, lh: 4.8 * k, desenhar: false }));
+  const divide = (teto) => {
+    const cols = [{ h: 0, linhas: [] }];
+    linhas.forEach((l, i) => {
+      if (cols[cols.length - 1].h + alts[i] > teto + 0.01) cols.push({ h: 0, linhas: [] });
+      const c = cols[cols.length - 1];
+      c.linhas.push(l); c.h += alts[i];
+    });
+    return cols;
+  };
+  // menor altura em que tudo cabe nas ncol colunas
+  let teto = Math.max(...alts, alts.reduce((a, b) => a + b, 0) / ncol);
+  let cols = divide(teto);
+  while (cols.length > ncol) { teto += 0.5; cols = divide(teto); }
+  return cols;
+}
+
+function planejar(ctx, cardapio, base, k, separarOutros = false) {
   const linhasX = X0 + fotoDe(base).w + 6, linhasW = X1 - linhasX;
   const tam = 4.0, lh = 5.2;
   let y = cardapio.principais.length ? 59.5 : 53;
@@ -224,27 +244,52 @@ function planejar(ctx, cardapio, base, k) {
   const destY = linhas.length ? y + 3 : 53;
   const destH = destaques.length ? Math.max(...destaques.map((d) => cartaoDestaque(ctx, d, { x: 0, y: 0, w: cardW, k, desenhar: false }))) : 0;
   if (destaques.length) y = destY + 6 + destH;
-  const secY = cardapio.grupos.length ? (linhas.length || destaques.length ? y + 3 : 53) : y;
+  const outros = separarOutros ? cardapio.grupos.find((g) => g.chave === "outros") : null;
+  const grupos = outros ? cardapio.grupos.filter((g) => g !== outros) : cardapio.grupos;
+  const secY = grupos.length ? (linhas.length || destaques.length ? y + 3 : 53) : y;
   const cols = Array.from({ length: ncol }, () => ({ h: 0, grupos: [] }));
-  for (const g of cardapio.grupos) {
+  for (const g of grupos) {
     const h = alturaGrupo(ctx, g, colW, k);
     const alvo = cols.reduce((m, c) => (c.h < m.h ? c : m), cols[0]);
     alvo.grupos.push({ ...g, y: alvo.h, h });
     alvo.h += h;
   }
-  const secH = cardapio.grupos.length ? 6 + Math.max(...cols.map((c) => c.h)) : 0;
-  return { linhas, linhasX, destaques, destY, destH, cardW, secY, cols, colW, colGap, k, base, fim: Math.max(y, secY + secH) };
+  const secH = grupos.length ? 6 + Math.max(...cols.map((c) => c.h)) : 0;
+  let fim = Math.max(y, secY + secH);
+  const outrosY = fim > 53 ? fim + 1.6 : 53;
+  const colsOutros = outros ? partirOutros(ctx, outros.linhas, colW, k, ncol) : [];
+  if (outros) fim = outrosY + 6 + Math.max(...colsOutros.map((c) => c.h));
+  return { linhas, linhasX, destaques, destY, destH, cardW, grupos, secY, cols, outros, outrosY, colsOutros, colW, colGap, k, base, fim };
+}
+
+// Escolhe o tamanho que cabe no A4: a foto encolhe primeiro, depois a letra de baixo, depois "Outros produtos" ganha
+// seção própria. Ainda assim não coube: a folha cresce (altura maior que o A4), nunca corta produto.
+function escolherPlano(ctx, cardapio) {
+  const tamanhos = [];
+  for (const base of [30, 28, 26, 24, 22]) tamanhos.push([base, 1]);
+  for (const k of [0.95, 0.9, 0.85, 0.78, 0.72]) tamanhos.push([22, k]);
+  const temOutros = cardapio.grupos.some((g) => g.chave === "outros");
+  for (const separar of temOutros ? [false, true] : [false]) {
+    for (const [base, k] of tamanhos) {
+      const plano = planejar(ctx, cardapio, base, k, separar);
+      if (plano.fim <= RODAPE_Y - 2) return { ...plano, extra: 0 };
+    }
+  }
+  const plano = planejar(ctx, cardapio, 22, 0.9, temOutros);
+  return { ...plano, extra: Math.max(0, plano.fim - (RODAPE_Y - 2)) };
 }
 
 export function desenharCardapio(canvas, dados, rec, pxPorMm) {
-  canvas.width = Math.round(W * pxPorMm);
-  canvas.height = Math.round(H * pxPorMm);
   const ctx = canvas.getContext("2d");
+  const plano = escolherPlano(ctx, dados.cardapio); // mede em mm; mudar o tamanho do canvas depois zera a fonte e a escala
+  const altura = H + plano.extra;
+  canvas.width = Math.round(W * pxPorMm);
+  canvas.height = Math.round(altura * pxPorMm);
   ctx.setTransform(pxPorMm, 0, 0, pxPorMm, 0, 0);
   ctx.imageSmoothingQuality = "high";
 
   // fundo + topo vinho
-  ctx.fillStyle = COR.papel; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = COR.papel; ctx.fillRect(0, 0, W, altura);
   ctx.fillStyle = COR.vinho; ctx.fillRect(0, 0, W, 46);
   const lw = 40, lh = lw * (rec.logo.height / rec.logo.width);
   ctx.drawImage(rec.logo, X0, 6 + (34 - lh) / 2, lw, lh);
@@ -257,13 +302,6 @@ export function desenharCardapio(canvas, dados, rec, pxPorMm) {
   ctx.fillStyle = COR.creme;
   quebrar(ctx, "Feita na nossa fábrica em Araraquara desde 1994. Embalada e congelada para você servir quando quiser.", 126)
     .forEach((l, i) => ctx.fillText(l, 70, 34.6 + i * 4.6));
-
-  // escolhe o tamanho que cabe (linhas com foto encolhem primeiro, depois a letra de baixo)
-  const tentativas = [];
-  for (const base of [30, 28, 26, 24, 22]) tentativas.push([base, 1]);
-  for (const k of [0.95, 0.9, 0.85, 0.78, 0.72]) tentativas.push([22, k]);
-  let plano = null;
-  for (const [base, k] of tentativas) { plano = planejar(ctx, dados.cardapio, base, k); if (plano.fim <= RODAPE_Y - 2) break; }
 
   // massas recheadas
   if (plano.linhas.length) {
@@ -294,37 +332,47 @@ export function desenharCardapio(canvas, dados, rec, pxPorMm) {
   }
 
   // também temos (colunas)
-  if (dados.cardapio.grupos.length) {
+  if (plano.grupos.length) {
     if (plano.linhas.length || plano.destaques.length) { ctx.fillStyle = COR.linha; ctx.fillRect(0, plano.secY - 1.6, W, 0.4); }
     olho(ctx, "Também temos", X0, plano.secY + 1, 3.0, COR.vinho);
     const k = plano.k;
-    plano.cortados = 0;
     plano.cols.forEach((c, ci) => {
       const cx = X0 + ci * (plano.colW + plano.colGap);
       for (const g of c.grupos) {
         let y = plano.secY + 6 + g.y;
-        if (y > RODAPE_Y - 3) { plano.cortados += g.linhas.length; continue; }
         fonte(ctx, 3.7 * k, 700); ctx.fillStyle = COR.noite; ctx.textBaseline = "top";
         ctx.fillText(g.titulo, cx, y);
         y += 4.6 * k;
         for (const l of g.linhas) {
-          if (y > RODAPE_Y - 4) { plano.cortados += 1; continue; }
           y += linhaPreco(ctx, { x: cx, y, w: plano.colW, rotulo: l.rotulo, preco: l.preco, tam: 3.6 * k, lh: 4.8 * k });
         }
       }
     });
   }
 
-  // rodapé vinho
-  ctx.fillStyle = COR.vinho; ctx.fillRect(0, RODAPE_Y, W, H - RODAPE_Y);
+  // outros produtos da unidade, na largura toda (só quando não couberam nas colunas de cima)
+  if (plano.outros) {
+    ctx.fillStyle = COR.linha; ctx.fillRect(0, plano.outrosY - 1.6, W, 0.4);
+    olho(ctx, plano.outros.titulo, X0, plano.outrosY + 1, 3.0, COR.vinho);
+    plano.colsOutros.forEach((c, ci) => {
+      let y = plano.outrosY + 6;
+      for (const l of c.linhas) {
+        y += linhaPreco(ctx, { x: X0 + ci * (plano.colW + plano.colGap), y, w: plano.colW, rotulo: l.rotulo, preco: l.preco, tam: 3.6 * plano.k, lh: 4.8 * plano.k });
+      }
+    });
+  }
+
+  // rodapé vinho (desce junto quando a folha cresce)
+  const by0 = plano.extra;
+  ctx.fillStyle = COR.vinho; ctx.fillRect(0, RODAPE_Y + by0, W, H - RODAPE_Y);
   const temQr = Boolean(rec.qr);
   const meioX = 86, meioW = (temQr ? 172 : X1) - meioX;
   if (dados.whatsapp) {
-    olho(ctx, "Peça pelo WhatsApp", X0, 279.6, 2.8, COR.ouro);
+    olho(ctx, "Peça pelo WhatsApp", X0, 279.6 + by0, 2.8, COR.ouro);
     fonte(ctx, 7.4, 900); ctx.fillStyle = COR.branco; ctx.textBaseline = "top";
-    ctx.fillText(dados.whatsapp, X0, 283.6);
+    ctx.fillText(dados.whatsapp, X0, 283.6 + by0);
   } else if (dados.link) {
-    olho(ctx, "Peça pelo cardápio online", X0, 279.6, 2.8, COR.ouro, meioX - X0 - 4);
+    olho(ctx, "Peça pelo cardápio online", X0, 279.6 + by0, 2.8, COR.ouro, meioX - X0 - 4);
   }
   const meio = [];
   if (dados.link) meio.push([dados.whatsapp ? "Ou monte o pedido no cardápio online" : "Monte o pedido em", 400], [dados.link, 700]);
@@ -336,12 +384,12 @@ export function desenharCardapio(canvas, dados, rec, pxPorMm) {
     const larg = ctx.measureText(txt).width;
     if (larg > meioW) { tam *= meioW / larg; fonte(ctx, tam, peso); }
     ctx.fillStyle = peso === 700 ? COR.branco : COR.creme;
-    ctx.fillText(txt, meioX, 280.2 + i * 4.3 + (meio.length < 3 ? 2.1 : 0));
+    ctx.fillText(txt, meioX, 280.2 + by0 + i * 4.3 + (meio.length < 3 ? 2.1 : 0));
   });
   if (temQr) {
     // QR desenhado módulo a módulo, com as bordas no pixel inteiro (14/11/2026: o antigo era um canvas de 400 px
     // reduzido a ~90 px, módulos de 2 e 3 px e borda branca de ~2 módulos: impresso em jato de tinta não lia).
-    const caixa = 19, bx = X1 - caixa + 0.4, by = 277;
+    const caixa = 19, bx = X1 - caixa + 0.4, by = 277 + by0;
     ctx.fillStyle = COR.branco; retanguloArredondado(ctx, bx, by, caixa, caixa, 1.2); ctx.fill();
     const { n, escuro } = rec.qr, margem = 2;
     const passo = (caixa * pxPorMm) / (n + 2 * margem);
@@ -365,23 +413,23 @@ async function qrMatriz(url) {
   return { n: modules.size, escuro: (r, c) => Boolean(modules.get(r, c)) };
 }
 
-/** Canvas pronto + quantas linhas não couberam na folha. pxPorMm: 1240/210 ≈ 5,9 (imagem 1240 x 1754) · 300/25,4 (PDF). */
+/** Canvas pronto; `alturaMm` passa de 297 quando a lista é grande demais para o A4. pxPorMm: 1240/210 ≈ 5,9 (imagem 1240 x 1754) · 300/25,4 (PDF). */
 export async function gerarCardapioCanvas(dados, { pxPorMm = 1240 / 210 } = {}) {
   const rec = await carregarRecursos();
   const qr = dados.qrUrl ? await qrMatriz(dados.qrUrl) : null;
   const canvas = document.createElement("canvas");
   const plano = desenharCardapio(canvas, dados, { ...rec, qr }, pxPorMm);
-  return { canvas, cortados: plano.cortados || 0 };
+  return { canvas, alturaMm: H + plano.extra };
 }
 
 export const canvasParaJpeg = (canvas, qualidade = 0.9) =>
   new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao gerar a imagem"))), "image/jpeg", qualidade));
 
 export async function baixarCardapioPdf(dados, nomeArquivo) {
-  const { canvas } = await gerarCardapioCanvas(dados, { pxPorMm: 300 / 25.4 });
+  const { canvas, alturaMm } = await gerarCardapioCanvas(dados, { pxPorMm: 300 / 25.4 });
   const mod = await import("jspdf");
   const JsPDF = mod.jsPDF || mod.default;
-  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, W, H);
+  const doc = new JsPDF({ orientation: "portrait", unit: "mm", format: alturaMm > H ? [W, alturaMm] : "a4" });
+  doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, W, alturaMm);
   doc.save(nomeArquivo);
 }

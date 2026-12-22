@@ -21,7 +21,7 @@ export default function GerarCardapioDialog({ open, onOpenChange, franchiseId, o
   const [incluirOutros, setIncluirOutros] = useState(false);
   const [previa, setPrevia] = useState("");
   const [ocupado, setOcupado] = useState("");
-  const [cortados, setCortados] = useState(0);
+  const [comprida, setComprida] = useState(false);
   const [mostrando, setMostrando] = useState(""); // id do produto que está voltando ao cardápio
   const dadosRef = useRef(null);
   const blobRef = useRef(null);
@@ -59,12 +59,12 @@ export default function GerarCardapioDialog({ open, onOpenChange, franchiseId, o
           setPrevia(""); setEstado("vazio");
           return;
         }
-        const { canvas, cortados: n } = await gerarCardapioCanvas(dados);
+        const { canvas, alturaMm } = await gerarCardapioCanvas(dados);
         const blob = await canvasParaJpeg(canvas);
         if (!vivo) return;
         dadosRef.current = dados;
         blobRef.current = blob;
-        setCortados(n);
+        setComprida(alturaMm > 298);
         setPrevia(URL.createObjectURL(blob));
         setEstado("pronto");
         registrarEvento("cardapio_arte_gerado", { detalhe: `${cardapio.total} produtos${incluirOutros ? " +outros" : ""}` });
@@ -211,10 +211,9 @@ export default function GerarCardapioDialog({ open, onOpenChange, franchiseId, o
               {total} produtos. Os que estão escondidos ou em falta há mais de 30 dias ficam de fora.
             </p>
             {avisoEscondidos}
-            {cortados > 0 && (
-              <p className="text-xs text-brand bg-brand/5 rounded-lg p-2">
-                {cortados} {cortados === 1 ? "item não coube" : "itens não couberam"} na folha.
-                {incluirOutros ? " Desmarque os outros produtos para caber tudo da Maxi." : ""}
+            {comprida && (
+              <p className="text-xs text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2">
+                São muitos produtos: a folha ficou mais comprida que o A4. Na hora de imprimir, escolha "Ajustar à página".
               </p>
             )}
             {!dadosRef.current?.whatsapp && (
