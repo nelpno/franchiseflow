@@ -156,9 +156,10 @@ assert.equal(fraseDoGrupo(m.grupos[2]), "No domingo, entregamos das 10h às 12h,
 assert.equal(textoTaxa({ modo: "fixa", valor: 10.5 }), "por R$ 10,50");
 // com bairros na lista a taxa do grupo só vale fora dela (Ubatuba lia "por R$ 20" como preço fechado, 24/09)
 const ubaSemana = { dias: ["seg", "ter", "qua", "qui", "sex"], tipos: [{ nome: "Entrega", inicio: "08:30", fim: "18:00", corte: "17:00", promessa: "minutos", minutos: 60, taxa: { modo: "especial", texto: "bairro fora da lista da unidade" } }] };
-assert.equal(fraseDoGrupo(ubaSemana, { temBairros: true }),
-  "De segunda a sexta, entregamos das 8h30 às 18h, em até 60 min depois de confirmado, fora da lista, com taxa que a unidade confirma. Bairros da lista, pelo valor de cada um. Pedidos até as 17h.");
-assert.match(fraseDoGrupo({ ...ubaSemana, tipos: [{ ...ubaSemana.tipos[0], taxa: { modo: "fixa", valor: 20 } }] }, { temBairros: true }), /fora da lista, por R\$ 20\. Bairros da lista/);
+const ubaZonas = [{ nomes: ["Centro"], valor: 10 }, { nomes: ["Itaguá"], valor: 10 }, { nomes: ["Lagoinha"], valor: 25 }, { nomes: ["Picinguaba"], nao_atende: true }];
+assert.equal(fraseDoGrupo(ubaSemana, { zonas: ubaZonas }),
+  "De segunda a sexta, entregamos das 8h30 às 18h, em até 60 min depois de confirmado. Centro e Itaguá R$ 10, Lagoinha R$ 25. Outros bairros com taxa que a unidade confirma. Pedidos até as 17h.");
+assert.match(fraseDoGrupo({ ...ubaSemana, tipos: [{ ...ubaSemana.tipos[0], taxa: { modo: "fixa", valor: 20 } }] }, { zonas: ubaZonas }), /Outros bairros por R\$ 20\./);
 // a regra "a unidade confirma" passa pela limpeza intacta e não trava o salvar
 assert.deepEqual(limparPricing({ grupos: [ubaSemana], zonas: [] }).grupos[0].tipos[0].taxa, { modo: "especial", texto: "bairro fora da lista da unidade" });
 assert.deepEqual(chaves({ grupos: [ubaSemana], zonas: [{ nomes: ["Centro"], valor: 10 }] }, { estruturado: true }), []);
@@ -286,4 +287,31 @@ console.log("freteModelo: ok");
   assert.deepEqual(problemasDoModelo({ ...g, zonas: [{ nomes: ["X"], valor: 10, por_dia: { dom: 10 } }] }, { estruturado: true }), []);
   assert.match(problemasDoModelo({ ...g, zonas: [{ nomes: ["X"], valor: 10, por_dia: { dom: 12 } }] }, { estruturado: true })[0].msg, /mesmo grupo/);
   console.log("freteModelo 20/12b (valor efetivo no grupo): ok");
+}
+
+// Santos 23/12: a quinta mostra e muda o preço de cada bairro no próprio dia
+{
+  const { bairrosNosDias, comValorNosDias, moverDiaNosBairros, separarDia, mesmaTaxa, resumoBairros } = await import("./freteModelo.js");
+  const santos = { nomes: ["Santos"], valor: 10, por_dia: { dom: 12 } };
+  const zonas = [santos, { nomes: ["São Vicente"], valor: 12, dias: ["qui"] }, { nomes: ["Cubatão"], nao_atende: true }];
+  assert.deepEqual(bairrosNosDias(zonas, ["qui"]).map((b) => [b.nomes[0], b.valor, b.proprio]), [["Santos", 10, false], ["São Vicente", 12, false]]);
+  assert.deepEqual(bairrosNosDias(zonas, ["dom"]).map((b) => [b.nomes[0], b.valor, b.proprio]), [["Santos", 12, true]], "São Vicente só na quinta");
+  assert.deepEqual(comValorNosDias(santos, ["qui"], "12").por_dia, { dom: 12, qui: "12" });
+  assert.deepEqual(comValorNosDias(comValorNosDias(santos, ["qui"], "12"), ["qui"], "10").por_dia, { dom: 12 }, "igual ao da lista = sem valor próprio");
+  assert.equal("por_dia" in comValorNosDias({ nomes: ["A"], valor: 5, por_dia: { dom: 8 } }, ["dom"], 5), false);
+  assert.deepEqual(comValorNosDias({ nomes: ["A"], valor: 5, dias: ["sab"] }, ["sab", "dom"], 8).por_dia, { sab: 8 }, "só nos dias em que o bairro é atendido");
+  // o dia muda de grupo e leva o preço do grupo novo (senão o motor usaria o do 1º dia e a tela travaria o salvar)
+  assert.deepEqual(moverDiaNosBairros([santos], "sab", ["dom", "sab"])[0].por_dia, { dom: 12, sab: 12 });
+  assert.equal("por_dia" in moverDiaNosBairros([santos], "dom", ["seg", "dom"])[0], false);
+  assert.deepEqual(moverDiaNosBairros([santos, zonas[2]], "ter", []), [santos, zonas[2]]);
+  const m1 = { versao: 1, raio_km: 9, zonas, grupos: [{ dias: ["seg", "qui"], tipos: [{ nome: "Entrega", inicio: "10:00", fim: "18:00", promessa: "janela", taxa: { modo: "fixa", valor: 9 } }] }] };
+  const sep = separarDia(m1, "qui");
+  assert.deepEqual(sep.grupos.map((g) => g.dias), [["seg"], ["qui"]]);
+  assert.equal(sep.grupos[1].tipos[0].inicio, "10:00", "leva o horário de onde estava");
+  assert.notEqual(sep.grupos[1].tipos[0], sep.grupos[0].tipos[0], "cópia, não a mesma referência");
+  assert.deepEqual(separarDia(m1, "dom").grupos.map((g) => g.dias), [["seg", "qui"], ["dom"]]);
+  assert.equal(separarDia({ ...m1, grupos: [{ ...m1.grupos[0], dias: ["qui"] }] }, "qui").grupos.length, 1, "dia já sozinho");
+  assert.equal(mesmaTaxa({ modo: "faixas", faixas: [{ ate: 5, valor: 8 }] }, { modo: "faixas", faixas: [{ ate: "5", valor: "8" }, { ate: "", valor: "" }] }), true);
+  assert.equal(mesmaTaxa({ modo: "fixa", valor: 8 }, { modo: "fixa", valor: 9 }), false);
+  assert.equal(resumoBairros([{ nomes: ["A", "B", "C"], valor: 0 }, { nomes: ["D"], valor: 7 }], 2), "A e B grátis · e mais 2");
 }
