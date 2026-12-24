@@ -11,7 +11,7 @@ import { chaveTelefone, listarBloqueios, bloquearNumero, desbloquearNumero } fro
  * Números que o robô não responde nesta unidade (fornecedor, maquininha, banco, família).
  * Grava na hora, fora do botão Salvar da tela: o robô passa a ignorar o número na próxima mensagem.
  */
-export default function NumerosBloqueados({ franchiseId }) {
+export default function NumerosBloqueados({ franchiseId, onQuantos }) {
   const [itens, setItens] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [telefone, setTelefone] = useState("");
@@ -32,6 +32,7 @@ export default function NumerosBloqueados({ franchiseId }) {
   }, [franchiseId]);
 
   useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { if (!carregando) onQuantos?.(itens.length); }, [carregando, itens.length, onQuantos]);
 
   const adicionar = async () => {
     if (!chaveTelefone(telefone)) {

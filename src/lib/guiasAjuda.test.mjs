@@ -280,10 +280,11 @@ t("registrarAjudaResolveu: o slug vai no NOME do evento (não em 'set', que é t
   globalThis.window.clarity = clarityAntes;
 });
 
-t("HelpTip: 11 campos, com texto e exemplo", () => {
+t("HelpTip: 17 campos, com texto e exemplo", () => {
   assert.deepEqual(Object.keys(HELP_TIPS).sort(), [
     "bairrosTaxaPropria", "formaPagamento", "freteBairroSemCalculado", "horarioCorte", "horarioEspecial", "instagramLoja",
-    "pedidoMinimo", "promocoes", "taxaEntrega", "vendedorVaiDizer", "verbaMarketing",
+    "numerosBloqueados", "pagarNaRetirada", "pedidoMinimo", "pixNaEntrega", "pixNoCardapio", "promocoes", "reservaOutroDia",
+    "taxaEntrega", "taxaPorBandeira", "vendedorVaiDizer", "verbaMarketing",
   ]);
   // 06/11/2026: horário especial e Instagram da loja
   assert.match(HELP_TIPS.horarioEspecial.texto, /horário da semana não muda/);

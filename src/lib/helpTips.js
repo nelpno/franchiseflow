@@ -48,7 +48,7 @@ export const HELP_TIPS = {
   promocoes: {
     titulo: "Promoções ativas",
     texto:
-      "Só oferta: combo, brinde ou desconto, com o preço certo. O robô oferece uma vez por conversa. Frete grátis por valor do pedido pode ficar aqui. Não servem aqui: frete por bairro ou condomínio e horário (etapa Entrega e retirada), endereço e ponto de referência (etapa Sua unidade) e ingrediente (o robô já tem os das massas da Maxi). Acabou a promoção? Apague o texto.",
+      "Só oferta: combo, brinde ou desconto, com o preço certo. O robô oferece uma vez por conversa. Frete grátis por valor do pedido pode ficar aqui. Não servem aqui: frete por bairro ou condomínio e horário (aba Entrega e retirada), endereço e ponto de referência (aba Sua unidade) e ingrediente (o robô já tem os das massas da Maxi). Acabou a promoção? Apague o texto.",
     exemplo: "Combo: 1 Canelone 4 Queijos 700g + 1 Molho 500g por R$ 74,90. Ou: Frete grátis nas compras acima de R$ 100.",
   },
   // 06/11/2026 (pedido da Bárbara, Jd. Santa Maria): o robô lê horario_especial no Customer Context (status, próximo
@@ -79,5 +79,42 @@ export const HELP_TIPS = {
     texto:
       "Marque o que você aceita em cada modalidade. Na entrega o robô só aceita o que está marcado em Entrega; na retirada, só o que está em Retirada. Crédito, débito e aproximação são na maquininha, na hora: marque em Entrega só se o entregador leva a maquininha. Pix e link são pagos antes: o robô pede o comprovante e só fecha o pedido depois de recebê-lo. Vale-refeição e vale-alimentação são separados: marque só o que o seu CNPJ aceita, e as bandeiras logo abaixo.",
     exemplo: "Crédito marcado só em Retirada e Link em Entrega: na entrega o robô oferece o cartão pelo link, pago antes.",
+  },
+  // 24/12/2026: os seis abaixo eram parágrafos inteiros dentro das chaves do Meu robô › Pagamento e Vendedor.
+  pixNaEntrega: {
+    titulo: "Pix pago na entrega",
+    texto:
+      "Ligado, quem quer pagar o Pix só quando receber fecha o pedido com o robô na hora, sem chave antes e sem comprovante. O pedido entra em Vendas como a receber e você cobra na entrega. Quem quiser pagar antes continua recebendo a chave. Vale também na retirada. Desligado, o robô pede o Pix antes de a entrega sair.",
+    exemplo: "\"Posso fazer o Pix quando chegar?\" Ligado, o robô aceita e fecha o pedido. Desligado, ele manda a chave e espera o comprovante.",
+  },
+  pagarNaRetirada: {
+    titulo: "Quando paga quem retira",
+    texto:
+      "Antes de buscar: no Pix, o cliente paga e manda o comprovante antes; dinheiro e cartão, quando buscar. Na hora da retirada: o robô fecha o pedido para o dia escolhido sem pedir comprovante, inclusive no Pix. O pedido entra em Vendas como a receber e você cobra quando o cliente buscar. Se ele sumir, exclua a venda. A entrega não muda.",
+    exemplo: "Pedido para buscar na sexta: com Na hora da retirada, ele já fica fechado e o cliente paga na sexta.",
+  },
+  pixNoCardapio: {
+    titulo: "Código Pix no cardápio",
+    texto:
+      "Quem escolhe retirada e Pix no cardápio digital vê o botão Copiar código Pix, com o valor do pedido preenchido e o nome de quem recebe. O cliente paga e manda o comprovante no WhatsApp; o robô confere o valor. Para o cliente é opcional: quem não copiar paga como sempre. A sua chave Pix fica dentro do código. A entrega não muda.",
+    exemplo: "Pedido de R$ 74,90 para retirar: o cliente copia o código, cola no banco e o valor já aparece certo.",
+  },
+  reservaOutroDia: {
+    titulo: "Pedido para outro dia sem pagar antes",
+    texto:
+      "Ligado, quando o cliente pede para outro dia (até 14 dias à frente, só em dia que você atende), o robô fecha o pedido sem cobrar na hora. Ele entra em Vendas como a receber, na data da entrega, e o resumo chega no seu WhatsApp. O cliente paga na entrega ou na retirada; no Pix, paga no dia. Desligado, para outro dia o robô só fecha sem cobrar se for em dinheiro ou cartão; no Pix, o cliente paga hoje. Se o cliente sumir, exclua a venda em Vendas.",
+    exemplo: "Hoje é terça e o cliente quer para sábado, no Pix. Ligado, ele paga no sábado. Desligado, ele paga hoje.",
+  },
+  taxaPorBandeira: {
+    titulo: "Taxa do crédito por bandeira",
+    texto:
+      "Para quem a maquininha cobra diferente em cada bandeira. Na venda no crédito, você toca na bandeira e a taxa certa já entra. O robô continua usando a taxa do Crédito.",
+    exemplo: "Visa 3,2% e Elo 4,1%: na venda, tocar em Elo põe a taxa de 4,1%.",
+  },
+  numerosBloqueados: {
+    titulo: "Números que o robô não responde",
+    texto:
+      "Para quem não é cliente: fornecedor, maquininha, banco, família. O robô para de responder esse número na hora e você continua conversando normalmente. Pode digitar com ou sem o 9. Para ele voltar a responder, toque em Liberar.",
+    exemplo: "Bloqueou o fornecedor: ele escreve no WhatsApp da unidade e só você responde.",
   },
 };
