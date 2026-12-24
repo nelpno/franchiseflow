@@ -6,6 +6,7 @@ import {
   suggestionFor,
   weeklyTurnoverMap,
   ritmoDeVendaMap,
+  contaSemNatal,
   intervaloEntrePedidos,
   diasDeCobertura,
   sugestaoDeCompra,
@@ -55,6 +56,41 @@ await t("ritmo ignora venda sem produto, sem data, fora da janela e quantidade i
   ], AGORA);
   assert.deepEqual(Object.keys(r), ["a"]);
   assert.ok(Math.abs(r.a - 2 / 28) < 1e-9);
+});
+
+// Natal (23/12/2026): 2 por dia nos dias comuns e 6 por dia de 14 a 31/12.
+const SP = (s) => new Date(`${s}T12:00:00-03:00`);
+const vendaDiaria = (ate) => {
+  const out = [];
+  for (let d = SP("2026-09-20"); d < ate; d = new Date(d.getTime() + DIA)) {
+    const dia = new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 10);
+    out.push({ inventory_item_id: "a", quantity: dia >= "2026-12-14" && dia <= "2026-12-31" ? 6 : 2, created_at: d.toISOString() });
+  }
+  return out;
+};
+
+await t("Natal: até 23/12 a alta entra na conta (não falta massa no Natal)", () => {
+  const agora = new Date("2026-12-23T23:59:00-03:00");
+  assert.equal(contaSemNatal(agora), false);
+  assert.ok(ritmoDeVendaMap(vendaDiaria(agora), agora).a > 3);
+});
+
+await t("Natal: de 24/12 até março o ritmo é o dos dias comuns, em qualquer dia", () => {
+  for (const d of ["2026-12-24", "2026-12-31", "2027-01-01", "2027-01-10", "2027-01-28", "2027-01-29", "2027-02-20", "2027-03-20"]) {
+    const agora = new Date(`${d}T00:00:00-03:00`);
+    assert.equal(contaSemNatal(agora), true, d);
+    const r = ritmoDeVendaMap(vendaDiaria(agora), agora).a;
+    assert.ok(Math.abs(r - 2) < 0.08, `${d}: ${r}`);
+  }
+  assert.equal(contaSemNatal(SP("2027-04-01")), false);
+  assert.equal(contaSemNatal(SP("2027-12-23")), false);
+  assert.equal(contaSemNatal(SP("2027-12-24")), true);
+});
+
+await t("Natal: produto que só vendeu no Natal continua com sugestão, pequena", () => {
+  const agora = SP("2027-01-05");
+  const r = ritmoDeVendaMap([{ inventory_item_id: "a", quantity: 8, created_at: SP("2026-12-22").toISOString() }], agora);
+  assert.ok(Math.abs(r.a - 8 / 84) < 1e-9);
 });
 
 await t("intervalo entre pedidos: mediana, acréscimo (<2 dias) não conta, limites 7..35, padrão 21", () => {

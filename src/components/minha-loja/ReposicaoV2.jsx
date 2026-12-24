@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
-import { textoIntervalo, textoVenda, PRAZO_ENTREGA_DIAS } from "@/lib/stockSuggestion";
+import { contaSemNatal, textoIntervalo, textoVenda, PRAZO_ENTREGA_DIAS } from "@/lib/stockSuggestion";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
 import { ChipSituacao } from "./EstoqueV2";
 
@@ -161,6 +161,7 @@ export default function ReposicaoV2({
             Você costuma pedir {textoIntervalo(intervalo?.dias)}
             {intervalo?.daUnidade ? "" : " (média da rede)"}, a entrega leva ~{PRAZO_ENTREGA_DIAS} dias e somamos 1 semana de
             folga. Já descontamos o que você tem e o que está a caminho. O seu mínimo vale como piso para o que vende. Produto sem venda em 3 meses não entra.
+            {contaSemNatal() && " As vendas de 14 a 31 de dezembro ficam de fora, porque no Natal vende muito mais do que numa semana comum."}
           </p>
         </>
       )}
