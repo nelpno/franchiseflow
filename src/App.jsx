@@ -1,6 +1,5 @@
 import './App.css'
-import { Suspense, useEffect } from 'react'
-import { Toaster, toast } from "sonner"
+import { Suspense, useEffect, useRef } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { pagesConfig } from './pages.config'
@@ -13,6 +12,7 @@ import SetPassword from './pages/SetPassword';
 import ErrorBoundary from './components/ErrorBoundary';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import MaterialIcon from '@/components/ui/MaterialIcon';
+import Avisos from '@/components/shared/Avisos';
 import { Button } from '@/components/ui/button';
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -178,33 +178,38 @@ function AppRoutes() {
   );
 }
 
-function App() {
+// Versão nova no ar: a página recarrega sozinha na próxima troca de tela, quando nada está sendo digitado
+// (24/12/2026). Antes um aviso sem prazo cobria o menu do celular até a pessoa tocar em "Atualizar".
+function TrocaDeVersao() {
+  const { pathname } = useLocation();
+  const telaAtual = useRef(pathname);
+  const temVersaoNova = useRef(false);
   useEffect(() => {
-    let cleanup;
-    // Defer version check to ensure Toaster is mounted
-    const timer = setTimeout(() => {
+    let parar;
+    const espera = setTimeout(() => {
       import('@/lib/versionCheck').then(({ startVersionCheck }) => {
-        cleanup = startVersionCheck(() => {
-          toast('Nova versão disponível!', {
-            duration: Infinity,
-            action: {
-              label: 'Atualizar',
-              onClick: () => window.location.reload(),
-            },
-          });
-        });
+        parar = startVersionCheck(() => { temVersaoNova.current = true; });
       });
     }, 3000);
-    return () => { clearTimeout(timer); cleanup?.(); };
+    return () => { clearTimeout(espera); parar?.(); };
   }, []);
+  useEffect(() => {
+    if (telaAtual.current === pathname) return;
+    telaAtual.current = pathname;
+    if (temVersaoNova.current) window.location.reload();
+  }, [pathname]);
+  return null;
+}
 
+function App() {
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
+          <TrocaDeVersao />
           <AppRoutes />
         </Router>
-        <Toaster />
+        <Avisos />
       </QueryClientProvider>
     </AuthProvider>
   )

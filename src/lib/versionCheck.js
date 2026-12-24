@@ -1,5 +1,5 @@
 /**
- * Auto-detect new deployments and prompt user to refresh.
+ * Auto-detect new deployments; App.jsx (TrocaDeVersao) reloads on the next page change.
  * Checks /index.html every 5 min, compares script hash.
  */
 const CHECK_INTERVAL = 5 * 60 * 1000; // 5 minutes

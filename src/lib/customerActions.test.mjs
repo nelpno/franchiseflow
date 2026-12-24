@@ -16,6 +16,7 @@ import {
   nomeExibicao,
   primeiroNome,
   textoDias,
+  textoTempo,
   textoEspera,
   variantesDoDia,
   textoQuando,
@@ -215,6 +216,20 @@ test("motivos usam os dias sem repetir 'há há'", () => {
 });
 
 // ---------- marca, recência, filtros ----------
+test("textoTempo: meses e anos em lista longa", () => {
+  assert.equal(textoTempo(0), "hoje");
+  assert.equal(textoTempo(60), "há 60 dias");
+  assert.equal(textoTempo(61), "há 2 meses");
+  assert.equal(textoTempo(431), "há 14 meses");
+  assert.equal(textoTempo(800), "há 2 anos");
+  assert.equal(textoTempo(null), "");
+});
+
+test("filtro Já compraram: só quem tem compra", () => {
+  const lista = [{ purchase_count: 0 }, { purchase_count: 1 }, { purchase_count: null }, { purchase_count: "7" }];
+  assert.equal(filtrarClientes(lista, "compraram").length, 2);
+});
+
 test("marcaDoCliente", () => {
   for (const [n, label] of [[null, "Nunca comprou"], [0, "Nunca comprou"], [1, "Novo"], [2, "Voltou"], [4, "Voltou"], [5, "Fiel"], ["9", "Fiel"]]) {
     assert.equal(marcaDoCliente(n).label, label);

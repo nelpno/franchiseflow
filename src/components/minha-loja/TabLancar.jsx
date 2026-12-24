@@ -55,8 +55,7 @@ import {
   diaMes,
   PAGINA_VENDAS,
 } from "@/lib/vendasLista";
-import { copiarTexto } from "@/lib/copiarTexto";
-import { registrarEvento } from "@/lib/telemetria";
+import LinhaCopiar from "@/components/shared/LinhaCopiar";
 import { toast } from "sonner";
 import { format, startOfWeek, startOfMonth, endOfMonth, addMonths, subDays, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -90,31 +89,6 @@ const SOURCE_CONFIG = {
 };
 
 const ACAO_DA_VENDA = "h-10 gap-1.5 rounded-xl border-surface-line bg-white px-3 text-sm font-medium text-ink-2 shadow-none";
-
-// Toque copia (23/12/2026): em 14 dias, ~20 pessoas tocaram no telefone, no endereço e na observação da
-// venda aberta e nada acontecia. É o que se passa ao motoboy ou ao Uber.
-function LinhaCopiar({ campo, texto, copiar = texto, className = "" }) {
-  const aoTocar = async (e) => {
-    e.stopPropagation();
-    if (await copiarTexto(copiar)) {
-      toast.success(`${campo} copiado`.replace("Observação copiado", "Observação copiada"));
-      registrarEvento("venda_copiou", { detalhe: campo });
-    } else {
-      toast.error("Não consegui copiar aqui.");
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={aoTocar}
-      aria-label={`Copiar ${campo.toLowerCase()}: ${texto}`}
-      className={`flex min-h-10 w-full items-center gap-3 rounded-lg text-left text-sm transition-colors active:bg-surface-line/60 md:w-fit md:max-w-full md:hover:underline ${className}`}
-    >
-      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{texto}</span>
-      <MaterialIcon icon="content_copy" size={16} className="shrink-0 opacity-60" aria-hidden="true" />
-    </button>
-  );
-}
 
 function getPaymentIcon(method) {
   const pm = PAYMENT_METHODS.find((p) => p.value === method);
@@ -1066,11 +1040,11 @@ export default function TabLancar({
                       <div>
                         <p className={ROTULO}>{c.entrega ? "Cliente e entrega" : "Cliente"}</p>
                         {c.telefone ? (
-                          <LinhaCopiar campo="Telefone" texto={formatPhone(c.telefone)} className="font-mono-numbers text-ink" />
+                          <LinhaCopiar evento="venda_copiou" campo="Telefone" texto={formatPhone(c.telefone)} className="font-mono-numbers text-ink" />
                         ) : (
                           <p className="py-2 text-sm text-ink-3">Sem telefone cadastrado</p>
                         )}
-                        {c.endereco && <LinhaCopiar campo="Endereço" texto={c.endereco} className="text-ink-2" />}
+                        {c.endereco && <LinhaCopiar evento="venda_copiou" campo="Endereço" texto={c.endereco} className="text-ink-2" />}
                       </div>
                     );
                   })()}
@@ -1079,7 +1053,7 @@ export default function TabLancar({
                   {sale.observacoes?.trim() && (
                     <div>
                       <p className={`${ROTULO} mb-1.5`}>Observação</p>
-                      <LinhaCopiar campo="Observação" texto={sale.observacoes.trim()} className="bg-warn-soft/50 px-3 py-2 text-warn-ink" />
+                      <LinhaCopiar evento="venda_copiou" campo="Observação" texto={sale.observacoes.trim()} className="bg-warn-soft/50 px-3 py-2 text-warn-ink" />
                     </div>
                   )}
                 </div>

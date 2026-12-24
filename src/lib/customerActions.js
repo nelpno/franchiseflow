@@ -25,6 +25,14 @@ export function textoDias(dias) {
   return `há ${dias} dias`;
 }
 
+// Para lista longa: até 60 dias em dias, depois em meses e anos ("há 14 meses" se lê melhor que "há 431 dias").
+export function textoTempo(dias) {
+  if (dias == null || dias <= 60) return textoDias(dias);
+  const meses = Math.round(dias / 30.44);
+  if (meses < 24) return `há ${meses} meses`;
+  return `há ${Math.floor(dias / 365.25)} anos`;
+}
+
 export function textoQuando(iso, agora = new Date()) {
   const dias = diasEntre(iso, agora);
   return dias == null ? "recentemente" : textoDias(dias);
@@ -248,9 +256,11 @@ export function tomDaRecencia(dias) {
   return "err";
 }
 
-// Filtros da aba Todos (mesma régua da marca e da recência).
+// Filtros de "Todos os clientes" (mesma régua da marca e da recência). "Já compraram" entrou em 24/12/2026:
+// só 22% dos contatos da rede compraram, e a lista misturava com quem só mandou mensagem.
 export const FILTROS_CLIENTES = [
   { key: "todos", label: "Todos", aceita: () => true },
+  { key: "compraram", label: "Já compraram", aceita: (c) => Number(c.purchase_count) > 0 },
   { key: "fieis", label: "Fiéis", aceita: (c) => (Number(c.purchase_count) || 0) >= 5 },
   { key: "nunca", label: "Nunca compraram", aceita: (c) => !(Number(c.purchase_count) > 0) },
   { key: "sumidos", label: "Sumidos (30+ dias)", aceita: (c) => (diasEntre(c.last_purchase_at) ?? -1) > 30 },

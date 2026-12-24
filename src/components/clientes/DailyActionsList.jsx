@@ -1,5 +1,5 @@
 // "Quem chamar hoje" — lista diária de clientes para o franqueado chamar no WhatsApp.
-// variant="compact": cartão da tela Início (3 primeiros). variant="full": aba Hoje de Meus Clientes.
+// variant="compact": cartão da tela Início (3 primeiros). variant="full": Meus Clientes › Quem chamar hoje.
 // A lista vem pronta da RPC get_daily_customer_actions; cada toque grava em contact_actions.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,15 +10,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import {
-  ACTION_ORDER,
-  ACTION_TYPES,
   INTERVALO_CHAMADA_MS,
   montarMensagem,
   nomeExibicao,
   variantesDoDia,
 } from "@/lib/customerActions";
 import { createPageUrl } from "@/utils";
-import { CARTAO, H3_CARTAO } from "@/components/shared/adminUi";
+import AvisoLinha from "@/components/shared/AvisoLinha";
+import { CARTAO, H3_CARTAO, LINK_ACAO, LISTA } from "@/components/shared/adminUi";
 import { ActionCard, CompactRow, DayProgress, HandledRow, MonthSummary } from "./ActionCards";
 
 const RECARGA_MIN_MS = 60000;
@@ -259,9 +258,8 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
         </p>
       ) : (
         <p className="min-w-0 flex-1">
-          <strong>Chame um cliente por vez.</strong> Mensagem igual para vários clientes seguidos pode bloquear o
-          número da unidade, por isso o próximo Chamar libera em 3 minutos. Mande pelo WhatsApp da unidade: quando
-          você escreve, o robô pausa naquela conversa.
+          <strong>Um por vez:</strong> o próximo libera em 3 minutos, para o WhatsApp não bloquear o número. Mande pelo
+          WhatsApp da unidade: o robô pausa naquela conversa.
         </p>
       )}
     </div>
@@ -305,40 +303,15 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
     );
   }
 
+  const tratados = itens.filter((i) => i.status_hoje);
   return (
-    <section className="min-w-0 space-y-4">
-      <div className={`${CARTAO} space-y-3`}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 space-y-1.5">
-            <h2 className="font-plus-jakarta text-lg font-bold text-ink">Quem chamar hoje</h2>
-            {itens.length > 0 && <DayProgress items={itens} />}
-          </div>
-          <Link
-            to={`${createPageUrl("Tutoriais")}?abrir=clientes`}
-            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand"
-          >
-            <MaterialIcon icon="help" size={18} />
-            Como funciona?
-          </Link>
-        </div>
-        <MonthSummary summary={data?.resumo_mes} />
-        {data?.sem_telefone_90d > 0 && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-2">
-            <MaterialIcon icon="phone_disabled" size={18} className="text-ink-3" />
-            <span className="min-w-0 flex-1">
-              <strong className="font-semibold text-ink">
-                <span className="font-mono-numbers">{data.sem_telefone_90d}</span>{" "}
-                {data.sem_telefone_90d === 1 ? "cliente sem telefone" : "clientes sem telefone"}
-              </strong>{" "}
-              {data.sem_telefone_90d === 1 ? "ficou" : "ficaram"} fora da lista (compraram nos últimos 90 dias).
-            </span>
-            {onVerSemTelefone && (
-              <button type="button" onClick={onVerSemTelefone} className="min-h-11 font-semibold text-brand">
-                Completar
-              </button>
-            )}
-          </div>
-        )}
+    <section className="min-w-0 space-y-3">
+      <h2 className="sr-only">Quem chamar hoje</h2>
+      <div className="-my-1 flex min-h-10 items-center justify-between gap-3">
+        {itens.length > 0 ? <DayProgress items={itens} /> : <span />}
+        <Link to={`${createPageUrl("Tutoriais")}?abrir=clientes`} className={LINK_ACAO}>
+          Como funciona?
+        </Link>
       </div>
 
       {dica}
@@ -352,43 +325,49 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
           <p className="max-w-sm text-sm text-ink-2">Quando algum cliente precisar de um oi, ele aparece aqui.</p>
         </div>
       ) : (
-        ACTION_ORDER.map((tipo) => {
-          const grupo = itens.filter((i) => i.tipo === tipo);
-          if (!grupo.length) return null;
-          const config = ACTION_TYPES[tipo];
-          return (
-            <div key={tipo} className="space-y-2">
-              <h3 className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wide text-ink-3">
-                <MaterialIcon icon={config.icone} size={16} className={config.tom === "quente" ? "text-brand" : ""} />
-                {config.titulo}
-                <span className="font-mono-numbers">({grupo.length})</span>
-              </h3>
-              {/* pendentes em cartão; quem já foi tratado hoje vira linha, embaixo */}
-              <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-                {grupo
-                  .filter((item) => !item.status_hoje)
-                  .map((item) => (
-                    <ActionCard
-                      key={item.contact_id}
-                      item={item}
-                      message={mensagem(item)}
-                      onCall={chamar}
-                      espera={espera}
-                      onSkip={setSkipItem}
-                      animationDelay={animar ? (ordem.current.get(item.contact_id) || 0) * 40 : null}
-                    />
-                  ))}
-              </div>
-              <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
-                {grupo
-                  .filter((item) => item.status_hoje)
-                  .map((item) => (
-                    <HandledRow key={item.contact_id} item={item} onUndo={desfazer} />
-                  ))}
-              </div>
+        <>
+          {/* Uma lista só, na ordem de quem tem mais chance de comprar (a do banco): o motivo vai no alto do cartão. */}
+          {pendentes.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {pendentes.map((item, i) => (
+                <ActionCard
+                  key={item.contact_id}
+                  explicar={i === 0}
+                  item={item}
+                  message={mensagem(item)}
+                  onCall={chamar}
+                  espera={espera}
+                  onSkip={setSkipItem}
+                  animationDelay={animar ? (ordem.current.get(item.contact_id) || 0) * 40 : null}
+                />
+              ))}
             </div>
-          );
-        })
+          ) : (
+            <p className="flex items-center gap-3 rounded-2xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok-ink">
+              <MaterialIcon icon="check_circle" size={22} filled className="text-ok" aria-hidden="true" />
+              Tudo em dia por hoje. Amanhã tem lista nova.
+            </p>
+          )}
+          {tratados.length > 0 && (
+            <ul className={`${LISTA} divide-y divide-surface-line`}>
+              {tratados.map((item) => <HandledRow key={item.contact_id} item={item} onUndo={desfazer} />)}
+            </ul>
+          )}
+        </>
+      )}
+
+      <MonthSummary summary={data?.resumo_mes} className="px-1" />
+      {data?.sem_telefone_90d > 0 && (
+        <div className={LISTA}>
+          <AvisoLinha
+            tom="neutro"
+            icone="phone_disabled"
+            titulo={data.sem_telefone_90d === 1 ? "1 cliente sem telefone" : `${data.sem_telefone_90d} clientes sem telefone`}
+            detalhe={`${data.sem_telefone_90d === 1 ? "Comprou" : "Compraram"} nos últimos 90 dias e ${data.sem_telefone_90d === 1 ? "não entra" : "não entram"} nesta lista.`}
+            acao={onVerSemTelefone ? "Completar" : undefined}
+            onClick={onVerSemTelefone}
+          />
+        </div>
       )}
 
       <Sheet open={!!skipItem} onOpenChange={(open) => !open && setSkipItem(null)}>
@@ -421,7 +400,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
               <span>
                 <span className="block font-semibold text-ink">Não chamar mais</span>
                 <span className="block text-sm text-ink-2">
-                  Para quem pediu para não receber mensagem. Dá para desfazer no cadastro do cliente, na aba Todos.
+                  Para quem pediu para não receber mensagem. Dá para desfazer no cadastro do cliente, em Todos os clientes.
                 </span>
               </span>
             </button>

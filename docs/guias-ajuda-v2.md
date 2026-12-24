@@ -220,7 +220,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 **Dica:** a venda já conta no Resultado do mês desde que foi lançada. Marcar **Recebi** confere o seu caixa e ensina o anúncio a achar clientes parecidos com quem comprou.
 
-**Erro comum:** tocou em **Recebi** na venda errada. Toque em **Desfazer**, no aviso que aparece embaixo. Se o aviso já sumiu, toque na venda para abrir e em **Voltar para a receber**.
+**Erro comum:** tocou em **Recebi** na venda errada. Toque em **Desfazer**, no aviso que aparece. Se o aviso já sumiu, toque na venda para abrir e em **Voltar para a receber**.
 
 **Se não resolver:** guia 6 (corrigir venda) ou Falar com a Maxi (guia 30).
 
@@ -319,14 +319,14 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 # CLIENTES
 
 ## 9. Chamar clientes (Quem chamar hoje)
-`slug: clientes` · **Onde começa:** Início › "Quem chamar hoje" (ou Mais › Meus Clientes › aba **Hoje**) · **Tempo:** 3 a 5 minutos por dia
+`slug: clientes` · **Onde começa:** Início › "Quem chamar hoje" (ou Mais › Meus Clientes › aba **Quem chamar hoje**) · **Tempo:** 3 a 5 minutos por dia
 > Fotos já no app: `quem-chamar-hoje-1..6.webp` (numeração própria, anterior a este documento).
 
 **Quando usar:** todo dia, para chamar no WhatsApp quem tem mais chance de comprar.
 
 **Passos**
-1. Toque em **Mais** e em **Meus Clientes**. A tela abre na aba **Hoje**.
-   - Imagem: Meus Clientes, aba **Hoje**. (existe: `quem-chamar-hoje-1.webp`)
+1. Toque em **Mais** e em **Meus Clientes**. A tela abre na aba **Quem chamar hoje**.
+   - Imagem: Meus Clientes, aba **Quem chamar hoje**. (existe: `quem-chamar-hoje-1.webp`)
 2. Leia o motivo de cada cartão: voltou a falar e não comprou, hora de repetir, quase comprou, primeira compra ou sumido.
    - Imagem: um cartão. (existe: `quem-chamar-hoje-2.webp`)
 3. Toque em **Chamar no WhatsApp**. O WhatsApp abre com a mensagem pronta, com o nome do cliente. O cartão já conta como feito nessa hora, mesmo que você não envie (dá para desfazer).
@@ -340,34 +340,34 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 **Dica:** são no máximo 8 por dia, de propósito: mensagem pessoal, para poucas pessoas por vez, vende mais e protege o seu número. Quando você escreve, o robô pausa e deixa a conversa com você.
 
-**Erro comum:** tocar em **Chamar no WhatsApp** e não enviar. O cartão já conta como feito. Toque em **Desfazer**, no aviso embaixo, e chame depois.
+**Erro comum:** tocar em **Chamar no WhatsApp** e não enviar. O cartão já conta como feito. Toque em **Desfazer**, no aviso que aparece ou na linha do cliente, e chame depois.
 
 **Se não resolver:** cliente sem telefone não entra na lista. Complete o número (guia 10).
 
 ---
 
 ## 10. Cadastrar ou corrigir um cliente
-`slug: cadastrar-cliente` · **Onde começa:** Mais › Meus Clientes › aba **Todos** · **Tempo:** 2 minutos
+`slug: cadastrar-cliente` · **Onde começa:** Mais › Meus Clientes › aba **Todos os clientes** · **Tempo:** 2 minutos
 
 **Quando usar:** cliente novo que ainda não comprou, ou telefone, nome ou endereço errado.
 
 **Passos**
-1. Toque em **Mais**, em **Meus Clientes** e na aba **Todos**.
-   - Imagem: Meus Clientes. Seta na aba **Todos**.
-2. Cliente novo: toque em **Novo Cliente**, no alto (no celular é o botão com o desenho de uma pessoa e o +).
-   - Imagem: alto da tela. Círculo no botão **Novo Cliente**.
-3. Corrigir: busque o nome e toque no cartão do cliente. Abre "Editar Contato".
-   - Imagem: busca com um nome digitado. Seta no cliente.
+1. Toque em **Mais**, em **Meus Clientes** e na aba **Todos os clientes**.
+   - Imagem: Meus Clientes. Seta na aba **Todos os clientes**.
+2. Cliente novo: toque em **Novo cliente**, o botão vermelho do alto.
+   - Imagem: alto da tela. Círculo no botão **Novo cliente**.
+3. Corrigir: busque o nome ou o telefone. Se só um cliente aparecer, ele já se abre. Toque em **Editar**.
+   - Imagem: busca com um nome digitado. Seta no botão **Editar**.
 4. Preencha ou corrija nome, telefone com DDD, endereço e bairro.
    - Imagem: formulário. Círculo no campo **Telefone**.
-5. Toque em **Criar Contato** (cliente novo) ou **Salvar** (correção).
+5. Toque em **Cadastrar cliente** (cliente novo) ou **Salvar** (correção).
    - Imagem: fim do formulário. Seta no botão.
 
-**Deu certo quando:** o cliente aparece em **Todos** com o telefone certo e pode ser escolhido na próxima venda.
+**Deu certo quando:** o cliente aparece em **Todos os clientes** com o telefone certo e pode ser escolhido na próxima venda.
 
 **Dica:** telefone só com DDD e número, sem o 55. Cliente de outro país: comece com + e o código do país.
 
-**Erro comum:** cadastrar a mesma pessoa duas vezes. Antes de criar, busque o nome e o telefone. Se aparecer "Contato com este telefone já existe", use o cadastro que já está lá.
+**Erro comum:** cadastrar a mesma pessoa duas vezes. Antes de criar, busque o nome e o telefone. Se aparecer "Este telefone já é de…", toque em **Abrir o cadastro** e use o que já está lá.
 
 **Se não resolver:** Falar com a Maxi (guia 30).
 

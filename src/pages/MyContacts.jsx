@@ -10,6 +10,9 @@ import { useAuth } from "@/lib/AuthContext";
 import { getAvailableFranchises, resolveActiveFranchise, nomeDaUnidade } from "@/lib/franchiseUtils";
 import FranchisePicker from "@/components/shared/FranchisePicker";
 import EmptyState from "@/components/shared/EmptyState";
+import ExportButtons from "@/components/shared/ExportButtons";
+import PageHeader, { AcaoPrincipal } from "@/components/shared/PageHeader";
+import { CABECALHO_LISTA, LISTA } from "@/components/shared/adminUi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,43 +25,116 @@ import {
 } from "@/components/ui/dialog";
 import { casaPessoa } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import DailyActionsList from "@/components/clientes/DailyActionsList";
 import ContactFilterChips from "@/components/clientes/ContactFilterChips";
-import { CustomerMark, Recency } from "@/components/clientes/CustomerBadges";
-import { cidadeDaUnidade, diasEntre, filtrarClientes, marcaDoCliente } from "@/lib/customerActions";
+import ClienteLinha, { GRADE_CLIENTES } from "@/components/clientes/ClienteLinha";
+import { cidadeDaUnidade, filtrarClientes } from "@/lib/customerActions";
+import { buildClientesExportRows, CLIENTES_EXPORT_COLUMNS } from "@/lib/clientesExport";
+import { nomeArquivo } from "@/lib/exportSheet";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 
-import FilterBar from "@/components/shared/FilterBar";
-import { formatPhone, normalizePhone, getWhatsAppLink, isInternationalPhone } from "@/lib/whatsappUtils";
+import { normalizePhone, isInternationalPhone } from "@/lib/whatsappUtils";
 import { formatBRL as formatCurrency } from "@/lib/formatters";
-import { sanitizeCSVCell } from "@/lib/csvSanitize";
 import { toast } from "sonner";
-import { formatDistanceToNow, format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { format } from "date-fns";
 import { listarFranquias } from "@/lib/franchisesCache";
 import { hojeBrasilia } from "@/lib/inicioMes";
 import { chaveTelefone, listarBloqueios, bloquearNumero, desbloquearNumero } from "@/lib/roboBloqueios";
 
-// Aba Todos: cartões renderizados de 50 em 50 (há unidade com 3 mil contatos)
+// Linhas de 50 em 50 (há unidade com 4 mil contatos)
 const PAGE_SIZE = 50;
 
-const SOURCE_CONFIG = {
-  manual: { label: "Manual", bg: "bg-surface-line", text: "text-ink-2" },
-  bot: { label: "Bot", bg: "bg-ok/10", text: "text-ok-ink" },
-};
+const ORIGENS = [
+  { value: "all", label: "Qualquer origem" },
+  { value: "bot", label: "Chegou pelo robô" },
+  { value: "manual", label: "Cadastrado por nós" },
+];
+const ULTIMO_CONTATO = [
+  { value: "all", label: "Qualquer conversa" },
+  { value: "7d", label: "Falou nos últimos 7 dias" },
+  { value: "30d", label: "Falou nos últimos 30 dias" },
+  { value: "90d", label: "Falou nos últimos 90 dias" },
+];
+const ORDENS = [
+  { value: "recent", label: "Chegaram por último" },
+  { value: "last_purchase", label: "Compraram por último" },
+  { value: "purchases", label: "Mais compras" },
+  { value: "spent", label: "Maior gasto" },
+  { value: "name", label: "Nome de A a Z" },
+];
+const NOVO_VAZIO = { nome: "", telefone: "", endereco: "", bairro: "", notas: "" };
 
-function timeAgo(dateStr) {
-  if (!dateStr) return "";
-  try {
-    return formatDistanceToNow(new Date(dateStr), {
-      addSuffix: false,
-      locale: ptBR,
-    });
-  } catch {
-    return "";
-  }
+function Escolha({ rotulo, valor, onChange, opcoes }) {
+  return (
+    <Select value={valor} onValueChange={onChange}>
+      <SelectTrigger aria-label={rotulo} className="h-11 w-full min-w-0 rounded-xl border-surface-line bg-white text-sm shadow-none md:h-11">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {opcoes.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
 }
+
+// Os mesmos campos no Novo cliente e no Editar. `repetido` = outro cliente da lista com este telefone:
+// antes só aparecia depois de salvar, e sem dizer quem era.
+const CAMPO = "rounded-xl border-surface-line bg-white md:h-10";
+function CamposCliente({ prefixo, valores, mudar, repetido, onAbrirRepetido }) {
+  return (
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${prefixo}-nome`} className="text-ink">Nome</Label>
+        <Input id={`${prefixo}-nome`} value={valores.nome || ""} onChange={(e) => mudar({ nome: e.target.value })} autoComplete="off" className={CAMPO} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${prefixo}-telefone`} className="text-ink">Telefone</Label>
+        <Input
+          id={`${prefixo}-telefone`}
+          type="tel"
+          inputMode="tel"
+          value={valores.telefone || ""}
+          onChange={(e) => mudar({ telefone: e.target.value })}
+          placeholder="(16) 99999-9999"
+          autoComplete="off"
+          className={CAMPO}
+        />
+        {repetido ? (
+          <p role="status" className="flex flex-wrap items-center gap-x-2 text-sm text-warn-ink">
+            Este telefone já é de {repetido.nome || "outro cliente"}.
+            {onAbrirRepetido && (
+              <button type="button" onClick={() => onAbrirRepetido(repetido)} className="min-h-10 font-semibold text-brand-dark hover:underline">
+                Abrir o cadastro
+              </button>
+            )}
+          </p>
+        ) : (
+          <p className="text-xs text-ink-3">Com DDD. De outro país, comece com + e o código do país.</p>
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="space-y-1.5">
+          <Label htmlFor={`${prefixo}-endereco`} className="text-ink">Endereço</Label>
+          <Input id={`${prefixo}-endereco`} value={valores.endereco || ""} onChange={(e) => mudar({ endereco: e.target.value })} placeholder="Rua das Flores, 123" autoComplete="off" className={CAMPO} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`${prefixo}-bairro`} className="text-ink">Bairro</Label>
+          <Input id={`${prefixo}-bairro`} value={valores.bairro || ""} onChange={(e) => mudar({ bairro: e.target.value })} placeholder="Centro" autoComplete="off" className={CAMPO} />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${prefixo}-notas`} className="text-ink">Observação</Label>
+        <Textarea id={`${prefixo}-notas`} value={valores.notas || ""} onChange={(e) => mudar({ notas: e.target.value })} rows={2} className="resize-none rounded-xl border-surface-line bg-white text-base md:text-sm" />
+      </div>
+    </>
+  );
+}
+
+// Salvar sempre à vista, mesmo com o teclado aberto (o conteúdo da janela é que rola).
+const RODAPE_JANELA = "sticky -bottom-6 z-10 -mx-6 -mb-6 flex items-center gap-3 border-t border-surface-line bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6";
 
 // "Rua Fernando Fiamini, 597 - Cep..." e "Rua Fernando Fiamini, 597, Parque..." = mesma rua:
 // compara a última palavra antes do 1º número + o número (sem acento, caixa ou pontuação).
@@ -88,7 +164,9 @@ export default function MyContacts() {
   // Robô não responde este número (bot_blocked_numbers). carregado=false: a lista não veio, não mexe no bloqueio ao salvar
   const [bloqueioEdit, setBloqueioEdit] = useState({ carregado: false, id: null, chave: null });
   const [isCreating, setIsCreating] = useState(false);
-  const [newContactForm, setNewContactForm] = useState({ nome: "", telefone: "", endereco: "", bairro: "", notas: "" });
+  const [newContactForm, setNewContactForm] = useState(NOVO_VAZIO);
+  const [abertoId, setAbertoId] = useState(null); // cliente aberto na lista (um por vez)
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false); // celular: origem, data e ordem ficam recolhidas
   const [isSaving, setIsSaving] = useState(false);
   const [sortBy, setSortBy] = useState("recent");
   const [dateFilter, setDateFilter] = useState("all");
@@ -121,12 +199,12 @@ export default function MyContacts() {
       return "Sessão expirada. Faça login novamente.";
     }
     if (msg.includes("duplicate") || msg.includes("unique") || error?.code === "23505") {
-      return "Contato com este telefone já existe.";
+      return "Já existe um cliente com este telefone.";
     }
     if (msg.includes("Tempo limite")) {
       return "Servidor demorou para responder. Tente novamente.";
     }
-    return safeErrorMessage(error, "Não deu para salvar o contato. Tente novamente.");
+    return safeErrorMessage(error, "Não deu para salvar o cliente. Tente novamente.");
   };
 
   const isAdmin = currentUser?.role === "admin" || currentUser?.role === "manager";
@@ -178,6 +256,7 @@ export default function MyContacts() {
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
+    setAbertoId(null);
   }, [activeFilter, searchTerm, dateFilter, sourceFilter, sortBy, activeEvoId]);
 
   const CONTACT_COLUMNS =
@@ -294,6 +373,8 @@ export default function MyContacts() {
           return (b.purchase_count || 0) - (a.purchase_count || 0);
         case "spent":
           return (b.total_spent || 0) - (a.total_spent || 0);
+        case "last_purchase":
+          return new Date(b.last_purchase_at || 0) - new Date(a.last_purchase_at || 0);
         case "recent":
         default:
           return new Date(b.created_at || 0) - new Date(a.created_at || 0);
@@ -302,6 +383,12 @@ export default function MyContacts() {
 
     return result;
   }, [baseContacts, activeFilter, sortBy]);
+  // Busca que achou uma pessoa só: já abre o cliente (um toque a menos). Vem depois do efeito que fecha a linha.
+  const achouId = searchTerm.trim() && filteredContacts.length === 1 ? filteredContacts[0].id : null;
+  useEffect(() => {
+    if (achouId) setAbertoId(achouId);
+  }, [achouId, searchTerm]);
+  const linhasDoExport = useMemo(() => buildClientesExportRows(filteredContacts), [filteredContacts]);
 
   const openEdit = (contact) => {
     const telefone = contact.telefone || contact.contact_phone || "";
@@ -347,7 +434,7 @@ export default function MyContacts() {
         toast.error("Selecione a unidade no topo antes de cadastrar o cliente.");
         return;
       }
-      await Contact.create({
+      const criado = await Contact.create({
         franchise_id: activeEvoId,
         nome: capitalize(newContactForm.nome),
         telefone: normalizePhone(newContactForm.telefone),
@@ -356,10 +443,15 @@ export default function MyContacts() {
         notas: newContactForm.notas?.trim() || null,
         source: "manual",
       });
-      toast.success("Contato criado");
+      toast.success("Cliente cadastrado");
       setIsCreating(false);
-      setNewContactForm({ nome: "", telefone: "", endereco: "", bairro: "", notas: "" });
-      loadContacts();
+      setNewContactForm(NOVO_VAZIO);
+      limparFiltros();
+      changeTab("todos");
+      if (criado?.id) {
+        setContacts((lista) => [criado, ...lista]);
+        setTimeout(() => { if (mountedRef.current) setAbertoId(criado.id); }, 0); // depois do efeito que fecha a linha ao mudar o filtro
+      } else loadContacts();
     } catch (error) {
       console.error("Erro ao criar contato:", error);
       toast.error(getErrorMessage(error));
@@ -413,10 +505,10 @@ export default function MyContacts() {
             toast.success(ok === 1 ? "Endereço corrigido também na entrega em aberto." : `Endereço corrigido também nas ${ok} entregas em aberto.`);
           }
           if (ok < res.length) {
-            toast.error(`Contato salvo, mas ${res.length - ok} venda(s) ficaram com o endereço antigo. Abra a venda e corrija lá.`);
+            toast.error(`Cliente salvo, mas ${res.length - ok} venda(s) ficaram com o endereço antigo. Abra a venda e corrija lá.`);
           }
         } catch (erroVendas) {
-          toast.error(safeErrorMessage(erroVendas, "Contato salvo, mas não consegui corrigir o endereço na venda. Abra a venda e corrija lá."));
+          toast.error(safeErrorMessage(erroVendas, "Cliente salvo, mas não consegui corrigir o endereço na venda. Abra a venda e corrija lá."));
         }
       }
       // Robô não responde: grava só se a lista carregou e algo mudou (marcação ou o próprio telefone)
@@ -429,14 +521,15 @@ export default function MyContacts() {
           if (quer && chaveNova && (!bloqueioEdit.id || mudouNumero)) {
             await bloquearNumero(editingContact.franchise_id, updateData.telefone, updateData.nome || "cliente");
           }
-          if (quer && !chaveNova) toast.error("Para o robô não responder, o contato precisa de telefone com DDD.");
+          if (quer && !chaveNova) toast.error("Para o robô não responder, o cliente precisa de telefone com DDD.");
         } catch (erroBloqueio) {
-          toast.error(safeErrorMessage(erroBloqueio, "Contato salvo, mas não consegui mudar o bloqueio do robô."));
+          toast.error(safeErrorMessage(erroBloqueio, "Cliente salvo, mas não consegui mudar o bloqueio do robô."));
         }
       }
-      toast.success("Contato atualizado");
+      toast.success("Cliente atualizado");
       setEditingContact(null);
-      loadContacts();
+      // Só a linha muda: recarregar os ~1.100 contatos piscava a lista e perdia o lugar.
+      setContacts((lista) => lista.map((c) => (c.id === editingContact.id ? { ...c, ...updateData } : c)));
     } catch (error) {
       console.error("Erro ao atualizar contato:", error);
       toast.error(getErrorMessage(error));
@@ -453,9 +546,9 @@ export default function MyContacts() {
       setDeletingContactId(contact.id);
       if (!(await checkSession())) return;
       await Contact.delete(contact.id);
-      toast.success("Contato excluído");
+      toast.success("Cliente excluído");
       setEditingContact(null);
-      loadContacts();
+      setContacts((lista) => lista.filter((c) => c.id !== contact.id));
     } catch (error) {
       console.error("Erro ao excluir contato:", error);
       toast.error(getErrorMessage(error));
@@ -465,6 +558,21 @@ export default function MyContacts() {
   };
 
   const [confirmDelete, setConfirmDelete] = useState(null);
+
+  function limparFiltros() {
+    setSearchTerm("");
+    setActiveFilter("todos");
+    setSourceFilter("all");
+    setDateFilter("all");
+  }
+  const temFiltro = !!searchTerm || activeFilter !== "todos" || sourceFilter !== "all" || dateFilter !== "all";
+  const filtrosDoPainel = (sourceFilter !== "all") + (dateFilter !== "all") + (sortBy !== "recent");
+
+  // Outro cliente da mesma unidade com o telefone que está sendo digitado
+  const donoDoTelefone = (telefone, menosId = null) => {
+    const chave = chaveTelefone(telefone);
+    return chave ? contacts.find((c) => c.id !== menosId && c.franchise_id === (editingContact?.franchise_id || activeEvoId) && chaveTelefone(c.telefone) === chave) : null;
+  };
 
   const getContactName = (contact) =>
     contact.nome || contact.customer_name || "Sem nome";
@@ -489,555 +597,214 @@ export default function MyContacts() {
     navigate("/Vendas", { state: { verCompras: busca } });
   };
 
-  // Loading skeleton
-  if (loading && activeTab !== "hoje") {
-    return (
-      <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-8 w-48 rounded-xl motion-reduce:animate-none" />
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-11 w-28 rounded-xl shrink-0 motion-reduce:animate-none" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-40 rounded-2xl motion-reduce:animate-none" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (loadError && activeTab !== "hoje") {
-    return (
-      <div className="p-4 md:p-8 max-w-7xl mx-auto">
-        <div className="flex flex-col items-center justify-center py-16 gap-3">
-          <MaterialIcon icon="cloud_off" className="text-5xl text-ink-3" />
-          <p className="text-ink-2 text-center">{loadError}</p>
-          <Button variant="outline" onClick={() => loadContacts()} className="mt-2">
-            <MaterialIcon icon="refresh" className="mr-2 text-lg" />
-            Tentar novamente
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   // 2+ unidades e nenhuma escolhida: perguntar em vez de listar as duas juntas
   if (!isAdmin && !activeEvoId && availableFranchises.length > 1) {
     return <FranchisePicker franchises={availableFranchises} title="Clientes de qual unidade?" />;
   }
 
-  return (
-    <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-brand/10 flex items-center justify-center">
-            <MaterialIcon icon="group" size={22} className="text-brand" />
+  // A unidade ainda não resolveu: sem isto a tela abria em "Todos" e pulava para "Quem chamar hoje".
+  const resolvendoUnidade = !isAdmin && !activeEvoId && loading;
+
+  const lista = loadError ? (
+    <EmptyState icone="cloud_off" titulo="Não deu para carregar" texto={loadError} acao={{ rotulo: "Tentar novamente", onClick: () => loadContacts() }} className="py-16" />
+  ) : loading ? (
+    <div className={LISTA} aria-busy="true">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 border-b border-surface-line px-4 py-4 last:border-b-0">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-40 motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-56 max-w-full motion-reduce:animate-none" />
           </div>
-          <div>
-            <h1 className="text-xl md:text-2xl font-bold font-plus-jakarta text-ink">
-              Meus Clientes
-            </h1>
-            <p className="text-sm text-ink-2">
-              {contacts.length} {contacts.length === 1 ? "contato" : "contatos"}
-              {/* Com 2+ unidades, dizer QUAL está na tela evita a confusão de achar
-                  que o cliente da outra unidade "vazou" para cá. */}
-              {availableFranchises.length > 1 && activeFranchise
-                ? ` · ${nomeDaUnidade(activeFranchise)}`
-                : ""}
-            </p>
-          </div>
+          <Skeleton className="h-11 w-11 rounded-xl motion-reduce:animate-none" />
         </div>
-        <Button
-          onClick={() => setIsCreating(true)}
-          className="bg-brand hover:bg-brand-dark text-white rounded-xl gap-2"
-        >
-          <MaterialIcon icon="person_add" size={18} />
-          <span className="hidden sm:inline">Novo Cliente</span>
-        </Button>
+      ))}
+    </div>
+  ) : filteredContacts.length === 0 ? (
+    <EmptyState
+      icone="group"
+      titulo="Nenhum cliente encontrado"
+      texto={temFiltro ? "Mude a busca ou os filtros." : "Quem compra ou conversa com o robô aparece aqui."}
+      acao={temFiltro ? { rotulo: "Limpar filtros", onClick: limparFiltros } : { rotulo: "Novo cliente", onClick: () => setIsCreating(true) }}
+      className="py-16"
+    />
+  ) : (
+    <>
+      <div className={LISTA}>
+        <div className={`${CABECALHO_LISTA} hidden ${GRADE_CLIENTES}`}>
+          <span>Cliente</span>
+          <span>Última compra</span>
+          <span className="text-right">Compras</span>
+          <span className="text-right">Total</span>
+          <span />
+        </div>
+        <ul className="divide-y divide-surface-line">
+          {filteredContacts.slice(0, visibleCount).map((contact) => (
+            <ClienteLinha
+              key={contact.id}
+              contato={contact}
+              aberta={abertoId === contact.id}
+              onAlternar={(c) => setAbertoId((atual) => (atual === c.id ? null : c.id))}
+              onEditar={openEdit}
+              onVender={navigateToSales}
+              onVerCompras={verCompras}
+              onCredito={creditoLigado ? setCreditoContato : null}
+              saldo={creditoLigado ? saldosCredito[contact.id] || 0 : 0}
+            />
+          ))}
+        </ul>
       </div>
-
-      {/* Hoje = quem chamar hoje · Todos = a lista completa */}
-      <div className="flex gap-2" role="tablist" aria-label="Listas de clientes">
-        {[
-          activeEvoId && { key: "hoje", label: "Hoje", icon: "campaign" },
-          { key: "todos", label: "Todos", icon: "people", count: contacts.length },
-        ]
-          .filter(Boolean)
-          .map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => changeTab(tab.key)}
-                className={`flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors ${
-                  isActive
-                    ? "bg-brand text-white shadow-sm"
-                    : "border border-ink-shadow/10 bg-white text-ink-2 hover:bg-surface"
-                }`}
-              >
-                <MaterialIcon icon={tab.icon} size={18} />
-                {tab.label}
-                {tab.count != null && <span className="font-mono-numbers opacity-80">{tab.count}</span>}
-              </button>
-            );
-          })}
-      </div>
-
-      {activeTab === "hoje" && (
-        <DailyActionsList
-          variant="full"
-          franchiseId={activeEvoId}
-          cidade={cidade}
-          onContactChanged={(id, patch) =>
-            setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
-          }
-          onVerSemTelefone={() => {
-            setActiveFilter("sem_telefone");
-            setSearchTerm("");
-            setSourceFilter("all");
-            setDateFilter("all");
-            changeTab("todos");
-          }}
-        />
-      )}
-
-      {/* Create Contact Dialog */}
-      <Dialog open={isCreating} onOpenChange={setIsCreating}>
-        <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-md max-h-[85dvh] overflow-y-auto overscroll-contain">
-          <DialogHeader>
-            <DialogTitle className="font-plus-jakarta">Novo Cliente</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-ink">Nome *</Label>
-              <Input
-                value={newContactForm.nome}
-                onChange={(e) => setNewContactForm({ ...newContactForm, nome: e.target.value })}
-                placeholder="Nome do cliente"
-                className="bg-surface-line border-none rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-ink">Telefone</Label>
-              <Input
-                type="tel"
-                inputMode="tel"
-                value={newContactForm.telefone}
-                onChange={(e) => setNewContactForm({ ...newContactForm, telefone: e.target.value })}
-                placeholder="(14) 99999-9999"
-                className="bg-surface-line border-none rounded-xl"
-              />
-              <p className="text-xs text-ink-2/70">De outro país? Comece com + e o código do país (ex.: +1 321 438 4841).</p>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-ink">Endereço</Label>
-              <Input
-                value={newContactForm.endereco}
-                onChange={(e) => setNewContactForm({ ...newContactForm, endereco: e.target.value })}
-                placeholder="Rua das Flores, 123"
-                className="bg-surface-line border-none rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-ink">Bairro</Label>
-              <Input
-                value={newContactForm.bairro}
-                onChange={(e) => setNewContactForm({ ...newContactForm, bairro: e.target.value })}
-                placeholder="Ex: Centro"
-                className="bg-surface-line border-none rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-ink">Observações</Label>
-              <Textarea
-                value={newContactForm.notas}
-                onChange={(e) => setNewContactForm({ ...newContactForm, notas: e.target.value })}
-                placeholder="Anotações sobre o cliente..."
-                rows={3}
-                className="bg-surface-line border-none rounded-xl resize-none"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setIsCreating(false)} className="rounded-xl">
-                Cancelar
-              </Button>
-              <Button
-                onClick={handleCreate}
-                disabled={isSaving || !newContactForm.nome?.trim()}
-                className="bg-brand hover:bg-brand-dark text-white rounded-xl"
-              >
-                {isSaving ? "Criando..." : "Criar Contato"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {activeTab === "todos" && <>
-      <ContactFilterChips contacts={baseContacts} activeFilter={activeFilter} onChange={setActiveFilter} />
-
-      {/* Search + Filters */}
-      <FilterBar
-        searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder="Buscar por nome ou telefone..."
-        filters={[
-          {
-            key: "sourceFilter",
-            label: "Origem",
-            value: sourceFilter,
-            onChange: setSourceFilter,
-            options: [
-              { value: "all", label: "Todas origens" },
-              { value: "manual", label: "Manual" },
-              { value: "bot", label: "Bot" },
-            ],
-          },
-          {
-            key: "dateFilter",
-            label: "Último contato",
-            value: dateFilter,
-            onChange: setDateFilter,
-            options: [
-              { value: "all", label: "Qualquer data" },
-              { value: "7d", label: "Últimos 7 dias" },
-              { value: "30d", label: "Últimos 30 dias" },
-              { value: "90d", label: "Últimos 90 dias" },
-            ],
-          },
-        ]}
-        sortOptions={[
-          { value: "recent", label: "Mais recentes" },
-          { value: "name", label: "Nome A-Z" },
-          { value: "purchases", label: "Mais compras" },
-          { value: "spent", label: "Maior gasto" },
-        ]}
-        sortValue={sortBy}
-        onSortChange={setSortBy}
-      />
-
-      {/* Export CSV */}
-      {filteredContacts.length > 0 && (
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-ink-2/70">
-            {filteredContacts.length} cliente{filteredContacts.length !== 1 ? "s" : ""}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 text-xs h-8 rounded-xl border-ink-shadow/10"
-            onClick={() => {
-              const headers = ["Nome", "Telefone", "Marca", "Origem", "Total Compras", "Valor Total", "Última Compra", "Último Contato", "Não Chamar", "Endereço", "Bairro"];
-              const escape = (v) => {
-                const s = String(v ?? "");
-                return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
-              };
-              const rows = filteredContacts.map((c) => [
-                escape(sanitizeCSVCell(c.nome || c.customer_name || "")),
-                escape(sanitizeCSVCell(c.telefone ? formatPhone(c.telefone) : "")),
-                escape(sanitizeCSVCell(marcaDoCliente(c.purchase_count).label)),
-                escape(sanitizeCSVCell(c.source || "manual")),
-                c.purchase_count ?? 0,
-                escape((parseFloat(c.total_spent) || 0).toFixed(2).replace(".", ",")),
-                c.last_purchase_at ? format(new Date(c.last_purchase_at), "dd/MM/yyyy") : "",
-                c.last_contact_at ? c.last_contact_at.substring(0, 10).split("-").reverse().join("/") : "",
-                c.do_not_contact_at ? "Sim" : "",
-                escape(sanitizeCSVCell(c.endereco || "")),
-                escape(sanitizeCSVCell(c.bairro || "")),
-              ].join(","));
-              const csv = "\uFEFF" + headers.join(",") + "\n" + rows.join("\n");
-              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `clientes_${format(new Date(), "yyyy-MM-dd")}.csv`;
-              a.click();
-              URL.revokeObjectURL(url);
-              toast.success(`${filteredContacts.length} clientes exportados`);
-            }}
-          >
-            <MaterialIcon icon="download" size={14} />
-            Exportar CSV
-          </Button>
-        </div>
-      )}
-
-      {/* Contact Cards Grid */}
-      {filteredContacts.length === 0 ? (
-        <EmptyState
-          icone="group"
-          titulo="Nenhum contato encontrado"
-          texto={
-            searchTerm || activeFilter !== "todos" || sourceFilter !== "all" || dateFilter !== "all"
-              ? "Tente ajustar seus filtros ou busca."
-              : "Os contatos das suas vendas e conversas aparecerão aqui."
-          }
-          acao={
-            searchTerm || activeFilter !== "todos" || sourceFilter !== "all" || dateFilter !== "all"
-              ? {
-                  rotulo: "Limpar filtros",
-                  onClick: () => {
-                    setSearchTerm("");
-                    setActiveFilter("todos");
-                    setSourceFilter("all");
-                    setDateFilter("all");
-                  },
-                }
-              : { rotulo: "Novo Cliente", onClick: () => setIsCreating(true) }
-          }
-          className="py-16"
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredContacts.slice(0, visibleCount).map((contact) => {
-            const name = getContactName(contact);
-            const phone = getContactPhone(contact);
-            const hasPurchases = (contact.purchase_count || 0) > 0;
-
-            return (
-              <div
-                key={contact.id}
-                onClick={(e) => {
-                  if (e.target.closest('button, a')) return;
-                  openEdit(contact);
-                }}
-                className="bg-white rounded-2xl border border-ink-shadow/5 shadow-sm p-4 flex flex-col gap-3 hover:shadow-md hover:border-brand/20 transition-all cursor-pointer"
-              >
-                {/* Top row: name, phone, badge */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-plus-jakarta font-semibold text-ink truncate text-base">
-                      {name}
-                    </h3>
-                    <p className="truncate text-sm text-ink-2 font-mono-numbers">
-                      {formatPhone(phone)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    {(() => {
-                      const src = contact.source || "manual";
-                      const srcCfg = SOURCE_CONFIG[src] || SOURCE_CONFIG.manual;
-                      return (
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold ${srcCfg.bg} ${srcCfg.text}`}>
-                          {srcCfg.label}
-                        </span>
-                      );
-                    })()}
-                    <CustomerMark purchases={contact.purchase_count} />
-                    {creditoLigado && saldosCredito[contact.id] > 0 && (
-                      <button type="button" onClick={() => setCreditoContato(contact)} data-credito-selo
-                        className="inline-flex items-center gap-1 rounded-lg bg-ok-soft px-2 py-0.5 text-[11px] font-bold text-ok-ink">
-                        <MaterialIcon icon="savings" size={14} />
-                        Crédito {formatCurrency(saldosCredito[contact.id])}
-                      </button>
-                    )}
-                    {contact.do_not_contact_at && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-surface-line px-2 py-1 text-xs text-ink-3">
-                        <MaterialIcon icon="block" size={14} />
-                        Não chamar
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <Recency days={diasEntre(contact.last_purchase_at)} />
-
-                {/* Purchase info or lead info */}
-                <div className="text-sm text-ink-2">
-                  {hasPurchases ? (
-                    <button
-                      type="button"
-                      onClick={() => verCompras(contact)}
-                      className="-mx-1 flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-left hover:bg-surface"
-                      title="Ver o que este cliente comprou"
-                    >
-                      <MaterialIcon icon="shopping_bag" size={16} className="text-ok shrink-0" />
-                      <span>
-                        {contact.purchase_count}{" "}
-                        {contact.purchase_count === 1 ? "compra" : "compras"}
-                        {contact.total_spent ? ` · ${formatCurrency(contact.total_spent)} total` : ""}
-                      </span>
-                      <span className="ml-1 inline-flex shrink-0 items-center font-semibold text-brand">
-                        Ver compras
-                        <MaterialIcon icon="chevron_right" size={16} />
-                      </span>
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <MaterialIcon icon="schedule" size={16} className="text-ink-2 shrink-0" />
-                      <span>
-                        Chegou
-                        {contact.created_at
-                          ? ` · há ${timeAgo(contact.created_at)}`
-                          : ""}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Bairro */}
-                {contact.bairro && (
-                  <div className="flex items-center gap-1.5 text-sm text-ink-2">
-                    <MaterialIcon icon="location_on" size={16} className="shrink-0" />
-                    <span className="truncate">{contact.bairro}</span>
-                  </div>
-                )}
-
-                {/* Notes preview */}
-                {contact.notas && (
-                  <p className="text-xs text-ink-2/70 line-clamp-2 italic">
-                    {contact.notas.length > 80
-                      ? contact.notas.slice(0, 80) + "..."
-                      : contact.notas}
-                  </p>
-                )}
-
-                {/* Action buttons */}
-                <div className="flex items-center gap-1.5 sm:gap-2 pt-1 border-t border-ink-shadow/5">
-                  {phone ? (
-                    <>
-                      <a
-                        href={getWhatsAppLink(phone)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="min-h-11 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-ok/10 text-ok-ink hover:bg-ok/20 transition-colors"
-                      >
-                        <MaterialIcon icon="chat" size={16} />
-                        <span className="hidden sm:inline">WhatsApp</span>
-                        <span className="sm:hidden">Zap</span>
-                      </a>
-                    </>
-                  ) : (
-                    <button
-                      onClick={() => openEdit(contact)}
-                      className="min-h-11 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-ok/10 text-ok-ink hover:bg-ok/20 transition-colors"
-                      title="Adicionar telefone para usar WhatsApp"
-                    >
-                      <MaterialIcon icon="phone" size={16} />
-                      <span className="hidden sm:inline">+ Telefone</span>
-                      <span className="sm:hidden">+ Tel</span>
-                    </button>
-                  )}
-                  <button
-                    onClick={() => navigateToSales(contact)}
-                    className="min-h-11 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-brand-gold/10 text-brand-gold-ink hover:bg-brand-gold/20 transition-colors"
-                  >
-                    <MaterialIcon icon="point_of_sale" size={16} />
-                    <span className="hidden sm:inline">+ Venda</span>
-                    <span className="sm:hidden">Venda</span>
-                  </button>
-                  {creditoLigado && (
-                    <button
-                      type="button"
-                      onClick={() => setCreditoContato(contact)}
-                      className="min-h-11 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-ok-soft text-ok-ink hover:bg-ok/20 transition-colors"
-                      title="Crédito do cliente (troco que ficou, pagou a mais)"
-                    >
-                      <MaterialIcon icon="savings" size={16} />
-                      <span>Crédito</span>
-                    </button>
-                  )}
-                  <button
-                    onClick={() => openEdit(contact)}
-                    className="min-h-11 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-surface-line text-ink-2 hover:bg-surface-line/80 transition-colors ml-auto"
-                    title="Editar contato"
-                  >
-                    <MaterialIcon icon="edit" size={16} />
-                    <span className="hidden sm:inline">Editar</span>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
       {filteredContacts.length > visibleCount && (
         <button
           type="button"
           onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-          className="min-h-11 w-full rounded-xl border border-ink-shadow/10 bg-white px-4 text-sm font-semibold text-ink-2 transition-colors hover:bg-surface"
+          className="min-h-11 w-full rounded-xl border border-surface-line bg-white px-4 text-sm font-semibold text-ink-2 transition-colors hover:bg-surface"
         >
-          Mostrar mais{" "}
-          <span className="font-mono-numbers text-ink-3">
-            (faltam {filteredContacts.length - visibleCount})
-          </span>
+          Mostrar mais <span className="font-mono-numbers font-normal text-ink-3">(faltam {(filteredContacts.length - visibleCount).toLocaleString("pt-BR")})</span>
         </button>
       )}
-      </>}
+    </>
+  );
+
+  const propsDoExport = {
+    data: linhasDoExport,
+    columns: CLIENTES_EXPORT_COLUMNS,
+    filename: nomeArquivo("clientes", activeFranchise ? nomeDaUnidade(activeFranchise) : "rede", format(new Date(), "yyyy-MM-dd")),
+    title: `Clientes${activeFranchise ? ` · ${nomeDaUnidade(activeFranchise)}` : ""}`,
+    evento: "planilha_clientes",
+    nomeAba: "Clientes",
+  };
+  const escolhas = (
+    <>
+      <Escolha rotulo="Ordenar por" valor={sortBy} onChange={setSortBy} opcoes={ORDENS} />
+      <Escolha rotulo="Última conversa" valor={dateFilter} onChange={setDateFilter} opcoes={ULTIMO_CONTATO} />
+      <Escolha rotulo="Origem" valor={sourceFilter} onChange={setSourceFilter} opcoes={ORIGENS} />
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-3 px-4 pb-6 pt-4 sm:px-6 md:space-y-4 md:pt-6 lg:px-8">
+      <PageHeader
+        titulo="Meus Clientes"
+        acaoNaLinha
+        acao={<AcaoPrincipal icone="add" rotulo="Novo cliente" onClick={() => setIsCreating(true)} sempreComTexto />}
+      />
+
+      {resolvendoUnidade && !loadError ? (
+        <div className="space-y-3">
+          <Skeleton className="h-11 rounded-xl motion-reduce:animate-none" />
+          <Skeleton className="h-72 rounded-2xl motion-reduce:animate-none" />
+        </div>
+      ) : (
+        <Tabs value={activeTab} onValueChange={changeTab}>
+          {activeEvoId && (
+            <TabsList className="mb-3">
+              <TabsTrigger value="hoje">Quem chamar hoje</TabsTrigger>
+              <TabsTrigger value="todos">Todos os clientes</TabsTrigger>
+            </TabsList>
+          )}
+
+          <TabsContent value="hoje" className="mt-0">
+            {activeEvoId && (
+              <DailyActionsList
+                variant="full"
+                franchiseId={activeEvoId}
+                cidade={cidade}
+                onContactChanged={(id, patch) =>
+                  setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+                }
+                onVerSemTelefone={() => {
+                  limparFiltros();
+                  setActiveFilter("sem_telefone");
+                  changeTab("todos");
+                }}
+              />
+            )}
+          </TabsContent>
+
+          <TabsContent value="todos" className="mt-0 space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <label htmlFor="busca-clientes" className="sr-only">Buscar cliente por nome ou telefone</label>
+                <MaterialIcon icon="search" size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input
+                  id="busca-clientes"
+                  type="search"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Buscar nome ou telefone"
+                  autoComplete="off"
+                  className="h-11 w-full min-w-0 rounded-xl border border-surface-line bg-white pl-9 pr-3 text-base text-ink placeholder:text-ink-3 focus:border-brand focus:outline-none md:text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                aria-expanded={filtrosAbertos}
+                aria-controls="filtros-clientes"
+                aria-label={`Ordenar e filtrar${filtrosDoPainel ? `: ${filtrosDoPainel} em uso` : ""}`}
+                onClick={() => setFiltrosAbertos((v) => !v)}
+                className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors xl:hidden ${filtrosAbertos ? "border-brand-dark bg-brand-soft text-brand-dark" : "border-surface-line bg-white text-ink-2"}`}
+              >
+                <MaterialIcon icon="tune" size={20} aria-hidden="true" />
+                {filtrosDoPainel > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-brand" />}
+              </button>
+              <div className="hidden w-[40rem] shrink-0 grid-cols-[1fr_1.2fr_1fr] gap-2 xl:grid">{escolhas}</div>
+              <ExportButtons {...propsDoExport} compacto />
+            </div>
+            {filtrosAbertos && <div id="filtros-clientes" className="grid gap-2 sm:grid-cols-3 xl:hidden">{escolhas}</div>}
+
+            <ContactFilterChips contacts={baseContacts} activeFilter={activeFilter} onChange={setActiveFilter} />
+            {lista}
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {/* Novo cliente */}
+      <Dialog open={isCreating} onOpenChange={setIsCreating}>
+        <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-md">
+          <DialogHeader className="text-left">
+            <DialogTitle className="font-plus-jakarta">Novo cliente</DialogTitle>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleCreate(); }}>
+            <CamposCliente
+              prefixo="novo"
+              valores={newContactForm}
+              mudar={(parte) => setNewContactForm((atual) => ({ ...atual, ...parte }))}
+              repetido={donoDoTelefone(newContactForm.telefone)}
+              onAbrirRepetido={(c) => { setIsCreating(false); openEdit(c); }}
+            />
+            <div className={RODAPE_JANELA}>
+              <Button type="button" variant="outline" onClick={() => setIsCreating(false)} className="hidden h-11 rounded-xl px-4 sm:inline-flex">
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={isSaving || !newContactForm.nome?.trim()} className="h-11 min-w-0 flex-1 rounded-xl bg-brand text-base text-white hover:bg-brand-dark">
+                {isSaving ? "Salvando..." : "Cadastrar cliente"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Dialog */}
       <Dialog
         open={!!editingContact}
         onOpenChange={(open) => {
-          if (!open) setEditingContact(null);
+          if (!open) { setEditingContact(null); setConfirmDelete(null); }
         }}
       >
         <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-plus-jakarta">Editar Contato</DialogTitle>
+          <DialogHeader className="text-left">
+            <DialogTitle className="font-plus-jakarta">Editar cliente</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 pt-2">
-            {/* Nome */}
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-nome" className="text-ink">Nome</Label>
-              <Input
-                id="edit-nome"
-                value={editForm.nome || ""}
-                onChange={(e) => setEditForm({ ...editForm, nome: e.target.value })}
-                className="bg-surface-line border-none rounded-xl"
-              />
-            </div>
-
-            {/* Telefone */}
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-telefone" className="text-ink">Telefone</Label>
-              <Input
-                id="edit-telefone"
-                type="tel"
-                inputMode="tel"
-                value={editForm.telefone || ""}
-                onChange={(e) => setEditForm({ ...editForm, telefone: e.target.value })}
-                placeholder="(11) 99999-9999"
-                className="bg-surface-line border-none rounded-xl"
-              />
-              <p className="text-xs text-ink-2/70">De outro país? Comece com + e o código do país (ex.: +1 321 438 4841).</p>
-            </div>
-
-            {/* Endereco */}
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-endereco" className="text-ink">Endereço</Label>
-              <Input
-                id="edit-endereco"
-                value={editForm.endereco || ""}
-                onChange={(e) => setEditForm({ ...editForm, endereco: e.target.value })}
-                placeholder="Rua das Flores, 123"
-                className="bg-surface-line border-none rounded-xl"
-              />
-            </div>
-
-            {/* Bairro */}
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-bairro" className="text-ink">Bairro</Label>
-              <Input
-                id="edit-bairro"
-                value={editForm.bairro || ""}
-                onChange={(e) => setEditForm({ ...editForm, bairro: e.target.value })}
-                placeholder="Ex: Centro"
-                className="bg-surface-line border-none rounded-xl"
-              />
-            </div>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
+            <CamposCliente
+              prefixo="edit"
+              valores={editForm}
+              mudar={(parte) => setEditForm((atual) => ({ ...atual, ...parte }))}
+              repetido={editingContact ? donoDoTelefone(editForm.telefone, editingContact.id) : null}
+            />
 
             {/* Cliente pediu para não receber mensagem: sai de "Quem chamar hoje" */}
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-ink-shadow/10 p-3 text-sm text-ink">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-surface-line p-3 text-sm text-ink">
               <input
                 type="checkbox"
                 className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
@@ -1057,7 +824,7 @@ export default function MyContacts() {
 
             {/* Robô não responde este número (fornecedor, família, maquininha) */}
             {bloqueioEdit.carregado && (
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-ink-shadow/10 p-3 text-sm text-ink">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-surface-line p-3 text-sm text-ink">
                 <input
                   type="checkbox"
                   className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
@@ -1071,73 +838,41 @@ export default function MyContacts() {
               </label>
             )}
 
-            {/* Notas */}
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-notas" className="text-ink">Notas</Label>
-              <Textarea
-                id="edit-notas"
-                value={editForm.notas || ""}
-                onChange={(e) => setEditForm({ ...editForm, notas: e.target.value })}
-                rows={3}
-                className="bg-surface-line border-none rounded-xl resize-none"
-              />
-            </div>
-
-            {/* Action buttons */}
-            <div className="flex items-center pt-2">
-              {confirmDelete === editingContact?.id ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-ink-2">
-                    {saldosCredito[editingContact?.id] > 0
-                      ? `Tem ${formatCurrency(saldosCredito[editingContact.id])} de crédito, que some junto. Excluir?`
-                      : "Excluir?"}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setConfirmDelete(null)}
-                    className="rounded-xl text-xs h-8"
-                  >
-                    Não
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => { setConfirmDelete(null); handleDelete(editingContact); }}
-                    disabled={!!deletingContactId}
-                    className="bg-err hover:bg-brand text-white rounded-xl text-xs h-8"
-                  >
-                    {deletingContactId ? "Excluindo..." : "Sim, excluir"}
-                  </Button>
-                </div>
-              ) : (
+            {confirmDelete === editingContact?.id ? (
+              <div className={`${RODAPE_JANELA} flex-wrap`}>
+                <p className="w-full text-sm text-ink">
+                  {saldosCredito[editingContact?.id] > 0
+                    ? `Tem ${formatCurrency(saldosCredito[editingContact.id])} de crédito, que some junto. Excluir mesmo assim?`
+                    : "Excluir este cliente? As vendas dele continuam em Vendas."}
+                </p>
+                <Button type="button" variant="outline" onClick={() => setConfirmDelete(null)} className="h-11 flex-1 rounded-xl">
+                  Não excluir
+                </Button>
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfirmDelete(editingContact?.id)}
-                  className="text-err hover:text-brand hover:bg-err-soft rounded-xl text-xs h-8 px-2"
+                  type="button"
+                  onClick={() => { setConfirmDelete(null); handleDelete(editingContact); }}
+                  disabled={!!deletingContactId}
+                  className="h-11 flex-1 rounded-xl bg-err text-white hover:bg-brand-dark"
                 >
-                  <MaterialIcon icon="delete" className="text-base mr-1" />
+                  {deletingContactId ? "Excluindo..." : "Sim, excluir"}
+                </Button>
+              </div>
+            ) : (
+              <div className={RODAPE_JANELA}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setConfirmDelete(editingContact?.id)}
+                  className="h-11 shrink-0 rounded-xl px-2 text-err hover:bg-err-soft hover:text-err"
+                >
                   Excluir
                 </Button>
-              )}
-              <div className="flex gap-2 ml-auto">
-                <Button
-                  variant="outline"
-                  onClick={() => { setEditingContact(null); setConfirmDelete(null); }}
-                  className="rounded-xl"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  onClick={handleSave}
-                  disabled={isSaving}
-                  className="bg-brand hover:bg-brand-dark text-white font-bold rounded-xl"
-                >
+                <Button type="submit" disabled={isSaving} className="h-11 min-w-0 flex-1 rounded-xl bg-brand text-base text-white hover:bg-brand-dark">
                   {isSaving ? "Salvando..." : "Salvar"}
                 </Button>
               </div>
-            </div>
-          </div>
+            )}
+          </form>
         </DialogContent>
       </Dialog>
 
