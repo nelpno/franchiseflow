@@ -82,7 +82,8 @@ export function formatPct(value, { sinal = false, casas = 1 } = {}) {
   return `${sinal ? "+" : ""}${corpo}%`;
 }
 
-/** Nome do produto para a tela: o peso não fica sozinho na linha de baixo ("Rondelli Presunto e / Queijo - 700g"). */
+/** Nome do produto para a tela: o peso não fica sozinho na linha de baixo ("Rondelli Presunto e / Queijo - 700g").
+ *  O U+2060 segura a quebra depois do hífen, que o espaço que não quebra sozinho não segura. */
 export function nomeProduto(nome) {
-  return String(nome ?? "").replace(/\s+-\s+(?=\d+([.,]\d+)?\s?k?g\b)/i, "\u00a0-\u00a0");
+  return String(nome ?? "").replace(/\s+-\s+(?=\d+([.,]\d+)?\s?k?g\b)/i, "\u00a0-\u2060\u00a0");
 }

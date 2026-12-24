@@ -1,5 +1,6 @@
 // Um assunto do Meu robô (24/12/2026): fechado mostra o valor atual; tocar abre os campos embaixo. O id "mr-<id>"
 // é o destino dos links ?etapa=N&bloco=<id> (cartões da Início, Cardápio digital, conversas da aba Respostas).
+// O Cardápio digital usa a mesma peça com prefixo="bloco" (id "bloco-<id>").
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { H3_CARTAO } from "@/components/shared/adminUi";
 import { AvisoCampo } from "@/components/vendedor/campos";
@@ -8,7 +9,8 @@ import { AvisoCampo } from "@/components/vendedor/campos";
  * resumo: texto ou lista de linhas. itens = [{ msg, barra }] de vendedorValidation (barra = impede salvar).
  * fixo = sempre aberto, sem botão. Os campos continuam montados quando fecha (nada digitado se perde).
  */
-export default function Bloco({ id, icone, titulo, resumo, itens = [], aberto, onAlternar, fixo = false, className = "", children }) {
+export default function Bloco({ id, prefixo = "mr", icone, titulo, resumo, itens = [], aberto, onAlternar, fixo = false, className = "", children }) {
+  const ancora = `${prefixo}-${id}`;
   const mostra = fixo || aberto;
   const erro = itens.some((i) => i.barra);
   const linhas = (Array.isArray(resumo) ? resumo : [resumo]).filter(Boolean);
@@ -34,20 +36,20 @@ export default function Bloco({ id, icone, titulo, resumo, itens = [], aberto, o
   );
   const classe = "flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left sm:px-5";
   return (
-    <section id={`mr-${id}`} className={`min-w-0 scroll-mt-24 rounded-2xl border border-surface-line bg-white ${className}`}>
+    <section id={ancora} className={`min-w-0 scroll-mt-24 rounded-2xl border border-surface-line bg-white ${className}`}>
       {fixo ? <div className={classe}>{cabecalho}</div> : (
         <button
           type="button"
           onClick={onAlternar}
           aria-expanded={!!mostra}
-          aria-controls={`mr-${id}-campos`}
+          aria-controls={`${ancora}-campos`}
           className={`${classe} touch-manipulation rounded-2xl transition-colors active:bg-surface md:hover:bg-surface ${mostra ? "rounded-b-none" : ""}`}
         >
           {cabecalho}
           <MaterialIcon icon="expand_more" size={24} className={`mt-2 shrink-0 text-ink-3 transition-transform ${mostra ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
       )}
-      <div id={`mr-${id}-campos`} hidden={!mostra}>
+      <div id={`${ancora}-campos`} hidden={!mostra}>
         <div className="space-y-5 border-t border-surface-line px-4 pb-5 pt-4 sm:px-5">
           {itens.map((i) => <AvisoCampo key={i.msg} tom={i.barra ? "erro" : "atencao"}>{i.msg}</AvisoCampo>)}
           {children}

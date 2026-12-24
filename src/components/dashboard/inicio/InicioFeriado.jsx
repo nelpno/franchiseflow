@@ -1,7 +1,7 @@
 // "Dia 25 é Natal: sua unidade vai atender?" (24/12/2026). Aparece só para a franqueada, de 7 dias antes até o feriado,
 // e só se a unidade costuma abrir naquele dia da semana e ainda não marcou horário especial. "Vou fechar" grava o
 // horário especial na hora (um toque, com Desfazer); "Abro normal" guarda a resposta neste aparelho e não pergunta mais.
-// Regras: src/lib/feriados.js.
+// Regras: src/lib/feriados.js. A mesma pergunta aparece no Cardápio digital (quem abre por lá não passa pela Início).
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -20,7 +20,7 @@ function lerRespondidos(evo) {
   try { const v = JSON.parse(localStorage.getItem(chave(evo)) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
-export default function InicioFeriado({ evoId, config, onMudou }) {
+export default function InicioFeriado({ evoId, config, onMudou, className = "mb-4" }) {
   const { user } = useAuth();
   const [respondidos, setRespondidos] = useState(() => lerRespondidos(evoId));
   const [salvando, setSalvando] = useState(false);
@@ -83,7 +83,7 @@ export default function InicioFeriado({ evoId, config, onMudou }) {
   };
 
   return (
-    <aside className={`${TOM_MAXI} mb-4`} aria-label={`Feriado: ${nome}`}>
+    <aside className={`${TOM_MAXI} ${className}`} aria-label={`Feriado: ${nome}`}>
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/70 text-brand-gold-ink">
           <MaterialIcon icon="calendar_clock" size={22} aria-hidden="true" />

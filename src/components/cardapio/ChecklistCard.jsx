@@ -1,79 +1,91 @@
-// Checklist de ligar o cardápio (10f, rede aberta 10/11/2026). A regra mora no banco (cardapio_checklist) e vem pronta no
-// cardapio_painel: vermelho = trava (o servidor recusa ligar), amarelo = recomendação, verde = em dia. Cada item que falta
-// tem o botão que leva para arrumar (lib/cardapioDigital ACAO_CHECKLIST). A lista se refaz ao voltar para a aba
-// (refetchOnWindowFocus do painel): arrumou no Meu robô, voltou, o item fica verde.
+// O que falta para o cardápio vender (10f, 10/11/2026; em linhas desde 24/12/2026). A regra mora no banco (cardapio_checklist)
+// e vem pronta no cardapio_painel: vermelho = trava (o servidor recusa ligar), amarelo = recomendação. A linha INTEIRA leva
+// para arrumar (lib/cardapioDigital ACAO_CHECKLIST) e o que já está em dia fica recolhido numa linha só.
+// A lista se refaz ao voltar para a aba (refetchOnWindowFocus do painel): arrumou no Meu robô, voltou, o item some daqui.
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
-import { BTN_PRIMARIO, BTN_SECUNDARIO, LINK_ACAO } from "@/components/shared/adminUi";
+import AvisoLinha from "@/components/shared/AvisoLinha";
+import { BTN_PRIMARIO, BTN_SECUNDARIO } from "@/components/shared/adminUi";
 import { linkWhatsAppMaxi } from "@/lib/contatoMaxi";
 
-const VISUAL = {
-  trava: { icone: "cancel", cor: "text-err", leitor: "falta, trava o cardápio" },
-  aviso: { icone: "error", cor: "text-warn-ink", leitor: "recomendado, não trava" },
-  ok: { icone: "check_circle", cor: "text-ok", leitor: "em dia" },
+const ICONE = {
+  whatsapp: "chat", chave: "lock", unidade: "storefront", modalidade: "local_shipping", horario_entrega: "schedule", horario_retirada: "schedule",
+  frete: "payments", raio: "pin_drop", raio_faixas: "pin_drop", pagamento_entrega: "credit_card", pagamento_retirada: "credit_card",
+  endereco: "location_on", produtos: "inventory_2", em_falta: "inventory_2", zerados: "inventory_2", robo: "smart_toy", feriado: "event",
+  pedido_celular: "smartphone", bio: "link",
 };
+const LEITOR = { urgente: "falta, trava o cardápio", atencao: "recomendado, não trava" };
 
-// "Usar o número do robô" (10i): mostra o número e pede confirmação antes de gravar (nunca troca um número que já existe)
-function UsarRobo({ item, onUsarRobo, salvando }) {
-  const [confirmando, setConfirmando] = useState(false);
-  if (!confirmando) {
-    return <button type="button" className={`${LINK_ACAO} min-h-10`} onClick={() => setConfirmando(true)}>{item.acao.rotulo} →</button>;
-  }
-  return (
-    <div className="space-y-2 rounded-xl bg-surface-2 p-3 text-sm text-ink" role="group" aria-label="Confirmar o número">
-      <p>Os pedidos do cardápio vão chegar no WhatsApp do robô: <strong className="whitespace-nowrap">{item.sugestao}</strong>. Confirma?</p>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={`${BTN_PRIMARIO} min-h-11`} disabled={salvando} onClick={() => onUsarRobo?.()}>
-          {salvando ? "Salvando…" : "Usar este número"}
-        </button>
-        <button type="button" className={`${BTN_SECUNDARIO} min-h-11`} disabled={salvando} onClick={() => setConfirmando(false)}>Agora não</button>
-      </div>
-    </div>
-  );
-}
-
-function Acao({ item, nomeUnidade, onUsarRobo, salvandoRobo }) {
+/** Uma pendência em linha: serve ao checklist de ligar e ao quadro "Antes de divulgar". item = {id, titulo, detalhe, acao}. */
+export function LinhaPendencia({ item, tom, nomeUnidade, onPromocao, onBio, marcandoBio, onUsarRobo, salvandoRobo }) {
   const a = item.acao;
-  if (!a) return null;
-  if (a.tipo === "robo") return <UsarRobo item={item} onUsarRobo={onUsarRobo} salvando={salvandoRobo} />;
-  if (a.tipo === "rota") return <Link to={a.to} className={`${LINK_ACAO} min-h-10`}>{a.rotulo}</Link>;
-  if (a.tipo === "whatsapp") {
-    const href = linkWhatsAppMaxi(`Olá! Quero ligar o cardápio digital da ${nomeUnidade || "minha unidade"} e ${a.mensagem}.`);
-    return href ? <a href={href} target="_blank" rel="noopener noreferrer" className={`${LINK_ACAO} min-h-10`}>{a.rotulo}</a> : null;
+  const icone = ICONE[item.id] || (item.id.startsWith("promo-") ? "sell" : "error");
+  const titulo = <>{item.titulo}{LEITOR[tom] && <span className="sr-only"> ({LEITOR[tom]})</span>}</>;
+  const base = { tom, icone, titulo, detalhe: item.detalhe };
+  if (!a) return <AvisoLinha {...base} />; // item novo do banco sem destino mapeado: mostra o texto, sem ação
+  if (a.tipo === "robo") {
+    // 10i: o número já vem escrito na linha, então um toque basta (nunca troca um número que já existe)
+    return (
+      <div>
+        <AvisoLinha {...base} detalhe={<>Os pedidos podem chegar no WhatsApp do robô, <strong className="whitespace-nowrap font-semibold text-ink">{item.sugestao}</strong>.</>} />
+        <div className={`-mt-1 pb-4 pl-[4.25rem] pr-4 ${tom === "urgente" ? "bg-brand-soft" : "bg-white"}`}>
+          <button type="button" className={`${BTN_PRIMARIO} min-h-11`} disabled={salvandoRobo} onClick={() => onUsarRobo?.()}>
+            {salvandoRobo ? "Salvando…" : "Usar este número"}
+          </button>
+        </div>
+      </div>
+    );
   }
-  return null;
+  if (a.tipo === "whatsapp") {
+    const href = linkWhatsAppMaxi(`Olá! Quero ligar o cardápio digital da ${nomeUnidade || "minha unidade"} e ${a.mensagem || "falta o WhatsApp da unidade no cadastro"}.`);
+    return <AvisoLinha {...base} acao={href ? a.rotulo : undefined} href={href || undefined} />;
+  }
+  if (a.tipo === "bio") {
+    return (
+      <AvisoLinha {...base} selo={(
+        <button type="button" className={`${BTN_SECUNDARIO} min-h-11 shrink-0`} onClick={onBio} disabled={marcandoBio}>
+          {marcandoBio ? "Salvando…" : a.rotulo}
+        </button>
+      )} />
+    );
+  }
+  if (a.tipo === "promocao") return <AvisoLinha {...base} acao={a.rotulo} onClick={() => onPromocao?.(a.indice)} />;
+  return <AvisoLinha {...base} acao={a.rotulo} to={a.to} />;
 }
 
 export default function ChecklistCard({ itens, nomeUnidade, refItem, onUsarRobo, salvandoRobo }) {
-  if (!itens?.length) return null;
-  let primeiraTrava = true;
+  const [verEmDia, setVerEmDia] = useState(false);
+  const faltam = (itens || []).filter((i) => i.estado !== "ok");
+  const emDia = (itens || []).filter((i) => i.estado === "ok");
+  if (!faltam.length && !emDia.length) return null;
   return (
-    <ul className="divide-y divide-surface-line">
-      {itens.map((i) => {
-        const v = VISUAL[i.estado];
-        const ehPrimeira = i.estado === "trava" && primeiraTrava;
-        if (ehPrimeira) primeiraTrava = false;
-        return (
-          <li key={i.id} className={`flex flex-col gap-1 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4 ${i.estado === "ok" ? "py-2" : "py-3"}`}
-            data-checklist={i.id} data-estado={i.estado}>
-            <div className="flex min-w-0 items-start gap-2">
-              <MaterialIcon icon={v.icone} size={20} className={`mt-px shrink-0 ${v.cor}`} aria-hidden="true" />
-              <p className="min-w-0 text-sm text-ink" ref={ehPrimeira ? refItem : undefined} tabIndex={ehPrimeira ? -1 : undefined}>
-                <strong className="font-semibold">{i.titulo}</strong>
-                <span className="sr-only"> ({v.leitor})</span>
-                {/* verde = só o nome (a lista fica curta no celular); o porquê aparece no que falta */}
-                {i.motivo && i.estado !== "ok" ? <span className="block text-ink-2">{i.motivo}</span> : null}
-              </p>
-            </div>
-            {i.acao && (
-              <div className="shrink-0 pl-7 sm:ml-auto sm:pl-0">
-                <Acao item={i} nomeUnidade={nomeUnidade} onUsarRobo={onUsarRobo} salvandoRobo={salvandoRobo} />
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="divide-y divide-surface-line overflow-hidden rounded-xl border border-surface-line bg-white">
+      {faltam.map((i, k) => (
+        <div key={i.id} ref={k === 0 ? refItem : undefined} tabIndex={k === 0 ? -1 : undefined} className="scroll-mt-24 outline-none"
+          data-checklist={i.id} data-estado={i.estado}>
+          <LinhaPendencia item={{ ...i, detalhe: i.motivo }} tom={i.estado === "trava" ? "urgente" : "atencao"}
+            nomeUnidade={nomeUnidade} onUsarRobo={onUsarRobo} salvandoRobo={salvandoRobo} />
+        </div>
+      ))}
+      {emDia.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setVerEmDia((v) => !v)} aria-expanded={verEmDia}
+            className="flex min-h-14 w-full touch-manipulation items-center gap-3 px-4 py-2 text-left transition-colors active:bg-surface md:hover:bg-surface">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ok-soft text-ok-ink">
+              <MaterialIcon icon="check" size={22} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 text-sm font-semibold text-ink">
+              {emDia.length === 1 ? "1 item em dia" : `${emDia.length} itens em dia`}
+            </span>
+            <MaterialIcon icon="expand_more" size={24} className={`shrink-0 text-ink-3 transition-transform ${verEmDia ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+          {verEmDia && (
+            <ul className="space-y-1.5 pb-4 pl-[4.25rem] pr-4 text-sm text-ink-2">
+              {emDia.map((i) => <li key={i.id} data-checklist={i.id} data-estado={i.estado}>{i.titulo}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

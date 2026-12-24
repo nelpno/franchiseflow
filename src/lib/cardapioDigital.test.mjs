@@ -1,6 +1,6 @@
 // node src/lib/cardapioDigital.test.mjs
 import assert from "node:assert/strict";
-import { situacaoProduto, resumoZerados, pendencias, especiaisDaSemana, vencimentoPromocao, linksDoCardapio, itensDoChecklist, podeLigarCardapio, familiaDe, diasDesde } from "./cardapioDigital.js";
+import { situacaoProduto, resumoZerados, pendencias, especiaisDaSemana, vencimentoPromocao, linksDoCardapio, itensDoChecklist, ocasiaoPassada, podeLigarCardapio, familiaDe, diasDesde } from "./cardapioDigital.js";
 
 let n = 0; const t = (nome, f) => { f(); n++; };
 const AGORA = new Date("2026-11-10T15:00:00Z");
@@ -44,9 +44,12 @@ t("resumo dos zerados: só o que o cliente vê; família inteira zerada", () => 
 t("pendências: zerados com família, ≥ 40% em vermelho, link do estoque já filtrado", () => {
   const p = pendencias({ ativo: true, tem_whatsapp: true, link_bio_em: "2026-11-01", produtos: PRODUTOS, horario_especial: [] }, { hojeISO: H, agora: AGORA });
   assert.equal(p.length, 1);
-  assert.equal(p[0].destaque, "3 de 5 produtos do cardápio estão em falta.");
-  assert.equal(p[0].texto, "Conchiglione inteiro está em falta.");
-  assert.equal(p[0].tom, "err");
+  assert.equal(p[0].titulo, "3 de 5 produtos em falta");
+  assert.equal(p[0].detalhe, "Nada de conchiglione para vender agora.");
+  assert.equal(p[0].tom, "urgente");
+  const duas = [Z("Conchiglione 4 Queijos - 700g", "2026-11-08T12:00:00Z"), Z("Massa de Pastel - 500g", "2026-11-08T12:00:00Z"), P("Nhoque de Batata - 1kg")];
+  assert.equal(pendencias({ ativo: true, tem_whatsapp: true, link_bio_em: "x", produtos: duas }, { hojeISO: H, agora: AGORA })[0].detalhe,
+    "Nada de conchiglione e massa de pastel para vender agora.");
   assert.equal(p[0].acao.to, "/Gestao?tab=estoque&nivel=zerado");
 });
 
@@ -62,9 +65,10 @@ t("horário especial da semana (Imirim 15/11, entrega + retirada = uma linha)", 
     { de: "2026-11-15", ate: "2026-11-15", tipo: "horario", abre: "09:00", fecha: "19:00", vale: "entrega" },
     { de: "2026-11-15", ate: "2026-11-15", tipo: "horario", abre: "09:00", fecha: "16:00", vale: "retirada" },
   ];
-  assert.deepEqual(especiaisDaSemana(imirim, H), ["Horário especial de 15/11 vale para entrega e retirada."]);
+  assert.deepEqual(especiaisDaSemana(imirim, H), ["Horário especial em 15/11"]);
+  assert.deepEqual(especiaisDaSemana(imirim.slice(0, 1), H), ["Horário especial em 15/11 (só entrega)"]);
   assert.deepEqual(especiaisDaSemana(imirim, "2026-11-08"), [], "fora da semana");
-  assert.deepEqual(especiaisDaSemana([{ de: "2026-11-12", tipo: "fechado", vale: "ambos" }], H), ["Fechado em 12/11 (entrega e retirada): o cardápio não oferece esse dia."]);
+  assert.deepEqual(especiaisDaSemana([{ de: "2026-11-12", tipo: "fechado", vale: "ambos" }], H), ["Fechado em 12/11"]);
 });
 
 t("vencimento: regra ou data no texto livre (o do Imirim vence 13/11)", () => {
@@ -73,7 +77,25 @@ t("vencimento: regra ou data no texto livre (o do Imirim vence 13/11)", () => {
   assert.deepEqual(vencimentoPromocao({ vale_ate: "2026-11-30" }, txt, H), { iso: "2026-11-30", dias: 20, ddmm: "30/11" });
   assert.equal(vencimentoPromocao(null, "Combo sem data", H), null);
   const p = pendencias({ ativo: true, tem_whatsapp: true, link_bio_em: "x", produtos: [], horario_especial: [], promocao_regras: [], promocao_texto: txt }, { hojeISO: H, agora: AGORA });
-  assert.equal(p[0].texto, "Promoção vence em 3 dias (13/11).");
+  assert.deepEqual([p[0].titulo, p[0].detalhe, p[0].acao.indice], ["Sua promoção vence em 3 dias", "Vale até 13/11. Quer continuar? Mude a data.", null]);
+  // com regra: o nome no aviso e o índice para abrir a edição dela
+  const duas = pendencias({ ativo: true, tem_whatsapp: true, link_bio_em: "x", produtos: [], promocao_regras: [{ nome: "Kit 1" }, { nome: "Kit 2", vale_ate: "2026-11-11" }] }, { hojeISO: H, agora: AGORA });
+  assert.deepEqual(duas.map((x) => [x.id, x.titulo, x.acao.indice]), [["promo-vence-1", "“Kit 2” vence amanhã", 1]]);
+});
+
+t("promoção com a data no nome e sem 'vale até': avisa depois da data, até fevereiro", () => {
+  const n = (nome, vale_ate) => ({ nome, vale_ate });
+  assert.equal(ocasiaoPassada(n("Kit Natal 1"), "2026-12-25"), null, "no dia ainda vale");
+  assert.equal(ocasiaoPassada(n("Kit Natal 1"), "2026-12-26"), "O Natal");
+  assert.equal(ocasiaoPassada(n("🎄Kit Natalino"), "2027-01-10"), "O Natal");
+  assert.equal(ocasiaoPassada(n("Kit Natal 1"), "2027-03-01"), null);
+  assert.equal(ocasiaoPassada(n("Kit Natal 1", "2027-01-05"), "2026-12-28"), null, "com data, quem avisa é o vencimento");
+  assert.equal(ocasiaoPassada(n("Kit Ano Novo"), "2026-12-30"), null);
+  assert.equal(ocasiaoPassada(n("Kit Ano Novo"), "2027-01-02"), "A virada");
+  assert.equal(ocasiaoPassada(n("Kit Família"), "2027-01-02"), null);
+  assert.equal(ocasiaoPassada(null, "2027-01-02"), null);
+  const p = pendencias({ ativo: true, tem_whatsapp: true, link_bio_em: "x", produtos: [], promocao_regras: [n("Kit Natal 1")] }, { hojeISO: "2026-12-26", agora: AGORA });
+  assert.deepEqual([p[0].titulo, p[0].detalhe, p[0].acao.indice], ["“Kit Natal 1” continua no ar", "O Natal já passou. Mude o nome ou encerre.", 0]);
 });
 
 t("links: divulgar com utm de bio, QR com utm de impresso, teste com mx_teste", () => {
@@ -123,7 +145,7 @@ t("10l: sugestão da promoção para o cliente tira instrução do robô, códig
 t("10l: frase do destino do pedido e telefone", () => {
   assert.equal(telefoneBR("5511987654321"), "(11) 98765-4321");
   assert.equal(telefoneBR("1934567890"), "(19) 3456-7890");
-  assert.equal(frasePedidoDestino({ pedido_destino: "robo", whatsapp_pedido: "11987654321" }).texto, "Os pedidos do cardápio chegam no WhatsApp do robô ((11) 98765-4321).");
+  assert.deepEqual(frasePedidoDestino({ pedido_destino: "robo", whatsapp_pedido: "11987654321" }), { tom: "ok", texto: "Os pedidos chegam no WhatsApp do robô", tel: "(11) 98765-4321" });
   assert.equal(frasePedidoDestino({ pedido_destino: "pessoal", whatsapp_pedido: "11987654321" }).tom, "warn");
   assert.equal(frasePedidoDestino({ pedido_destino: null, whatsapp_pedido: null }), null);
 });
@@ -145,7 +167,7 @@ import { FILTROS_PRODUTOS, comPendentes } from "./cardapioDigital.js";
   assert.equal(comPendentes(painel, new Map()), painel);
   console.log("cardapioDigital: filtros na mesma base e pendentes ok");
 }
-import { situacaoPausa, erroPausaAte, textoPromocaoRobo, detalhesDoRobo, avisoTextoPromocao, linkMeuRobo } from "./cardapioDigital.js";
+import { situacaoPausa, pausaPorHoras, textoPromocaoRobo, detalhesDoRobo, avisoTextoPromocao, linkMeuRobo } from "./cardapioDigital.js";
 {
   assert.deepEqual(situacaoPausa(null, "2026-11-10", 600), { pausada: false, texto: "" });
   assert.equal(situacaoPausa("2026-11-10T15:30", "2026-11-10", 16 * 60).pausada, false); // venceu com a tela aberta
@@ -153,9 +175,10 @@ import { situacaoPausa, erroPausaAte, textoPromocaoRobo, detalhesDoRobo, avisoTe
   assert.equal(situacaoPausa("2026-11-11T00:00", "2026-11-10", 23 * 60 + 59).texto, "Entrega pausada hoje. Volta sozinha amanhã.");
   assert.equal(situacaoPausa("2026-11-10T15:30", "2026-11-10", 600).texto, "Entrega pausada até as 15h30. Volta sozinha.");
   assert.equal(situacaoPausa("2026-11-10T09:00", "2026-11-10", 480).texto, "Entrega pausada até as 9h. Volta sozinha.");
-  assert.equal(erroPausaAte("15:30", 16 * 60), "Esse horário já passou. Escolha um horário mais tarde.");
-  assert.equal(erroPausaAte("17:00", 16 * 60), "");
-  assert.equal(erroPausaAte("", 16 * 60), "Escolha o horário em que a entrega volta.");
+  assert.equal(pausaPorHoras(1, 14 * 60 + 23), "15:25", "arredonda para cima, de 5 em 5");
+  assert.equal(pausaPorHoras(2, 9 * 60), "11:00");
+  assert.equal(pausaPorHoras(3, 20 * 60 + 55), "23:55");
+  assert.equal(pausaPorHoras(3, 21 * 60), "hoje", "passou da meia-noite: pausa o dia");
   assert.equal(mensagemErroCardapio({ code: "22023", message: "O prazo da entrega vai de 15 a 180 minutos." }), "O prazo da entrega vai de 15 a 180 minutos.");
   assert.equal(mensagemErroCardapio({ code: "22023", message: "Esse horário já passou. Escolha um horário mais tarde." }), "Esse horário já passou. Escolha um horário mais tarde.");
   console.log("cardapioDigital: pausa e prazo da entrega ok");
@@ -173,8 +196,8 @@ import { situacaoPausa, erroPausaAte, textoPromocaoRobo, detalhesDoRobo, avisoTe
   assert.notEqual(avisoTextoPromocao("Frete grátis no condomínio Alpha"), "");
   assert.notEqual(avisoTextoPromocao("No momento não temos promoção"), "");
   assert.equal(avisoTextoPromocao("Leve 3 e ganhe 10%"), "");
-  const pend = pendencias({ ativo: true, tem_whatsapp: true, link_bio_em: "x", produtos: [], horario_especial: [{ de: H, tipo: "fechado" }] }, { hojeISO: H, agora: AGORA });
-  assert.equal(pend.find((x) => x.id.startsWith("especial-")).acao.to, "/FranchiseSettings?etapa=2&bloco=horario-especial&de=cardapio");
+  // 24/12/2026: horário especial não é pendência (vai na linha "Horários" do pé da tela)
+  assert.deepEqual(pendencias({ ativo: true, tem_whatsapp: true, link_bio_em: "x", produtos: [], horario_especial: [{ de: H, tipo: "fechado" }] }, { hojeISO: H, agora: AGORA }), []);
   console.log("cardapioDigital: atalhos do Meu robô e promoção do meu jeito ok");
 }
 {
@@ -183,9 +206,9 @@ import { situacaoPausa, erroPausaAte, textoPromocaoRobo, detalhesDoRobo, avisoTe
   const base = { ativo: true, link_bio_em: "2026-11-01", tem_whatsapp: true, produtos: [], horario_especial: [] };
   const H = "2026-11-12";
   const so = (regras) => pendencias({ ...base, promocao_regras: regras }, { hojeISO: H, agora: new Date("2026-11-12T13:00:00Z") }).filter((x) => x.id.startsWith("promo-vence"));
-  assert.deepEqual(so([regra("Kit Natal 1", "2026-11-13")]).map((x) => [x.id, x.texto]), [["promo-vence", "Promoção vence amanhã (13/11)."]], "1 promoção: o aviso de sempre");
-  assert.deepEqual(so([regra("Kit Natal 1", "2026-11-13"), regra("Kit Natal 2", null), regra("Kit Rondelli", "2026-11-12")]).map((x) => [x.id, x.texto]),
-    [["promo-vence-0", "Promoção “Kit Natal 1” vence amanhã (13/11)."], ["promo-vence-2", "Promoção “Kit Rondelli” vence hoje (12/11)."]], "várias: só as que vencem em até 3 dias, com o nome");
+  assert.deepEqual(so([regra("Kit Natal 1", "2026-11-13")]).map((x) => [x.id, x.titulo]), [["promo-vence", "“Kit Natal 1” vence amanhã"]], "1 promoção");
+  assert.deepEqual(so([regra("Kit Natal 1", "2026-11-13"), regra("Kit Natal 2", null), regra("Kit Rondelli", "2026-11-12")]).map((x) => [x.id, x.titulo]),
+    [["promo-vence-0", "“Kit Natal 1” vence amanhã"], ["promo-vence-2", "“Kit Rondelli” vence hoje"]], "várias: só as que vencem em até 3 dias, com o nome");
   assert.deepEqual(so([regra("A", "2026-12-30"), regra("B", null)]), [], "nenhuma perto de vencer");
   assert.deepEqual(so([]).map((x) => x.id), [], "sem promoção: nada");
   console.log("cardapioDigital: avisos de vencimento com várias promoções ok");

@@ -6,7 +6,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 const OPCOES = {
   classNames: {
-    toast: "!gap-3 !rounded-xl !border-surface-line !bg-white !px-4 !py-3 !font-[Inter] !text-sm !text-ink !shadow-lg",
+    // saindo, o aviso desce por cima do que está embaixo (no Cardápio digital, o "Salvar promoção") e engolia o clique
+    toast: "data-[removed=true]:!pointer-events-none !gap-3 !rounded-xl !border-surface-line !bg-white !px-4 !py-3 !font-[Inter] !text-sm !text-ink !shadow-lg",
     title: "!font-medium !leading-snug",
     description: "!text-ink-2",
     icon: "!m-0 !h-5 !w-5 [&_svg]:!h-5 [&_svg]:!w-5",

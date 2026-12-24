@@ -1,25 +1,29 @@
 // "Cardápio digital" (10/11/2026, ESPEC do cardápio § 4; piloto Imirim). Área da franqueada, fora do Meu robô.
-// Ordem dos blocos = o trabalho dela: 1) ligar e divulgar · 2) o que trava a venda · 3) resultado · 4) promoção ·
-// 5) produtos · rodapé. Junção com o Meu robô (10/11/2026, docs/2026-11-10-juncao-meu-robo-cardapio.md): aqui é "vender pelo
+// Ordem no celular = o que mais se faz aqui (24/12/2026, uso de 30 dias): link (270 cópias) · o que atrapalha a venda ·
+// promoções (244 salvas) · resultado · entrega de hoje (5 pausas) e cupom fechados · produtos fechado · atalho do Meu robô.
+// No computador (xl) são duas colunas: à esquerda link, avisos e promoções; à direita resultado, entrega, cupom e atalho. Junção com o Meu robô (10/11/2026, docs/2026-11-10-juncao-meu-robo-cardapio.md): aqui é "vender pelo
 // link hoje" (ligar, divulgar, pausar a entrega hoje, promoção inteira, produtos, resultado); como a unidade funciona
 // (horários, prazo, frete, pagamento) só no Meu robô, com atalho para o cartão exato. Pausa e promoção aparecem antes de ligar. Menu: chave cardapio_digital (desde 10/11/2026 ligada para a REDE; desligada por unidade = freio de
 // emergência, o menu some e a página volta para a Início). Admin vê sempre, escolhe a unidade e vê a adesão da rede.
 // Ligar = checklist do banco em dia (cardapio_checklist, SQL 2026-11-10f); o link nasce do nome da unidade.
 // Dados: RPCs cardapio_painel / cardapio_resultado / cardapio_configurar / cardapio_produtos_visiveis
 // (site/pedido/supabase/2026-11-10-cardapio-painel.sql). Nada aqui cita o pacote mensal.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import AvisoLinha from "@/components/shared/AvisoLinha";
 import PageHeader from "@/components/shared/PageHeader";
 import ErrorState from "@/components/shared/ErrorState";
 import FranchisePicker from "@/components/shared/FranchisePicker";
-import { LINK_ACAO, PAGINA } from "@/components/shared/adminUi";
+import { LINK_ACAO, LISTA } from "@/components/shared/adminUi";
+import InicioFeriado from "@/components/dashboard/inicio/InicioFeriado";
 import LinkCard, { PrimeiroUsoCard } from "@/components/cardapio/LinkCard";
 import PendenciasCard from "@/components/cardapio/PendenciasCard";
-import EntregaHojeCard from "@/components/cardapio/EntregaHojeCard";
+import EntregaHojeCard, { EntregaPausada, pausaDeAgora } from "@/components/cardapio/EntregaHojeCard";
 import ResultadoCards, { PERIODOS } from "@/components/cardapio/ResultadoCards";
+import PromocoesLista from "@/components/cardapio/PromocoesLista";
 import PromocaoForm from "@/components/cardapio/PromocaoForm";
 import CupomForm from "@/components/cardapio/CupomForm";
 import ProdutosLista from "@/components/cardapio/ProdutosLista";
@@ -30,22 +34,31 @@ import { useFeatureFlagState } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { getAvailableFranchises, resolveActiveFranchise } from "@/lib/franchiseUtils";
 import { listarFranquias } from "@/lib/franchisesCache";
-import { getCardapioPainel, getCardapioResultado, cardapioConfigurar, cardapioProdutosVisiveis } from "@/entities/all";
-import { comPendentes, itensDoChecklist, linkMeuRobo, mensagemErroCardapio, pendencias } from "@/lib/cardapioDigital";
+import { FranchiseConfiguration, getCardapioPainel, getCardapioResultado, cardapioConfigurar, cardapioProdutosVisiveis } from "@/entities/all";
+import { comPendentes, especiaisDaSemana, itensDoChecklist, linkMeuRobo, mensagemErroCardapio, pendencias } from "@/lib/cardapioDigital";
+import { MAX_PROMOS, regrasAtivas } from "@/lib/promocaoRegras";
 import { hojeBRT } from "@/lib/horarioEspecial";
 import { registrarEvento } from "@/lib/telemetria";
 
 const TITULO = "Cardápio digital";
-const SUBTITULO = "Seu cliente monta o pedido sozinho e ele chega pronto no seu WhatsApp.";
+const SUBTITULO = "O pedido chega pronto no seu WhatsApp.";
+const INVOLUCRO = "mx-auto max-w-6xl space-y-3 px-4 pb-6 pt-4 sm:px-6 md:space-y-4 md:pt-6 lg:px-8";
+const PILHA = "min-w-0 space-y-3 md:space-y-4";
+const GRADE = `${PILHA} xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0`;
+
+/** O que vem no ?promo= abre o formulário? Um índice da lista, um tipo novo (cabendo mais uma) ou o texto livre (sem outra ativa). */
+function promoValida(promo, regras) {
+  if (/^\d$/.test(promo || "")) return !!regras[Number(promo)];
+  if (promo === "livre") return regras.length === 0;
+  return ["nova", "kit", "percentual", "brinde"].includes(promo) && regras.length < MAX_PROMOS;
+}
 
 function Esqueleto() {
   return (
-    <div className="space-y-6">
-      <Skeleton className="h-40 rounded-2xl motion-reduce:animate-none" />
-      <Skeleton className="h-24 rounded-2xl motion-reduce:animate-none" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl motion-reduce:animate-none" />)}
-      </div>
+    <div className={GRADE} aria-busy="true">
+      {[["h-60", "h-44", "h-56"], ["h-80", "h-20", "h-20", "h-20"]].map((coluna, i) => (
+        <div key={i} className={PILHA}>{coluna.map((h, k) => <Skeleton key={k} className={`${h} rounded-2xl motion-reduce:animate-none`} />)}</div>
+      ))}
     </div>
   );
 }
@@ -55,10 +68,10 @@ export default function CardapioDigital() {
   const isAdmin = user?.role === "admin" || user?.role === "manager";
   const isFranqueado = user?.role === "franchisee";
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const dias = PERIODOS.some((p) => String(p.dias) === searchParams.get("periodo")) ? Number(searchParams.get("periodo")) : 7;
   const queryClient = useQueryClient();
-  const promoRef = useRef(null);
-  const produtosRef = useRef(null);
   const [franquias, setFranquias] = useState(null);
   const [salvando, setSalvando] = useState(null); // "ativo" | "bio" | "promocao" | "cupom" | "pausa" | "whatsapp"
   const [salvandoIds, setSalvandoIds] = useState(() => new Set());
@@ -96,6 +109,68 @@ export default function CardapioDigital() {
   const hoje = hojeBRT();
   const itensPendentes = useMemo(() => pendencias(painel, { hojeISO: hoje }), [painel, hoje]);
 
+  // ---------- promoção em tela inteira (?promo=): o voltar do celular fecha só o formulário ----------
+  const promo = searchParams.get("promo");
+  const promoAberta = !!painel && promoValida(promo, regrasAtivas(painel.promocao_regras));
+  const rolagem = useRef(null); // onde a lista estava quando o formulário abriu (quem rola é o body)
+  const rascunho = useRef(null); // { evo, promo, dados }: o que ela tinha preenchido quando saiu sem salvar
+  const evoAgora = useRef(evo);
+  evoAgora.current = evo;
+  const semPromo = useCallback(() => {
+    const q = new URLSearchParams(window.location.search);
+    q.delete("promo");
+    setSearchParams(q, { replace: true });
+  }, [setSearchParams]);
+  const abrirPromo = (valor, dados = null) => {
+    rascunho.current = dados ? { evo, promo: valor, dados } : null;
+    rolagem.current = document.body.scrollTop;
+    const q = new URLSearchParams(searchParams);
+    q.set("promo", valor);
+    q.delete("bloco");
+    setSearchParams(q, { state: { daTela: true } });
+    registrarEvento("cardapio_promo_aberta", { detalhe: /^\d$/.test(valor) ? "editar" : valor, semClarity: true });
+  };
+  // aberto por aqui = volta um passo (o histórico não acumula); aberto por link = só tira o ?promo=
+  const saindo = useRef(false);
+  const fecharPromo = () => {
+    if (saindo.current) return;
+    saindo.current = true;
+    if (location.state?.daTela) navigate(-1); else semPromo();
+  };
+  const largouSemSalvar = (daUnidade, valor, dados) => {
+    if (evoAgora.current !== daUnidade) return;
+    toast.info("A promoção não foi salva.", { duration: 8000, action: { label: "Continuar", onClick: () => { if (evoAgora.current === daUnidade) abrirPromo(valor, dados); } } });
+  };
+  const unidadeDaPromo = useRef(null);
+  useLayoutEffect(() => {
+    if (!promo) {
+      saindo.current = false;
+      if (unidadeDaPromo.current) {
+        unidadeDaPromo.current = null;
+        if (rolagem.current !== null) document.body.scrollTop = rolagem.current;
+        else document.getElementById("bloco-promocao")?.scrollIntoView({ block: "start" });
+        rolagem.current = null;
+      }
+      return;
+    }
+    if (!painel) return;
+    // link velho, lista cheia ou troca de unidade com o formulário aberto: fecha em vez de editar a promoção errada
+    if (!promoAberta || (unidadeDaPromo.current && unidadeDaPromo.current !== evo)) {
+      if (!saindo.current) { rolagem.current = 0; semPromo(); }
+      return;
+    }
+    if (!unidadeDaPromo.current) document.body.scrollTop = 0;
+    unidadeDaPromo.current = evo;
+  }, [promo, promoAberta, painel, evo, semPromo]);
+  // feriado sem resposta (item do checklist do banco): a mesma pergunta de um toque da Início
+  const feriadoAberto = isFranqueado && !!painel?.ativo && (painel.checklist || []).some((c) => c.id === "feriado" && !c.ok);
+  const feriadoQ = useQuery({
+    queryKey: ["cardapio-feriado", evo],
+    queryFn: ({ signal }) => FranchiseConfiguration.filter({ franchise_evolution_instance_id: evo }, null, 1, { signal }).then((l) => l?.[0] || null),
+    enabled: feriadoAberto,
+    staleTime: 60 * 1000,
+  });
+
   useEffect(() => {
     if (painel?.evo) registrarEvento("cardapio_tela_aberta");
   }, [painel?.evo]);
@@ -106,12 +181,12 @@ export default function CardapioDigital() {
   const rolouRef = useRef(false);
   const temPainel = !!painel;
   useEffect(() => {
-    const alvo = { promocao: promoRef, produtos: produtosRef }[blocoPedido];
-    if (!alvo || !temPainel || rolouRef.current) return undefined;
+    if (!["promocao", "produtos"].includes(blocoPedido) || !temPainel || rolouRef.current) return undefined;
     const t = setTimeout(() => {
-      if (!alvo.current) return;
+      const alvo = document.getElementById(`bloco-${blocoPedido}`);
+      if (!alvo) return;
       rolouRef.current = true;
-      alvo.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      alvo.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 300);
     return () => clearTimeout(t);
   }, [blocoPedido, temPainel]);
@@ -134,7 +209,7 @@ export default function CardapioDigital() {
   );
 
   if (!franquias || (evo && !chaveResolvida && !isAdmin)) {
-    return <div className={PAGINA}>{cabecalho}<Esqueleto /></div>;
+    return <div className={INVOLUCRO}>{cabecalho}<Esqueleto /></div>;
   }
   const verRede = isAdmin && (searchParams.get("visao") === "rede" || !unidade);
   const abrirUnidade = (f) => {
@@ -145,7 +220,7 @@ export default function CardapioDigital() {
   };
   if (verRede) {
     return (
-      <div className={PAGINA}>
+      <div className={INVOLUCRO}>
         {cabecalho}
         <AdesaoRede franquias={franquias} onAbrir={abrirUnidade} />
         <FreteConsumoCard modo="rede" franchiseId={(franquias || [])[0]?.evolution_instance_id} />
@@ -154,7 +229,7 @@ export default function CardapioDigital() {
   }
   if (!unidade) {
     return (
-      <div className={PAGINA}>
+      <div className={INVOLUCRO}>
         {cabecalho}
         <FranchisePicker franchises={getAvailableFranchises(franquias, user)} title="Cardápio de qual unidade?" />
       </div>
@@ -194,7 +269,9 @@ export default function CardapioDigital() {
   // tocou em ligar com item vermelho (não foi ao servidor): conta o que faltava
   const recusado = (ids) => registrarEvento("cardapio_ligar_recusado", { detalhe: ids.join(",") || "?", semClarity: true });
   const ligar = (v) => configurar("ativo", { ativo: v }, () => {
-    toast.success(v ? "Cardápio ligado." : "Cardápio em pausa. O robô para de mandar o link.");
+    if (v) toast.success("Cardápio ligado.");
+    // 4 desligados em 30 dias, 3 religados logo depois: o aviso traz a volta
+    else toast.success("Cardápio em pausa. O robô para de mandar o link.", { duration: 10000, action: { label: "Ligar de novo", onClick: () => ligar(true) } });
     registrarEvento(v ? "cardapio_ligado" : "cardapio_desligado");
   });
   const marcarBio = () => configurar("bio", { link_bio: true }, () => {
@@ -252,8 +329,38 @@ export default function CardapioDigital() {
     setSearchParams(q, { replace: true });
   };
 
+  const pausa = pausaDeAgora(painel, hoje);
+  const especiais = especiaisDaSemana(painel?.horario_especial, hoje);
+  const entregaPausada = pausa.pausada && <EntregaPausada texto={pausa.texto} salvando={salvando === "pausa"} onPausar={pausarEntrega} />;
+  if (promoAberta) {
+    return (
+      <div className={`${INVOLUCRO} !pb-28`}>
+        <PageHeader voltar={{ onClick: fecharPromo, label: "Cardápio digital" }} titulo={/^\d$/.test(promo) || (promo === "livre" && (painel.promocao_texto || painel.promocao_cliente)) ? "Editar promoção" : "Nova promoção"}
+          subtitulo="Vale no cardápio e no robô." situacao={isAdmin ? `Unidade: ${String(unidade.name || unidade.city || "").replace(/^Maxi Massas\s+/i, "")}` : undefined} />
+        <PromocaoForm key={`${evo}-${promo}`} painel={painel} hojeISO={hoje} aberto={promo} salvando={salvando === "promocao"} onSalvar={salvarPromocao} onSalvarLivre={salvarPromoLivre}
+          inicial={rascunho.current?.evo === evo && rascunho.current?.promo === promo ? rascunho.current.dados : null} onLargou={(dados) => largouSemSalvar(evo, promo, dados)} onFechar={fecharPromo} />
+      </div>
+    );
+  }
+  const promocoes = painel && (
+    <PromocoesLista painel={painel} hojeISO={hoje} salvando={salvando === "promocao"} onAbrir={(valor) => abrirPromo(valor)} onEncerrar={encerrarPromocao} />
+  );
+  const entregaECupom = painel && (
+    <>
+      {!pausa.pausada && <EntregaHojeCard painel={painel} salvando={salvando === "pausa"} onPausar={pausarEntrega} />}
+      <CupomForm painel={painel} hojeISO={hoje} salvando={salvando === "cupom"} onSalvar={salvarCupom} />
+    </>
+  );
+  // horário, entrega, frete e pagamento moram no Meu robô: uma linha leva até lá (com o dia especial desta semana à vista)
+  const atalhoMeuRobo = (
+    <div className={LISTA}>
+      <AvisoLinha tom="neutro" icone="schedule" titulo="Horários, frete e pagamento"
+        detalhe={especiais.length ? especiais.join(" · ") : "Ficam no Meu robô e valem aqui também."} to={linkMeuRobo()} />
+    </div>
+  );
+
   return (
-    <div className={`${PAGINA} pb-24 md:pb-6`}>
+    <div className={INVOLUCRO}>
       {cabecalho}
 
       {painelQ.isLoading ? (
@@ -262,40 +369,46 @@ export default function CardapioDigital() {
         <ErrorState cartao texto="Confira a internet e tente de novo." onTentarNovamente={() => painelQ.refetch()} />
       ) : primeiroUso ? (
         <>
+          {entregaPausada}
           <PrimeiroUsoCard painel={painel} ligando={salvando === "ativo"} onLigar={ligar} onRecusado={recusado}
             onUsarRobo={usarRobo} salvandoRobo={salvando === "whatsapp"} />
           {/* junção 10/11: pausa e promoção valem também para o robô, então aparecem antes de ligar */}
-          <EntregaHojeCard painel={painel} hojeISO={hoje} salvando={salvando === "pausa"} onPausar={pausarEntrega} />
-          <PromocaoForm painel={painel} hojeISO={hoje} salvando={salvando === "promocao"} onSalvar={salvarPromocao}
-            onSalvarLivre={salvarPromoLivre} onEncerrar={encerrarPromocao} secaoRef={promoRef} />
-          <CupomForm painel={painel} hojeISO={hoje} salvando={salvando === "cupom"} onSalvar={salvarCupom} />
+          <div className={GRADE}>
+            {promocoes}
+            <div className={PILHA}>
+              {entregaECupom}
+              {atalhoMeuRobo}
+            </div>
+          </div>
         </>
       ) : (
         <>
-          <LinkCard painel={painel} ligando={salvando === "ativo"} onLigar={ligar} onRecusado={recusado}
-            onUsarRobo={usarRobo} salvandoRobo={salvando === "whatsapp"} />
-          <EntregaHojeCard painel={painel} hojeISO={hoje} salvando={salvando === "pausa"} onPausar={pausarEntrega} />
-          <PendenciasCard itens={itensPendentes} nomeUnidade={painel.nome} onBio={marcarBio} marcandoBio={salvando === "bio"}
-            onIrPromocao={() => promoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} />
-          <ResultadoCards dias={dias} onDias={mudarDias} resultado={resultadoQ.data} carregando={resultadoQ.isLoading}
-            erro={resultadoQ.isError} onTentar={() => resultadoQ.refetch()} />
-          <FreteConsumoCard franchiseId={evo} />
-          <PromocaoForm painel={painel} hojeISO={hoje} salvando={salvando === "promocao"} onSalvar={salvarPromocao}
-            onSalvarLivre={salvarPromoLivre} onEncerrar={encerrarPromocao} secaoRef={promoRef} />
-          <CupomForm painel={painel} hojeISO={hoje} salvando={salvando === "cupom"} onSalvar={salvarCupom} />
-          <ProdutosLista produtos={painel.produtos} salvandoIds={salvandoIds} onMostrar={mostrar} secaoRef={produtosRef} />
+          {entregaPausada}
+          {feriadoAberto && (
+            <InicioFeriado evoId={evo} config={feriadoQ.data} className="" onMudou={() => { feriadoQ.refetch(); painelQ.refetch(); }} />
+          )}
+          <div className={GRADE}>
+            <div className={PILHA}>
+              <LinkCard painel={painel} emDia={!itensPendentes.length && !feriadoAberto && !pausa.pausada} ligando={salvando === "ativo"} onLigar={ligar} onRecusado={recusado}
+                onUsarRobo={usarRobo} salvandoRobo={salvando === "whatsapp"} />
+              <PendenciasCard itens={itensPendentes} nomeUnidade={painel.nome} onBio={marcarBio} marcandoBio={salvando === "bio"}
+                onPromocao={(indice) => abrirPromo(indice === null ? "livre" : String(indice))} />
+              {promocoes}
+            </div>
+            <div className={PILHA}>
+              <ResultadoCards dias={dias} onDias={mudarDias} resultado={resultadoQ.data} carregando={resultadoQ.isLoading}
+                erro={resultadoQ.isError} onTentar={() => resultadoQ.refetch()} />
+              {entregaECupom}
+              {atalhoMeuRobo}
+            </div>
+          </div>
+          <ProdutosLista produtos={painel.produtos} salvandoIds={salvandoIds} onMostrar={mostrar} />
+          {/* só a equipe olha a cota do Google; a franqueada via o número sem nada para fazer com ele */}
+          {isAdmin && <FreteConsumoCard franchiseId={evo} />}
         </>
       )}
 
-      {isAdmin && (
-        <p className="text-sm">
-          <Link to="/CardapioDigital?visao=rede" className={LINK_ACAO}>Ver a adesão da rede →</Link>
-        </p>
-      )}
-      <p className="border-t border-surface-line pt-4 text-sm text-ink-3">
-        Horários, entrega, prazo, frete e pagamento ficam no Meu robô e valem para o robô e para o cardápio.{" "}
-        <Link to={linkMeuRobo()} className={LINK_ACAO}>Abrir o Meu robô →</Link>
-      </p>
+      {isAdmin && <Link to="/CardapioDigital?visao=rede" className={LINK_ACAO}>Ver a adesão da rede</Link>}
     </div>
   );
 }

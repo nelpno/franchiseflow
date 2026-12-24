@@ -1,130 +1,126 @@
-// Bloco 5: produtos no cardápio (ESPEC § 4.7). Ajuste raro: esconder o que não quer vender online.
-// Preço e estoque vêm do Estoque (nada digitado duas vezes). Celular: cartão de até 3 linhas (T9); desktop: grade (T2).
+// Produtos no cardápio (ESPEC § 4.7). Ajuste raro: esconder o que não quer vender online. Preço e estoque vêm do Estoque
+// (nada digitado duas vezes). 24/12/2026: bloco fechado com as contagens à vista; aberto, a lista inteira com busca (saiu o
+// passo "Ver a lista inteira"). Abre sozinho por ?bloco=produtos e por ?produtos=<filtro> (links do Gerar cardápio).
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { BTN_SECUNDARIO, CABECALHO_LISTA, CHIP, CHIP_ATIVO, CHIP_INATIVO, H2, LINK_ACAO, LISTA } from "@/components/shared/adminUi";
-import { formatBRL } from "@/lib/formatters";
+import Bloco from "@/components/vendedor/Bloco";
+import { DICA, ENTRADA } from "@/components/vendedor/campos";
+import { CHIP, CHIP_ATIVO, CHIP_INATIVO, LINK_ACAO } from "@/components/shared/adminUi";
+import { formatBRL, nomeProduto } from "@/lib/formatters";
 import { FILTROS_PRODUTOS, ROTULO_SITUACAO, diasDesde, resumoZerados, situacaoProduto } from "@/lib/cardapioDigital";
-import Interruptor from "./Interruptor";
+import { BotaoChave } from "./Interruptor";
 
-const TOM_SITUACAO = {
-  no_cardapio: "bg-ok-soft text-ok-ink",
-  acabou: "bg-warn-soft text-warn-ink",
-  escondido: "bg-surface-2 text-ink-3",
-  fora: "bg-surface-2 text-ink-3",
-};
-const GRADE = "md:grid md:grid-cols-[minmax(0,3fr)_7rem_minmax(0,2fr)_8rem] md:items-center md:gap-4";
+const semAcento = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+// "no cardápio" é o normal: só o que foge dele ganha etiqueta
+const TOM_SITUACAO = { acabou: "text-warn-ink", escondido: "text-ink-3", fora: "text-ink-3" };
 
 function Situacao({ p, s }) {
+  if (s === "no_cardapio") return null;
   const dias = s === "fora" ? diasDesde(p.zerado_desde) : null;
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-2">
-      <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${TOM_SITUACAO[s]}`}>{ROTULO_SITUACAO[s]}</span>
-      {dias != null && <span className="whitespace-nowrap text-xs text-ink-3">zerado há {dias} dias</span>}
-    </span>
-  );
+  return <span className={`font-semibold ${TOM_SITUACAO[s]}`}>{" · "}{dias != null ? `Em falta há ${dias} dias` : ROTULO_SITUACAO[s]}</span>;
 }
 
-export default function ProdutosLista({ produtos, salvandoIds, onMostrar, secaoRef }) {
+const CABECALHO = "flex items-center justify-between gap-3 bg-surface-2 px-4 py-2 text-xs font-semibold text-ink-3 sm:px-5";
+
+export default function ProdutosLista({ produtos, salvandoIds, onMostrar }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const daUrl = searchParams.get("produtos");
+  const urlValida = FILTROS_PRODUTOS.some((f) => f.id === daUrl);
+  const [aberto, setAberto] = useState(urlValida || searchParams.get("bloco") === "produtos");
   const [confirmarLimpeza, setConfirmarLimpeza] = useState(false);
   const [busca, setBusca] = useState("");
-  const [abrirTodos, setAbrirTodos] = useState(false);
   const lista = useMemo(() => (produtos || []).map((p) => ({ p, s: situacaoProduto(p) })), [produtos]);
   const contagem = useMemo(() => Object.fromEntries(FILTROS_PRODUTOS.map((f) => [f.id, lista.filter((x) => f.teste(x.s)).length])), [lista]);
-  // abre no trabalho dela: "Em falta" quando houver; senão "Todos" (a URL manda, se tiver ?produtos=)
-  const daUrl = searchParams.get("produtos");
-  const filtroId = FILTROS_PRODUTOS.some((f) => f.id === daUrl) ? daUrl : contagem["em-falta"] > 0 ? "em-falta" : "todos";
+  const filtroId = urlValida ? daUrl : "todos";
   const filtro = FILTROS_PRODUTOS.find((f) => f.id === filtroId);
-  const q = busca.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  const doFiltro = lista.filter((x) => filtro.teste(x.s) && (!q || x.p.produto.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q)));
-  // "Todos" (40+ linhas no celular) fica recolhido: busca ou "Ver a lista inteira"
-  const recolhido = filtroId === "todos" && !q && !abrirTodos;
-  const visiveis = recolhido ? [] : doFiltro;
+  const q = semAcento(busca.trim());
+  // a busca procura em tudo (quem digita o nome não sabe em qual filtro o produto está)
+  const visiveis = lista.filter((x) => (q ? semAcento(x.p.produto).includes(q) : filtro.teste(x.s)));
   const fora = resumoZerados(produtos).foraHaMais30;
 
   const escolherFiltro = (id) => {
     const u = new URLSearchParams(searchParams);
     u.set("produtos", id);
     setSearchParams(u, { replace: true });
+    setBusca("");
   };
 
-  return (
-    <section ref={secaoRef} className="scroll-mt-20 space-y-3" aria-labelledby="cardapio-produtos">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id="cardapio-produtos" className={H2}>Produtos no cardápio</h2>
-        <p className="text-sm text-ink-3">Preço e estoque vêm do Estoque. Esconder tira só do cardápio: o robô continua vendendo o que tiver estoque.</p>
-      </div>
+  const resumo = [
+    contagem["em-falta"] > 0 && `${contagem["em-falta"]} em falta`,
+    contagem.escondidos > 0 && `${contagem.escondidos} ${contagem.escondidos === 1 ? "escondido" : "escondidos"}`,
+  ].filter(Boolean).join(" · ") || "Todos com estoque";
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Filtrar produtos">
+  return (
+    <Bloco id="produtos" prefixo="bloco" icone="inventory_2" titulo={`${contagem.todos} ${contagem.todos === 1 ? "produto" : "produtos"} no cardápio`} resumo={resumo}
+      aberto={aberto} onAlternar={() => setAberto((v) => !v)}>
+      <p className="text-sm leading-relaxed text-ink-2">Desligue o que não quer vender pelo link. O robô continua vendendo o que tiver estoque.</p>
+
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+        <label className="sr-only" htmlFor="busca-produto-cardapio">Buscar produto</label>
+        <input id="busca-produto-cardapio" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto" className={`${ENTRADA} xl:max-w-xs`} />
+        <div className="flex gap-2" role="group" aria-label="Filtrar produtos">
           {FILTROS_PRODUTOS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={filtroId === f.id} onClick={() => escolherFiltro(f.id)}
-              className={`${CHIP} ${filtroId === f.id ? CHIP_ATIVO : CHIP_INATIVO}`}>
-              {f.rotulo} · {contagem[f.id]}
+            <button key={f.id} type="button" aria-pressed={!q && filtroId === f.id} onClick={() => escolherFiltro(f.id)}
+              className={`${CHIP} flex-1 justify-center !px-2 sm:flex-none sm:!px-3.5 ${!q && filtroId === f.id ? CHIP_ATIVO : CHIP_INATIVO}`}>
+              {f.rotulo} {contagem[f.id]}
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="-mx-4 border-y border-surface-line sm:-mx-5">
+        <div className="grid xl:grid-cols-2" aria-hidden="true">
+          <p className={CABECALHO}><span>Produto</span><span>Mostrar</span></p>
+          <p className={`${CABECALHO} hidden border-l border-surface-line xl:flex`}><span>Produto</span><span>Mostrar</span></p>
+        </div>
+        <ul className="grid xl:grid-cols-2">
+          {visiveis.map(({ p, s }) => {
+            const ligado = p.visivel !== false;
+            return (
+              <li key={p.id} className="flex min-w-0 items-center gap-3 border-t border-surface-line px-4 py-2 sm:px-5 xl:even:border-l">
+                <div className="min-w-0 flex-1">
+                  <p className={`text-sm font-semibold leading-snug ${ligado ? "text-ink" : "text-ink-3"}`}>{nomeProduto(p.produto)}</p>
+                  <p className="mt-0.5 text-sm leading-snug text-ink-2">
+                    <span className="tabular-nums">{formatBRL(p.preco)}</span><Situacao p={p} s={s} />
+                  </p>
+                </div>
+                <label className={`-mr-1 inline-flex min-h-11 shrink-0 items-center px-1 ${salvandoIds.has(p.id) ? "opacity-60" : "cursor-pointer"}`}>
+                  <BotaoChave checked={ligado} disabled={salvandoIds.has(p.id)} onCheckedChange={(v) => onMostrar([p.id], v)} ariaLabel={`Mostrar ${p.produto} no cardápio`} />
+                </label>
+              </li>
+            );
+          })}
+          {!visiveis.length && (
+            <li className="border-t border-surface-line px-4 py-6 text-sm text-ink-3 sm:px-5 xl:col-span-2">
+              {q ? "Nenhum produto com esse nome." : filtroId === "em-falta" ? "Nada em falta." : filtroId === "escondidos" ? "Nada escondido." : "Nenhum produto com preço no Estoque."}
+            </li>
+          )}
+        </ul>
+      </div>
+
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p className={DICA}>
+          Nome, preço e quantidade mudam no Estoque. As fotos de massas e molhos vêm da Maxi.{" "}
+          <Link to="/Gestao?tab=estoque" className={`${LINK_ACAO} min-h-0 text-xs`}>Abrir o Estoque</Link>
+        </p>
         {fora.length > 0 && (
-          <button type="button" className={`${BTN_SECUNDARIO} min-h-11 md:ml-auto`} onClick={() => setConfirmarLimpeza(true)}>
-            Esconder os zerados há mais de 30 dias
+          <button type="button" className={`${LINK_ACAO} min-h-11 shrink-0 self-start`} onClick={() => setConfirmarLimpeza(true)}>
+            {fora.length === 1 ? "Esconder 1 produto parado" : `Esconder ${fora.length} produtos parados`}
           </button>
         )}
       </div>
-
-      {filtroId === "todos" && (
-        <div>
-          <label className="sr-only" htmlFor="busca-produto-cardapio">Buscar produto</label>
-          <input id="busca-produto-cardapio" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto"
-            className="h-11 w-full rounded-xl border border-surface-line bg-white px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 sm:w-72" />
-        </div>
-      )}
-
-      {recolhido ? (
-        <button type="button" className={`${BTN_SECUNDARIO} min-h-11 w-full sm:w-auto`} onClick={() => setAbrirTodos(true)}>
-          Ver a lista inteira ({contagem.todos})
-        </button>
-      ) : (
-      <div className={LISTA}>
-        <div className={`hidden ${GRADE} ${CABECALHO_LISTA}`} aria-hidden="true">
-          <span>Produto</span><span className="text-right">Preço</span><span>Situação</span><span className="text-right">Mostrar</span>
-        </div>
-        <ul>
-          {visiveis.map(({ p, s }) => (
-            <li key={p.id} className={`flex items-center gap-3 border-t border-surface-line px-4 py-3 first:border-t-0 md:first:border-t md:px-5 ${GRADE}`}>
-              <div className="min-w-0 flex-1 md:contents">
-                <p className="font-semibold text-ink md:min-w-0">{p.produto}</p>
-                <p className="text-sm tabular-nums text-ink-2 md:text-right">{formatBRL(p.preco)}</p>
-                <div className="mt-1 md:mt-0"><Situacao p={p} s={s} /></div>
-              </div>
-              <div className="shrink-0 md:flex md:justify-end">
-                <Interruptor checked={p.visivel !== false} disabled={salvandoIds.has(p.id)}
-                  onCheckedChange={(v) => onMostrar([p.id], v)} rotulo={<span className="sr-only md:not-sr-only">{p.visivel !== false ? "Sim" : "Não"}</span>}
-                  ariaLabel={`Mostrar ${p.produto} no cardápio`} />
-              </div>
-            </li>
-          ))}
-          {!visiveis.length && <li className="px-5 py-6 text-sm text-ink-3">{q ? "Nenhum produto com esse nome." : "Nenhum produto neste filtro."}</li>}
-        </ul>
-      </div>
-      )}
-
-      <p className="text-sm text-ink-3">
-        Fotos de massas e molhos vêm da rede; os outros produtos aparecem sem foto.{" "}
-        <Link to="/Gestao?tab=estoque" className={LINK_ACAO}>Nome e preço se editam no Estoque →</Link>
-      </p>
 
       <AlertDialog open={confirmarLimpeza} onOpenChange={setConfirmarLimpeza}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Esconder {fora.length} {fora.length === 1 ? "produto" : "produtos"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Zerados há mais de 30 dias: {fora.map((x) => x.produto).join(", ")}. Eles já não aparecem para o cliente; escondidos, não voltam
-              sozinhos quando você repor. Para mostrar de novo, é só ligar o “Mostrar”.
+              Em falta há mais de 30 dias: {fora.map((x) => x.produto).join(", ")}. O cliente já não vê. Escondidos, eles não voltam
+              sozinhos quando você repor: para mostrar de novo, ligue a chave do produto.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -133,6 +129,6 @@ export default function ProdutosLista({ produtos, salvandoIds, onMostrar, secaoR
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </Bloco>
   );
 }

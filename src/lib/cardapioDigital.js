@@ -102,7 +102,7 @@ function diasEntre(deISO, ateISO) {
   return Math.round((new Date(`${ateISO}T12:00:00Z`) - new Date(`${deISO}T12:00:00Z`)) / DIA_MS);
 }
 
-/** Horários especiais desta semana (hoje..+6), um texto por dia. */
+/** Dias fechados e horários especiais desta semana (hoje..+6), um texto curto por dia (linha "Horários" do pé da tela). */
 export function especiaisDaSemana(lista, hojeISO) {
   const fim = somaDias(hojeISO, 6);
   const porDia = new Map();
@@ -118,10 +118,8 @@ export function especiaisDaSemana(lista, hojeISO) {
   }
   return [...porDia.values()].sort((a, b) => a.de.localeCompare(b.de)).map((d) => {
     const quando = d.de === d.ate ? ddmm(d.de) : `${ddmm(d.de)} a ${ddmm(d.ate)}`;
-    const vale = d.vale.size === 2 ? "entrega e retirada" : [...d.vale][0];
-    return d.fechado
-      ? `Fechado em ${quando} (${vale}): o cardápio não oferece esse dia.`
-      : `Horário especial de ${quando} vale para ${vale}.`;
+    const so = d.vale.size === 2 ? "" : ` (só ${[...d.vale][0]})`;
+    return `${d.fechado ? "Fechado" : "Horário especial"} em ${quando}${so}`;
   });
 }
 
@@ -140,9 +138,29 @@ export function vencimentoPromocao(regra, texto, hojeISO) {
   return { iso, dias: diasEntre(hojeISO, iso), ddmm: ddmm(iso) };
 }
 
+// Promoção com a data no nome e sem "vale até" fica no ar até alguém encerrar (24/12/2026: 7 com "Natal" no nome, sem data).
+// O aviso começa no dia seguinte à data e vale até o fim de fevereiro.
+const OCASIOES = [
+  { re: /natal/i, nome: "O Natal", desde: "12-26" },
+  { re: /ano\s*novo|r[eé]veillon|virada|fi(m|nal) (de|do) ano/i, nome: "A virada", desde: "01-02" },
+  { re: /black/i, nome: "A Black Friday", desde: "12-01" },
+];
+/** "O Natal" quando o nome da promoção cita uma data que já passou e ela não tem "vale até"; senão null. */
+export function ocasiaoPassada(regra, hojeISO) {
+  if (!regra || regra.vale_ate) return null;
+  const md = String(hojeISO || "").slice(5);
+  const o = OCASIOES.find((x) => x.re.test(String(regra.nome || "")));
+  if (!o || !md) return null;
+  const passou = o.desde.startsWith("12") ? md >= o.desde || md < "03-01" : md >= o.desde && md < "03-01";
+  return passou ? o.nome : null;
+}
+
+const emLista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : l[0] || "");
+
 /**
- * O que trava a venda AGORA (bloco 2), na ordem do efeito. Cada item: {id, texto, destaque?, tom, acao}.
- * acao.tipo: "rota" (to), "whatsapp" (link de pedir à Maxi), "bio" (botão "Já coloquei"), "promocao" (rola ao bloco 4).
+ * O que trava a venda AGORA, na ordem do efeito. Cada item vira uma linha do quadro "Antes de divulgar":
+ * {id, tom ("urgente" | "atencao" | "maxi"), titulo, detalhe, acao}.
+ * acao.tipo: "rota" (to), "whatsapp" (link de pedir à Maxi), "bio" (botão "Já coloquei"), "promocao" (abre a edição da promoção `indice`).
  */
 export function pendencias(painel, { hojeISO, agora = new Date() } = {}) {
   if (!painel) return [];
@@ -152,25 +170,21 @@ export function pendencias(painel, { hojeISO, agora = new Date() } = {}) {
   if (travas) {
     // desligado, as travas já aparecem no quadro de ligar (LinkCard/PrimeiroUso): aqui só com o cardápio no ar
     if (!painel.ativo) travas.length = 0;
-    for (const t of travas) out.push({ id: t.id, tom: "err", destaque: `${t.titulo}:`, texto: t.motivo, acao: t.acao });
+    for (const t of travas) out.push({ id: t.id, tom: "urgente", titulo: t.titulo, detalhe: t.motivo, acao: t.acao });
   } else if (!painel.tem_whatsapp) {
-    out.push({ id: "whatsapp", tom: "err", destaque: "Sem WhatsApp público cadastrado:", texto: "o cardápio não tem para onde mandar o pedido.",
-      acao: { tipo: "whatsapp", rotulo: "Pedir cadastro à Maxi →" } });
+    out.push({ id: "whatsapp", tom: "urgente", titulo: "Falta o WhatsApp da unidade", detalhe: "O cardápio não tem para onde mandar o pedido.",
+      acao: { tipo: "whatsapp", rotulo: "Chamar a Maxi" } });
   }
   const z = resumoZerados(painel.produtos, agora);
   if (z.acabou > 0) {
-    const fam = z.familiasZeradas.length
-      ? ` ${z.familiasZeradas.length === 1 ? `${z.familiasZeradas[0]} inteiro está em falta.` : `${z.familiasZeradas.slice(0, -1).join(", ")} e ${z.familiasZeradas.at(-1)} estão inteiros em falta.`}`
-      : "";
-    out.push({ id: "zerados", tom: z.pct >= 0.4 ? "err" : "warn",
-      destaque: `${z.acabou} de ${z.aparecem} ${z.aparecem === 1 ? "produto do cardápio está" : "produtos do cardápio estão"} em falta.`, texto: fam.trim(),
-      acao: { tipo: "rota", rotulo: "Atualizar estoque →", to: "/Gestao?tab=estoque&nivel=zerado" } });
-  }
-  for (const t of especiaisDaSemana(painel.horario_especial, hojeISO)) {
-    out.push({ id: `especial-${t}`, tom: "info", texto: t, acao: { tipo: "rota", rotulo: "Ver no Meu robô →", to: linkMeuRobo(2, "horario-especial") } });
+    out.push({ id: "zerados", tom: z.pct >= 0.4 ? "urgente" : "atencao", titulo: `${z.acabou} de ${z.aparecem} produtos em falta`,
+      detalhe: z.familiasZeradas.length
+        ? `Nada de ${emLista(z.familiasZeradas.map((f) => f.toLowerCase()))} para vender agora.`
+        : "O cliente vê “Em falta” e não consegue pedir.",
+      acao: { tipo: "rota", rotulo: "Estoque", to: "/Gestao?tab=estoque&nivel=zerado" } });
   }
   if (painel.ativo && !painel.link_bio_em) {
-    out.push({ id: "bio", tom: "warn", destaque: "Link na bio?", texto: "Coloque o link na bio do Instagram e no perfil do Google.",
+    out.push({ id: "bio", tom: "maxi", titulo: "Link na bio do Instagram", detalhe: "Vale pôr também no perfil do Google.",
       acao: { tipo: "bio", rotulo: "Já coloquei" } });
   }
   // 12/11: até 3 promoções; com uma só o aviso é o de sempre, com várias cada uma que vence em até 3 dias ganha o seu (com o nome)
@@ -179,19 +193,22 @@ export function pendencias(painel, { hojeISO, agora = new Date() } = {}) {
     ? regras.map((r, i) => ({ r, i, v: vencimentoPromocao(r, null, hojeISO) }))
     : [{ r: null, i: 0, v: vencimentoPromocao(null, painel.promocao_texto, hojeISO) }];
   for (const { r, i, v } of venc) {
+    const qual = r ? `“${String(r.nome || "").trim()}”` : "Sua promoção";
+    const acao = { tipo: "promocao", rotulo: "Editar", indice: r ? i : null };
     if (v && v.dias >= 0 && v.dias <= 3) {
       const quando = v.dias === 0 ? "hoje" : v.dias === 1 ? "amanhã" : `em ${v.dias} dias`;
-      out.push({ id: regras.length > 1 ? `promo-vence-${i}` : "promo-vence", tom: "warn",
-        texto: regras.length > 1 ? `Promoção “${String(r.nome || "").trim()}” vence ${quando} (${v.ddmm}).` : `Promoção vence ${quando} (${v.ddmm}).`,
-        acao: { tipo: "promocao", rotulo: "Editar promoção →" } });
+      out.push({ id: regras.length > 1 ? `promo-vence-${i}` : "promo-vence", tom: "atencao", titulo: `${qual} vence ${quando}`,
+        detalhe: `Vale até ${v.ddmm}. Quer continuar? Mude a data.`, acao });
     }
+    const passou = ocasiaoPassada(r, hojeISO);
+    if (passou) out.push({ id: `promo-passou-${i}`, tom: "atencao", titulo: `${qual} continua no ar`, detalhe: `${passou} já passou. Mude o nome ou encerre.`, acao });
   }
   return out;
 }
 
 // ---------- Checklist de ligar (10f, rede aberta): a regra é do banco (cardapio_checklist); aqui só o botão de cada item ----------
 // Cada item do servidor: {id, nivel: "trava"|"aviso", ok, titulo, motivo}. Trava aberta = vermelho e o servidor recusa ligar;
-// aviso = amarelo, não trava. A tela só decide para onde o "Arrumar →" leva.
+// aviso = amarelo, não trava. A tela só decide para onde o "Arrumar" leva.
 const MEU_ROBO = "/FranchiseSettings";
 // Junção Meu robô × Cardápio (10/11/2026): o atalho abre a etapa E rola até o cartão (bloco = id "mr-<bloco>" no Meu robô);
 // de=cardapio mostra "Voltar ao Cardápio digital" lá. Sem etapa = o topo (conexão do robô).
@@ -202,12 +219,12 @@ export function linkMeuRobo(etapa, bloco) {
   q.set("de", "cardapio");
   return `${MEU_ROBO}?${q.toString()}`;
 }
-const ARRUMAR = "Arrumar no Meu robô →";
+const ARRUMAR = "Arrumar";
 export const ACAO_CHECKLIST = {
   // 10n: a trava é "nenhum número recebe o pedido" (robô desconectado e sem WhatsApp público): conectar o robô resolve
-  whatsapp: { tipo: "rota", rotulo: "Conectar o robô →", to: linkMeuRobo() },
-  chave: { tipo: "whatsapp", rotulo: "Falar com a Maxi →", mensagem: "o cardápio está pausado pela Maxi" },
-  unidade: { tipo: "whatsapp", rotulo: "Falar com a Maxi →", mensagem: "a unidade não aparece como ativa" },
+  whatsapp: { tipo: "rota", rotulo: "Conectar", to: linkMeuRobo() },
+  chave: { tipo: "whatsapp", rotulo: "Chamar a Maxi", mensagem: "o cardápio está pausado pela Maxi" },
+  unidade: { tipo: "whatsapp", rotulo: "Chamar a Maxi", mensagem: "a unidade não aparece como ativa" },
   modalidade: { tipo: "rota", rotulo: ARRUMAR, to: linkMeuRobo(2) },
   horario_entrega: { tipo: "rota", rotulo: ARRUMAR, to: linkMeuRobo(2, "entrega") },
   horario_retirada: { tipo: "rota", rotulo: ARRUMAR, to: linkMeuRobo(2, "retirada") },
@@ -216,13 +233,13 @@ export const ACAO_CHECKLIST = {
   pagamento_entrega: { tipo: "rota", rotulo: ARRUMAR, to: linkMeuRobo(3) },
   pagamento_retirada: { tipo: "rota", rotulo: ARRUMAR, to: linkMeuRobo(3) },
   endereco: { tipo: "rota", rotulo: ARRUMAR, to: linkMeuRobo(1) },
-  produtos: { tipo: "rota", rotulo: "Atualizar estoque →", to: "/Gestao?tab=estoque" },
-  em_falta: { tipo: "rota", rotulo: "Atualizar estoque →", to: "/Gestao?tab=estoque&nivel=zerado" },
-  robo: { tipo: "rota", rotulo: "Ver o robô →", to: linkMeuRobo() },
+  produtos: { tipo: "rota", rotulo: "Estoque", to: "/Gestao?tab=estoque" },
+  em_falta: { tipo: "rota", rotulo: "Estoque", to: "/Gestao?tab=estoque&nivel=zerado" },
+  robo: { tipo: "rota", rotulo: "Ver", to: linkMeuRobo() },
   // 10l
   raio_faixas: { tipo: "rota", rotulo: ARRUMAR, to: linkMeuRobo(2, "entrega") },
-  feriado: { tipo: "rota", rotulo: "Marcar no Meu robô →", to: linkMeuRobo(2, "horario-especial") },
-  pedido_celular: { tipo: "rota", rotulo: "Ver o robô →", to: linkMeuRobo() },
+  feriado: { tipo: "rota", rotulo: "Marcar", to: linkMeuRobo(2, "horario-especial") },
+  pedido_celular: { tipo: "rota", rotulo: "Conectar", to: linkMeuRobo() },
 };
 const ORDEM_ESTADO = { trava: 0, aviso: 1, ok: 2 };
 
@@ -256,13 +273,12 @@ export function telefoneBR(n) {
   return d;
 }
 
-/** Para onde vai o pedido do cardápio (10l, cardapio_painel.pedido_destino): a frase da tela. */
+/** Para onde vai o pedido do cardápio (10l, cardapio_painel.pedido_destino): a frase e o número (à parte, para não quebrar no meio). "warn" = o robô não vê o pedido. */
 export function frasePedidoDestino(painel) {
   const tel = telefoneBR(painel?.whatsapp_pedido);
   if (!tel) return null;
-  if (painel?.pedido_destino === "robo") return { tom: "ok", texto: `Os pedidos do cardápio chegam no WhatsApp do robô (${tel}).` };
-  if (painel?.pedido_destino === "pessoal") return { tom: "warn", texto: `Os pedidos do cardápio chegam no seu celular (${tel}): o robô não vê. Reconecte o robô para ele atender.` };
-  return { tom: "ok", texto: `Os pedidos do cardápio chegam no WhatsApp da unidade (${tel}).` };
+  if (painel?.pedido_destino === "pessoal") return { tom: "warn", texto: "Os pedidos chegam no seu celular", tel, detalhe: "O robô não vê esses pedidos. Conecte para ele atender." };
+  return { tom: "ok", texto: `Os pedidos chegam no WhatsApp ${painel?.pedido_destino === "robo" ? "do robô" : "da unidade"}`, tel };
 }
 
 // Texto da promoção para o cliente (10l): até 160 letras. A sugestão sai do texto do Meu robô, sem as frases de instrução
@@ -365,10 +381,9 @@ export function situacaoPausa(pausaAte, hojeISO, agoraMin) {
   const hora = `${Number(m[2])}h${m[3] === "00" ? "" : m[3]}`;
   return { pausada: true, texto: `Entrega pausada até as ${hora}. Volta sozinha.` };
 }
-// valida o campo "pausar até" (HH:MM, depois de agora, hoje); devolve a mensagem de erro ou ""
-export function erroPausaAte(hhmm, agoraMin) {
-  const m = String(hhmm || "").match(/^([01]\d|2[0-3]):([0-5]\d)$/);
-  if (!m) return "Escolha o horário em que a entrega volta.";
-  if (Number(m[1]) * 60 + Number(m[2]) <= agoraMin) return "Esse horário já passou. Escolha um horário mais tarde.";
-  return "";
+/** "Pausar por N horas" num toque (24/12/2026; antes era digitar o horário): HH:MM de 5 em 5 min, ou "hoje" se passar da meia-noite. */
+export function pausaPorHoras(horas, agoraMin) {
+  const m = Math.ceil((agoraMin + horas * 60) / 5) * 5;
+  if (m >= 24 * 60) return "hoje";
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
