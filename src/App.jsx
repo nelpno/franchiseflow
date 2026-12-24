@@ -7,6 +7,7 @@ import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from 'r
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { ligarTelemetria, registrarEvento, definirFranquiaTelemetria, telaDe } from '@/lib/telemetria';
+import { entradaDe } from '@/lib/menuApp';
 import Login from './pages/Login';
 import SetPassword from './pages/SetPassword';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -26,16 +27,6 @@ const ADMIN_ONLY_PAGES = new Set([
 // Páginas liberadas para o papel customer_success (+ admin/manager)
 const CS_PAGES = new Set(['CustomerSuccess', 'Unidades', 'Unidade', 'CanaisVenda']);
 const CS_ROLES = ['customer_success', 'admin', 'manager'];
-
-// Só o dono (admin): Progresso do CS avalia o trabalho do CS (as RPCs também exigem is_admin).
-const OWNER_ONLY_PAGES = new Set(['ProgressoCS']);
-
-function OwnerRoute({ children }) {
-  const { user, isLoading } = useAuth();
-  if (isLoading) return <PageFallback />;
-  if (!user || user.role !== 'admin') return <Navigate to="/Dashboard" replace />;
-  return children;
-}
 
 function AdminRoute({ children }) {
   const { user, isLoading } = useAuth();
@@ -66,6 +57,14 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   <Layout currentPageName={currentPageName}>{children}</Layout>
   : <>{children}</>;
 
+// "/" é a porta de entrada: quem acompanha as unidades (gerente e CS) cai no Mural; /Dashboard segue abrindo a Hoje.
+function Entrada({ children }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  const destino = entradaDe(user?.role, location);
+  return destino ? <Navigate to={destino} replace /> : children;
+}
+
 const AuthenticatedApp = () => {
   const location = useLocation();
   const { selectedFranchise } = useAuth();
@@ -78,12 +77,16 @@ const AuthenticatedApp = () => {
     <Suspense fallback={<PageFallback />}>
       <Routes>
         <Route path="/" element={
-          <LayoutWrapper currentPageName={mainPageKey}>
-            <PageErrorBoundary key={location.pathname}>
-              <MainPage />
-            </PageErrorBoundary>
-          </LayoutWrapper>
+          <Entrada>
+            <LayoutWrapper currentPageName={mainPageKey}>
+              <PageErrorBoundary key={location.pathname}>
+                <MainPage />
+              </PageErrorBoundary>
+            </LayoutWrapper>
+          </Entrada>
         } />
+        {/* Progresso do CS passou para dentro do Mural (24/12/2026): link antigo cai lá. */}
+        <Route path="/ProgressoCS" element={<Navigate to="/CustomerSuccess" replace />} />
         {Object.entries(Pages).map(([path, Page]) => {
           const pageElement = (
             <LayoutWrapper currentPageName={path}>
@@ -97,9 +100,7 @@ const AuthenticatedApp = () => {
               key={path}
               path={`/${path}`}
               element={
-                OWNER_ONLY_PAGES.has(path)
-                  ? <OwnerRoute>{pageElement}</OwnerRoute>
-                  : CS_PAGES.has(path)
+                CS_PAGES.has(path)
                   ? <CsRoute>{pageElement}</CsRoute>
                   : ADMIN_ONLY_PAGES.has(path)
                     ? <AdminRoute>{pageElement}</AdminRoute>

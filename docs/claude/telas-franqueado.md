@@ -49,7 +49,7 @@
 - Franqueado: `inviteFranchisee()` via webhook n8n (NÃO `resetPasswordForEmail` — email duplicado)
 - Staff: `staffInvite(email, role)` → webhook `/staff-invite`. Se user existe → atualiza role; se não → convite
 - Supabase 23505 (duplicate) = conta já existe em auth.users
-- **Gerenciar vínculo usuário↔franquia (admin) JÁ existe no app** ([Franchises.jsx](src/pages/Franchises.jsx), detalhe da franquia): **"Editar Permissões"** (dialog com switch por usuário; `handleSavePermissions` remove UUID+evo_id ao desmarcar, adiciona ao marcar) e **"Excluir usuário"**. `handleUnlinkUser` tira a franquia do array e, se o usuário ficar **órfão (0 franquias)**, **deleta a conta** via RPC `delete_user_complete`. `<FranchiseSelector>` ([Layout.jsx](src/Layout.jsx)) aparece no topo quando o franqueado tem 2+ franquias reais (troca na tela inicial, persiste em `localStorage`)
+- **Gerenciar vínculo usuário↔franquia (admin) JÁ existe no app** (cadastro da unidade em "Cadastro e convites", `src/components/franchises/`): **"Editar Permissões"** (dialog com switch por usuário; `PermissionsDialog` remove UUID+evo_id ao desmarcar, adiciona ao marcar) e **"Excluir usuário"**. `UnlinkUserDialog` tira a franquia do array e, se o usuário ficar **órfão (0 franquias)**, **deleta a conta** via RPC `delete_user_complete`. `<FranchiseSelector>` ([Layout.jsx](src/Layout.jsx)) aparece no topo quando o franqueado tem 2+ franquias reais (troca na tela inicial, persiste em `localStorage`)
 - **RPC `delete_user_complete(p_user_id uuid)`** (SECURITY DEFINER): guard `is_admin()` + não-self → deleta `notifications`/`audit_logs`/`franchise_notes` + `DELETE FROM auth.users` (cascadeia `profiles`). ⚠️ Chamada via MCP `execute_sql` (service_role, `auth.uid()` null) **falha no guard `is_admin()`** → pra deletar usuário por SQL direto, **replicar os 4 DELETEs do corpo**, não chamar a RPC. Deletar franqueado NÃO mexe no array dos outros (ex: co-titular da mesma unidade fica intacto)
 
 ### Marketing
@@ -63,8 +63,10 @@
 - Prévia com formulário alterado: o aviso de "sair da página" trava o `reload` do teste → registrar `page.on('dialog', d => d.accept())` antes da 1ª ação *(16/09/2026)*
 
 ### UX
-- Franqueado: sidebar 8 itens (Início, Vendas, Gestão, Meus Clientes, Marketing, Meu Vendedor, Tutoriais, "Primeiros passos" enquanto a trilha não é concluída) + bottom nav 5 slots (FAB Vender centro)
-- Admin: a sidebar mostra os itens `adminOnly` na sua seção. **`adminSidebarHidden` não é mais usado** — o único item que o tinha (`Acompanhamento`) foi REMOVIDO 03/07/2026. Financeiro É visível (seção "Gestão"). "Inteligência Bot" (29/05), "Relatórios" e "Acompanhamento" (03/07) foram REMOVIDAS — ver "Features Removidas"
+- **Menu (24/12/2026):** itens, ordem, barra de baixo, título de cada rota e a entrada por papel moram em `src/lib/menuApp.js` (teste `menuApp.test.mjs`); o `Layout.jsx` só desenha e não depende mais da chave `ui_v2`. Rota nova = item ou nome em `TITULOS` (o teste cobra).
+- Franqueada: grupos "Dia a dia", "Vender mais" e "Minha conta" ("Primeiros passos" no topo com a trilha ativa); barra Início · Vendas · Nova venda · Estoque · Mais. Guias, manual e Nonna usam os nomes dos itens: não renomear.
+- Equipe: admin abre na Hoje; `manager` e `customer_success` que abrem "/" caem no Mural (`entradaDe`). Vendas, Gestão, Meus Clientes, Cardápio digital e Primeiros passos saíram do menu (a rota segue por link direto). "Franqueados" virou "Cadastro e convites".
+- Nonna no cabeçalho: sem botão na Ajuda e, para a equipe, no Mural e na Ficha (lá há o Assessor); a gaveta fica montada (`semBotao`) e é uma só, por causa do evento `nonna:abrir`.
 - Manager: mesma visão admin mas SEM delete. Checagens: `role === "admin" || role === "manager"` visão, `role === "admin"` delete
 - Terminologia: "Estoque" (NÃO "Inventário"), "Valor Médio" (NÃO "Ticket Médio"), NÃO "Líquido"
 - Onboarding = trilha “Primeiros passos” (5 passos): ver as seções Fases 0-1 e Fase 2 acima. O que marca sozinho está em `onboardingJourney.js`; a régua do “Meu Vendedor” é `vendedorCompleteness.js`, compartilhada com o wizard (não existem mais `detectAutoItems`, `ONBOARDING_BLOCKS` nem blocos numerados).

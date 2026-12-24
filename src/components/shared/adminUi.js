@@ -5,7 +5,6 @@
 
 // P1 / P2 — invólucro da página (o fundo vem do Layout: a página não repinta bg-surface).
 export const PAGINA = "mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8";
-export const PAGINA_LARGA = "mx-auto max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8"; // só o Kanban do Mural
 
 // C2 / C3 / C4 — cabeçalho.
 export const H1 = "font-plus-jakarta text-2xl font-extrabold tracking-tight text-ink sm:text-3xl";

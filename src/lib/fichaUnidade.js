@@ -224,6 +224,10 @@ const ROTEIROS = {
     "O que mudou por aí: estoque, anúncio, robô, férias?",
     "Posso te ajudar em alguma coisa?",
   ],
+  nao_lanca: [
+    "As vendas estão sendo lançadas no app? A compra da fábrica está maior que a venda registrada.",
+    "Quer que eu te mostre como lançar as que ficaram para trás?",
+  ],
   sem_verba: [
     "Está tudo bem? Percebi que a verba {mes} ainda não entrou.",
     "Consigo te ajudar a fazer o PIX agora? O mínimo é R$ 200.",

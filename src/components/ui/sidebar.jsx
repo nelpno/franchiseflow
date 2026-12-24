@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { Sheet, SheetContent } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
@@ -161,13 +161,17 @@ const Sidebar = React.forwardRef((
         <SheetContent
           data-sidebar="sidebar"
           data-mobile="true"
-          className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground focus:outline-none [&>button]:hidden"
+          aria-describedby={undefined}
+          // O foco fica no painel: o automático pulava os links e acendia o botão Sair.
+          onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.focus() }}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE
             }
           }
           side={side}>
+          <SheetTitle className="sr-only">Menu</SheetTitle>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>)

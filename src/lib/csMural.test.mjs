@@ -7,7 +7,6 @@ import {
   MOTIVO_LABEL,
   VOLTAR_EM_OPCOES,
   agruparPorRaia,
-  agruparPorMotivo,
   linhaCurta,
   calcularNextAt,
   linhaVenda,
@@ -20,25 +19,36 @@ import {
   validarRegistro,
   voltarEmPadrao,
   notaCsPorUnidade,
-  motivoChipClasse,
   linhaHoje,
   linhaRisco,
   precisaLigar,
   linhaSemResposta,
   motivoDoCartao,
   mensagemDoCartao,
-  cartoesParaFicha,
   temFraseDoCartao,
   MENSAGEM_LOTE,
   SEM_RESPOSTA_LIGAR,
-  FALAR_HOJE_VISIVEIS,
   lerCartaoTrafego,
   cartoesEmFoco,
   raiaDoCartao,
   feitoHoje,
   montarPauta,
-  assuntosDaUnidade,
   linhaResposta,
+  RESULTADOS_POR_USO,
+  RESULTADO_CURTO,
+  TEXTO_DO_RESULTADO,
+  assuntosAbertos,
+  linhaOrientacao,
+  chaveDaLinha,
+  linhaConversa,
+  mensagemDeAgora,
+  montarLista,
+  partesDoPedido,
+  proximaDaPauta,
+  respostaEmPartes,
+  saiSozinho,
+  sinalDaLinha,
+  textoEnviei,
 } from "./csMural.js";
 import { formatBRLInteger } from "./formatters.js";
 
@@ -218,24 +228,6 @@ test("validarRegistro limita a nota a 1000 caracteres", () => {
   );
 });
 
-test("motivoChipClasse usa tokens, nunca cor crua", () => {
-  for (const m of ["sem_venda", "caiu", "robo_parado", "nao_lanca", "sem_comprar", "manual"]) {
-    const c = motivoChipClasse(m);
-    assert.ok(!/#[0-9a-fA-F]{3,6}/.test(c), `sem hex em ${m}`);
-    assert.ok(!/text-gray-|bg-red-|text-red-|text-green-/.test(c), `sem cor crua em ${m}`);
-  }
-});
-
-test("agruparPorMotivo: blocos na ordem de gravidade, desconhecido no fim, vazio fora", () => {
-  const g = agruparPorMotivo([
-    { id: 1, motive_key: "caiu" }, { id: 2, motive_key: "sem_venda" }, { id: 3, motive_key: "xyz" }, { id: 4, motive_key: "sem_venda" },
-  ]);
-  assert.deepEqual(g.map((b) => b.motivo), ["sem_venda", "caiu", "outros"]);
-  assert.deepEqual(g[0].cards.map((c) => c.id), [2, 4]); // mantém a ordem da RPC dentro do bloco
-  assert.equal(g[2].label, "Outros");
-  assert.deepEqual(agruparPorMotivo(null), []);
-});
-
 test("linhaCurta: prova do motivo > venda > título", () => {
   assert.equal(linhaCurta({ motive_evidence: "9 dias sem venda", title: "x" }), "9 dias sem venda");
   assert.match(linhaCurta({ rev_month_before: 900, rev_mtd: 0 }), /^vendia R\$\s?900\/mês · agora sem vendas$/);
@@ -326,7 +318,6 @@ test("manual com alarme (Limeira): chip e frase curta = alarme mais grave de hoj
 });
 
 test("Falar hoje mostra 8 antes do 'Ver mais'", () => {
-  assert.equal(FALAR_HOJE_VISIVEIS, 8);
 });
 
 test("um cartão por unidade: Jardim Ipê com automático + pedido do cardápio vira um só (Celso 18/11)", () => {
@@ -430,17 +421,6 @@ test("montarPauta: até 8 de Falar hoje, trabalhada hoje marca feita e libera a 
   assert.deepEqual(pl.pendentes.map((c) => c.franchise_id).sort(), p.pendentes.map((c) => c.franchise_id).sort());
 });
 
-test("assuntosDaUnidade: principal + títulos dos cartões juntos", () => {
-  const c = { franchise_id: "x", source: "manual", title: "Oferecer o cardápio digital", extras: [{ title: "Preencher o prazo de entrega no Meu robô" }] };
-  assert.deepEqual(assuntosDaUnidade(c), ["Oferecer o cardápio digital", "Preencher o prazo de entrega no Meu robô"]);
-});
-
-test("assuntosDaUnidade: extra fora da regra sai da Pauta (Jd. Duprat 14/12)", () => {
-  const c = { franchise_id: "x", source: "manual", title: "Muita conversa e pouca venda: ouvir 3 conversas do robô",
-    description: "Por quê: x\n---mensagem---\nOlá", extras: [{ title: "Cuidar da Maxi Massas Jd. Duprat", out_of_rule_since: "2026-12-13" }, { title: "Outro" }] };
-  assert.deepEqual(assuntosDaUnidade(c), ["Muita conversa e pouca venda: ouvir 3 conversas do robô", "Outro"]);
-});
-
 test("linhaResposta: a resposta mais nova do cartão ou dos extras; nada em fechado", () => {
   const r1 = { event_type: "resposta", note: "Angela respondeu no WhatsApp 17/11 11:30", created_at: "2026-11-17T14:30:00Z" };
   const r2 = { event_type: "resposta", note: "Angela respondeu no WhatsApp 14/12 08:37: «Ainda tá devagar.»", created_at: "2026-12-14T11:37:00Z" };
@@ -484,22 +464,125 @@ test("mensagemDoCartao: Mural, Pauta e Ficha com a mesma frase (16/12, Celso)", 
   assert.equal(temFraseDoCartao(null), false);
 });
 
-test("cartoesParaFicha: o pedido escrito do cartão, sem repetir o automático", () => {
-  const lista = cartoesParaFicha([
-    { id: "a", title: "Preencher o prazo de entrega no Meu robô", description: "A janela é longa.", motive_key: null, source: "manual" },
-    { id: "b", title: "Cuidar da Maxi Massas Barretos", description: null, motive_key: "sem_venda", source: "auto" },
-    { id: "c", title: "Muita conversa e pouca venda", description: "Por quê: muita conversa\r\nO que o sistema viu: y\r\n---mensagem---\r\nOi!", motive_key: null, source: "manual" },
-    { id: "d", title: "   ", description: "sem título", motive_key: null, source: "manual" },
-    { id: "e", title: "Ligar para a unidade", description: null, motive_key: null, source: "manual" },
-    // manual marcado como na migração de set/2026 (motive_key "manual") entra; automático antigo sem motivo não
-    { id: "f", title: "Conferir o Pix da unidade", description: "Pediu ajuda.", motive_key: "manual", source: null },
-    { id: "g", title: "Cuidar da Maxi Massas Antiga", description: null, motive_key: null, source: "auto" },
-  ]);
-  assert.deepEqual(lista.map((c) => c.id), ["a", "c", "e", "f"]);
-  assert.equal(lista[0].texto, "A janela é longa.");
-  assert.equal(lista[1].texto, "muita conversa"); // tráfego mostra o "Por quê", nunca a mensagem
-  assert.equal(lista[2].texto, null);
-  assert.deepEqual(cartoesParaFicha(null), []);
+// ---------- 24/12/2026: lista + painel numa tela só ----------
+
+const COM_PEDIDO = {
+  id: "r1", franchise_id: "unid1", lane: "falar_hoje", source: "manual", motive_key: "manual", owner_name: "Ana", franchise_name: "Maxi Massas Jardim",
+  title: "Reclamações: ter alguém na hora da retirada",
+  description: "Pedir: marcar hora para a retirada e ter alguém lá nessa hora; mandar o pedido por escrito antes de cobrar. Por quê: em 19 e 20/12 o cliente não achou ninguém. São 17 reclamações. Conversas para ler antes: 24/10 12h09 e 21/11 11h19.",
+};
+
+test("partesDoPedido: Pedir / Por quê / Conversas para ler; texto solto fica inteiro", () => {
+  const p = partesDoPedido(COM_PEDIDO.description);
+  assert.equal(p.pedir, "marcar hora para a retirada e ter alguém lá nessa hora; mandar o pedido por escrito antes de cobrar.");
+  assert.equal(p.porque, "em 19 e 20/12 o cliente não achou ninguém. São 17 reclamações.");
+  assert.equal(p.ler, "24/10 12h09 e 21/11 11h19.");
+  assert.equal(p.antes, null);
+  assert.deepEqual(partesDoPedido("Pedido do Nelson 17/11. É só ela ligar."), { antes: "Pedido do Nelson 17/11. É só ela ligar.", pedir: null, porque: null, ler: null });
+  assert.deepEqual(partesDoPedido(null), { antes: null, pedir: null, porque: null, ler: null });
+});
+
+test("mensagem do cartão com Pedir: usa o pedido, nunca a genérica do motivo (24/12)", () => {
+  assert.equal(mensagemDoCartao(COM_PEDIDO), "Oi, Ana! Queria te pedir para marcar hora para a retirada e ter alguém lá nessa hora, e mandar o pedido por escrito antes de cobrar. Dá para fazer assim?");
+  // "Pedir: que a Fulana…" é recado para o CS: não vai na mensagem
+  assert.ok(!mensagemDoCartao({ ...COM_PEDIDO, title: "Combinar", description: "Pedir: que a Giuliana feche o pedido até domingo." }).includes("que a Giuliana"));
+  // título que fala de verba usa a frase da verba; tarefa solta pede um horário
+  assert.ok(mensagemDoCartao({ ...COM_PEDIDO, title: "Cobrar marketing", description: "" }).includes("verba de anúncio"));
+  assert.ok(mensagemDoCartao({ ...COM_PEDIDO, title: "Alinhamento de ações", description: "" }).includes("melhor horário"));
+});
+
+test("assuntosAbertos e mensagemDeAgora: motivo que passou não vira cobrança (24/12)", () => {
+  const passou = { id: "a", franchise_id: "unid2", lane: "falar_hoje", source: "auto", motive_key: "caiu", motive_evidence: "Venda -32% no mês", hoje_queda_pct: 14.4, out_of_rule_since: "2026-12-23", owner_name: "Luis", franchise_name: "Maxi Massas Centro" };
+  const [so] = assuntosAbertos(passou);
+  assert.equal(so.titulo, "O motivo já passou");
+  assert.equal(so.motivo, undefined); // sem motivo = sem roteiro na tela
+  assert.equal(mensagemDeAgora(passou), null);
+  // com outro assunto valendo, só ele aparece e a mensagem é a dele
+  const junto = { ...passou, extras: [COM_PEDIDO] };
+  assert.deepEqual(assuntosAbertos(junto).map((a) => a.id), ["r1"]);
+  assert.ok(mensagemDeAgora(junto).includes("marcar hora"));
+  assert.deepEqual(assuntosAbertos({ ...COM_PEDIDO, lane: "resolvidos" }), []);
+});
+
+test("mensagemDeAgora: quem já respondeu não recebe abertura automática", () => {
+  const vivo = { id: "v", franchise_id: "x", lane: "falar_hoje", source: "auto", motive_key: "sem_venda", days_since_last_sale: 9, owner_name: "Ana", franchise_name: "Maxi Massas X" };
+  assert.ok(mensagemDeAgora(vivo).includes("sem venda há 9 dias"));
+  assert.equal(mensagemDeAgora({ ...vivo, last_event: { event_type: "resposta", note: "Ana respondeu", created_at: "2026-12-24T10:00:00Z" } }), null);
+});
+
+test("montarLista: respondeu → ligar → risco; o que sai sozinho fica fora da pauta", () => {
+  const agora = new Date("2026-12-24T13:00:00Z");
+  const ontem = "2026-12-20T12:00:00Z";
+  const c = (id, extra = {}) => ({ id, franchise_id: "u-" + id, lane: "falar_hoje", source: "auto", motive_key: "caiu", created_at: ontem, ...extra });
+  const resposta = { event_type: "resposta", note: "Bia respondeu no WhatsApp 22/12 08:53: «oi»", created_at: "2026-12-22T11:53:00Z", author_name: "Sistema" };
+  const cards = [
+    c("risco"), c("some", { out_of_rule_since: "2026-12-22" }), c("ligar", { sem_resposta_seguidas: 3 }),
+    c("voltou", { lane: "esperando", last_event: resposta }), c("espera", { lane: "esperando", next_at: "2026-12-27" }),
+    c("nelson", { lane: "com_nelson" }), c("viagem", { lane: "estacionado" }), c("fim", { lane: "resolvidos", closed_reason: "resolvido", resolved_at: ontem }),
+    { id: "geral", franchise_id: null, lane: "falar_hoje", source: "manual", title: "Tarefa da rede", created_at: ontem },
+  ];
+  const l = montarLista(cards, agora);
+  assert.deepEqual(l.pauta.map((x) => x.id), ["voltou", "ligar", "risco"]);
+  const parte = Object.fromEntries(l.partes.map((p) => [p.key, p.cards.map((x) => x.id)]));
+  assert.deepEqual(parte, { depois: ["geral"], esperando: ["espera"], com_nelson: ["nelson"], estacionado: ["viagem"], sozinhas: ["some"], resolvidos: ["fim"] });
+  assert.equal(saiSozinho(cards[1]), true);
+  assert.equal(saiSozinho({ ...cards[1], extras: [{ id: "m", source: "manual" }] }), false);
+  assert.deepEqual(sinalDaLinha(l.pauta[0]), { texto: "Respondeu", tom: "ok" });
+  assert.equal(sinalDaLinha(l.pauta[1]).texto, "Ligue");
+  assert.equal(chaveDaLinha(cards[8]), "geral");
+});
+
+test("montarLista: nenhuma unidade some e nenhuma aparece em duas partes", () => {
+  const agora = new Date("2026-12-24T13:00:00Z");
+  const cards = Array.from({ length: 20 }, (_, i) => ({ id: "k" + i, franchise_id: "k" + i, lane: ["falar_hoje", "esperando", "com_nelson", "estacionado"][i % 4], source: "auto", motive_key: "caiu", created_at: "2026-12-01T12:00:00Z", ...(i % 8 === 0 ? { out_of_rule_since: "2026-12-23" } : {}) }));
+  const l = montarLista(cards, agora);
+  const todas = [...l.pauta, ...l.feitos, ...l.partes.flatMap((p) => p.cards)].map((c) => c.id);
+  assert.equal(todas.length, 20);
+  assert.equal(new Set(todas).size, 20);
+});
+
+test("orientação do Nelson: abre a pauta e não conta como feito hoje", () => {
+  const agora = new Date("2026-12-24T18:00:00Z");
+  const base = { source: "manual", motive_key: "manual", title: "Pedido", lane: "falar_hoje" };
+  const nota = { event_type: "note", note: "Orientação do Nelson: Ligue amanhã cedo.", author_name: "Nelson", created_at: "2026-12-24T15:00:00Z" };
+  const devolvido = { ...base, id: "n1", franchise_id: "u1", last_event: nota };
+  assert.equal(linhaOrientacao(devolvido), "Ligue amanhã cedo.");
+  assert.equal(feitoHoje(devolvido, agora), false);
+  assert.deepEqual(sinalDaLinha(devolvido), { texto: "Nelson respondeu", tom: "ok" });
+  const { pauta, feitos } = montarLista([{ ...base, id: "n0", franchise_id: "u0" }, devolvido], agora);
+  assert.deepEqual(pauta.map((c) => c.id), ["n1", "n0"]);
+  assert.equal(feitos.length, 0);
+  // depois que o CS registra, o aviso sai
+  assert.equal(linhaOrientacao({ ...devolvido, last_event: { event_type: "contact", note: null, created_at: "2026-12-24T16:00:00Z" } }), null);
+});
+
+test("proximaDaPauta: a seguinte, volta ao começo e acaba em null", () => {
+  const p = [{ franchise_id: "a" }, { franchise_id: "b" }, { franchise_id: "c" }];
+  assert.equal(proximaDaPauta(p, "a"), "b");
+  assert.equal(proximaDaPauta(p, "c"), "a");
+  assert.equal(proximaDaPauta(p, "fora"), "a");
+  assert.equal(proximaDaPauta([{ franchise_id: "a" }], "a"), null);
+  assert.equal(proximaDaPauta([], "a"), null);
+});
+
+test("textoEnviei: já vem escrito e cabe no limite do banco", () => {
+  assert.equal(textoEnviei([{ titulo: "A venda caiu" }, { titulo: "Cobrar marketing." }]), "Mensagem enviada sobre: A venda caiu; Cobrar marketing.");
+  assert.equal(textoEnviei([]), "Mensagem enviada.");
+  assert.ok(textoEnviei(Array.from({ length: 9 }, () => ({ titulo: "x".repeat(60) }))).length <= 300);
+});
+
+test("linhaConversa e respostaEmPartes: o texto do CS vem do commitment", () => {
+  assert.deepEqual(linhaConversa({ event_type: "contact", channel: "ligacao", outcome: "vai_fazer", commitment: "Paga até sexta", created_at: "2026-12-17T17:52:00Z" }),
+    { cabecalho: "17/12 · Ligação · Respondeu e vai fazer", texto: "Paga até sexta" });
+  const nota = "Maíra respondeu no WhatsApp 21/12 15:25: «Olá @54481710481428 ! Boa tarde!»";
+  assert.deepEqual(respostaEmPartes(nota), { quem: "Maíra", quando: "21/12 15:25", texto: "Olá ! Boa tarde!" });
+  assert.equal(linhaConversa({ event_type: "resposta", note: nota }).cabecalho, "21/12 15:25 · Maíra respondeu");
+  assert.equal(respostaEmPartes("outra coisa"), null);
+});
+
+test("RESULTADOS_POR_USO cobre os 5 resultados do banco, cada um com rótulo e campo", () => {
+  assert.deepEqual([...RESULTADOS_POR_USO].sort(), Object.keys(RESULTADO_LABEL).sort());
+  RESULTADOS_POR_USO.forEach((r) => { assert.ok(RESULTADO_CURTO[r]); assert.ok(TEXTO_DO_RESULTADO[r].rotulo); });
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);

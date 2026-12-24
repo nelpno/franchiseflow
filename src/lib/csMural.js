@@ -21,6 +21,27 @@ export const RESULTADO_LABEL = {
   resolvido: "Resolvido",
 };
 
+// Os 5 resultados na ordem em que são usados (60 dias até 24/12/2026: 115, 33, 30, 21 e 2 registros).
+export const RESULTADOS_POR_USO = ["nao_respondeu", "resolvido", "vai_fazer", "causa_conhecida", "recusou"];
+
+/** Rótulo curto dos botões do registro (o histórico usa RESULTADO_LABEL, por extenso). */
+export const RESULTADO_CURTO = {
+  nao_respondeu: "Enviei, sem resposta",
+  resolvido: "Resolvido",
+  vai_fazer: "Vai fazer",
+  causa_conhecida: "Causa conhecida",
+  recusou: "Recusou",
+};
+
+/** O campo de texto do registro, conforme o resultado. */
+export const TEXTO_DO_RESULTADO = {
+  nao_respondeu: { rotulo: "O que você mandou", exemplo: "Ex.: mandei mensagem sobre a verba de janeiro" },
+  resolvido: { rotulo: "Como resolveu", exemplo: "Ex.: já fez o pedido e chega na quinta" },
+  vai_fazer: { rotulo: "O que ficou combinado", exemplo: "Ex.: vai pagar a verba até sexta" },
+  causa_conhecida: { rotulo: "Qual é a causa (obrigatório)", exemplo: "Ex.: Valéria em Portugal até 10/11" },
+  recusou: { rotulo: "Por que recusou", exemplo: "Ex.: ainda tem massa e não vai pedir agora" },
+};
+
 export const DESFECHO_LABEL = {
   resolvido: "Resolvido",
   combinado_feito: "Combinado feito",
@@ -62,16 +83,6 @@ export function voltarEmPadrao(outcome) {
 }
 
 // ---------- Raias do Mural ----------
-
-export const RAIAS = [
-  { key: "falar_hoje", label: "Falar hoje" },
-  { key: "esperando", label: "Esperando resposta" },
-  { key: "resolvidos", label: "Resolvidos" },
-];
-export const RAIAS_EXTRA = [
-  { key: "com_nelson", label: "Com o Nelson" },
-  { key: "estacionado", label: "Estacionado" },
-];
 
 /**
  * Agrupa os cartões da RPC get_cs_mural (campo `lane` de cada card) nas raias fixas.
@@ -248,6 +259,15 @@ export function linhaResposta(card) {
   return evs[0]?.note || null;
 }
 
+/** O dono devolveu o cartão com uma orientação (devolver_cs_cartao) e ninguém falou com a unidade depois. */
+const PREFIXO_ORIENTACAO = "Orientação do Nelson:";
+export function linhaOrientacao(card) {
+  if (!card || card.lane === "resolvidos" || card.column_status === "feito") return null;
+  const e = [card, ...(card.extras || [])].map((x) => x?.last_event)
+    .find((ev) => ev?.event_type === "note" && String(ev.note || "").startsWith(PREFIXO_ORIENTACAO));
+  return e ? e.note.slice(PREFIXO_ORIENTACAO.length).trim() : null;
+}
+
 export function linhaVoltou(card) {
   if (!card || card.lane === "resolvidos" || card.column_status === "feito") return null;
   const e = card.last_event;
@@ -290,24 +310,6 @@ export function validarRegistro({ channel, outcome, commitment, nextAtChave, nex
 // ---------- Mural enxuto (pedido do Celso, reunião de 29/09/2026) ----------
 
 /**
- * "Falar hoje" em blocos por motivo, na ordem de gravidade (ORDEM_MOTIVOS: sem venda
- * primeiro, depois caiu...). Motivo desconhecido vai para o fim, sem sumir. Bloco vazio não entra.
- * → [{ motivo, label, cards }]
- */
-export function agruparPorMotivo(cards) {
-  const grupos = new Map();
-  (cards || []).forEach((c) => {
-    const k = MOTIVO_LABEL[c.motive_key] ? c.motive_key : "outros";
-    if (!grupos.has(k)) grupos.set(k, []);
-    grupos.get(k).push(c);
-  });
-  const ordem = [...ORDEM_MOTIVOS, "outros"];
-  return ordem
-    .filter((k) => grupos.has(k))
-    .map((k) => ({ motivo: k, label: MOTIVO_LABEL[k] || "Outros", cards: grupos.get(k) }));
-}
-
-/**
  * Última conversa registrada pelo CS em cada unidade (para o Nelson ver na lista de quedas o
  * que o Celso já anotou, feedback de 27/10/2026). Recebe os eventos de getUltimasConversasCs;
  * só conta registro de pessoa (contato ou reunião), evento do sistema não é conversa.
@@ -343,9 +345,6 @@ export function linhaCurta(card) {
 }
 
 // ---------- Mural por R$ em risco (10/11/2026, revisão de 10/11 seção 2.5) ----------
-
-/** Quantos cartões de "Falar hoje" aparecem antes do "Ver mais". O banco não corta nada. */
-export const FALAR_HOJE_VISIVEIS = 8;
 
 /** 3 dias seguidos de "Enviei, sem resposta" na UNIDADE = trocar de canal (get_cs_mural, 09/12/2026; o 4º no mesmo cartão vai sozinho ao Nelson). */
 export const SEM_RESPOSTA_LIGAR = 3;
@@ -390,12 +389,102 @@ export const MENSAGEM_LOTE = {
   "Tocar Recebido nas vendas pagas na entrega":
     "Tem venda paga na entrega ainda como a receber no app. Quando receber, é só tocar em Recebido na venda, assim o caixa fica certo.",
 };
-const MOTIVO_PARA_MENSAGEM = { sem_venda: "sem_venda", caiu: "caiu", robo_parado: "robo_parado", sem_comprar: "stopped_buying", sem_verba: "sem_verba" };
+const MOTIVO_PARA_MENSAGEM = { sem_venda: "sem_venda", caiu: "caiu", nao_lanca: "nao_lanca", robo_parado: "robo_parado", sem_comprar: "stopped_buying", sem_verba: "sem_verba" };
 const mesEmSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).format(new Date());
 
-/** O cartão tem frase própria? (tráfego com mensagem pronta ou pedido em lote) */
+// ---------- O pedido do cartão em partes (24/12/2026) ----------
+// Os cartões que a equipe escreve seguem "Pedir: … Por quê: … Conversas para ler antes: …". Até aqui o
+// Mural mostrava só o título e o texto inteiro ficava na Ficha: 165 idas e voltas por mês entre as duas telas.
+const limpaPonto = (t) => String(t || "").trim().replace(/[.;,\s]+$/, "");
+export function partesDoPedido(descricao) {
+  const t = String(descricao || "").replace(/\r\n/g, "\n").split(MARCA_MENSAGEM)[0].trim();
+  if (!t) return { antes: null, pedir: null, porque: null, ler: null };
+  const pega = (re) => { const m = t.match(re); return m ? m[1].trim() || null : null; };
+  const pedir = pega(/(?:^|\s)Pedir:\s*([\s\S]*?)(?=\s+Por quê:|\s+Conversas para ler|$)/);
+  const porque = pega(/(?:^|\s)Por quê:\s*([\s\S]*?)(?=\s+Pedir:|\s+Conversas para ler|$)/);
+  const ler = pega(/Conversas para ler(?: antes)?:\s*([\s\S]*)$/);
+  const corte = t.search(/(?:^|\s)(?:Pedir:|Por quê:|Conversas para ler)/);
+  const antes = (corte < 0 ? t : t.slice(0, corte)).trim() || null;
+  return { antes, pedir, porque, ler };
+}
+
+/** A frase do assunto que vai na mensagem: pedido em lote ou o "Pedir:" do cartão. null = não tem. */
+function fraseDoAssunto(card) {
+  const lote = MENSAGEM_LOTE[String(card?.title || "").trim()];
+  if (lote) return lote;
+  if (lerCartaoTrafego(card)) return null;
+  const pedir = limpaPonto(partesDoPedido(card?.description).pedir);
+  // "Pedir: que a Fulana feche…" é recado para o CS, não frase para mandar à unidade
+  if (!pedir || /^que\s/i.test(pedir)) return null;
+  const corpo = pedir.replace(/;\s*/g, ", e ");
+  // quase todo pedido começa no infinitivo ("marcar hora…"); o resto entra depois de dois-pontos
+  return /^\S+r\s/.test(corpo)
+    ? `Queria te pedir para ${corpo}. Dá para fazer assim?`
+    : `Queria te pedir uma coisa: ${corpo}. Dá para fazer assim?`;
+}
+
+// Cartão escrito à mão sem frase: o título diz o assunto ("Cobrar marketing", "Unidade nova: …").
+function motivoPeloTitulo(card) {
+  if (!ehCartaoManual(card)) return null;
+  const t = String(card?.title || "").toLowerCase();
+  if (/^unidade nova\b/.test(t)) return "nova";
+  if (/(cobrar|pagar|pagamento|verba).*(marketing|an[úu]ncio)|^verba\b/.test(t)) return "sem_verba";
+  return null;
+}
+
+/** O cartão tem frase própria? (tráfego com mensagem pronta, pedido em lote ou "Pedir:") */
 export function temFraseDoCartao(card) {
-  return !!(lerCartaoTrafego(card)?.mensagem || MENSAGEM_LOTE[String(card?.title || "").trim()]);
+  return !!(lerCartaoTrafego(card)?.mensagem || fraseDoAssunto(card));
+}
+
+/**
+ * Um assunto pronto para a tela: título, o que pedir, por quê, o que ler antes e os passos.
+ * Vale para o cartão manual, o de tráfego e o automático (motivo da régua + leitura de hoje).
+ */
+export function assuntoDoCartao(card) {
+  const base = { id: card?.id || null, manual: ehCartaoManual(card), titulo: null, pedir: null, porque: null, ler: null, texto: null, passos: [] };
+  const trafego = lerCartaoTrafego(card);
+  if (trafego) return { ...base, manual: true, titulo: card.title, porque: trafego.porque, texto: trafego.viu, passos: trafego.tarefas };
+  if (base.manual) {
+    const p = partesDoPedido(card?.description);
+    return { ...base, titulo: card?.title || "Assunto", pedir: p.pedir, porque: p.porque, ler: p.ler, texto: p.antes };
+  }
+  const motivo = motivoDoCartao(card);
+  const hoje = linhaHoje(card);
+  const texto = hoje ? hoje.replace(/^Hoje:\s*/, "").replace(/^./, (c) => c.toUpperCase()) : linhaCurta(card);
+  // o motivo passou: nada a cobrar da unidade (sem roteiro e sem mensagem), o cartão fecha sozinho
+  if (card?.out_of_rule_since) return { ...base, titulo: "O motivo já passou", texto: `Era: ${(TITULO_DO_MOTIVO[motivo] || "cartão automático").toLowerCase()}. ${texto || ""}`.trim() };
+  return { ...base, titulo: TITULO_DO_MOTIVO[motivo] || card?.title || "Assunto", texto, motivo };
+}
+
+const TITULO_DO_MOTIVO = {
+  sem_venda: "Sem venda",
+  caiu: "A venda caiu",
+  nao_lanca: "Compra mais do que lança de venda",
+  robo_parado: "Robô parado",
+  sem_comprar: "Sem comprar da fábrica",
+  sem_verba: "Sem a verba do anúncio",
+};
+
+/** Os cartões da unidade que ainda pedem algo; se nenhum pede, o próprio cartão. */
+export function cartoesVivos(card) {
+  if (!card) return [];
+  const vivos = [card, ...(card.extras || [])].filter((c) => ehCartaoManual(c) || !c.out_of_rule_since);
+  return vivos.length ? vivos : [card];
+}
+
+/** A mensagem que cabe agora: null quando a unidade já respondeu ou o motivo passou e não há pedido escrito. */
+export function mensagemDeAgora(card) {
+  const [primeiro, ...extras] = cartoesVivos(card);
+  if (!primeiro) return null;
+  if ((primeiro.out_of_rule_since || linhaResposta(card)) && !temFraseDoCartao(primeiro)) return null;
+  return mensagemDoCartao({ ...primeiro, extras });
+}
+
+/** Todos os assuntos abertos da unidade (principal + extras que ainda valem). */
+export function assuntosAbertos(card) {
+  if (!card || raiaDoCartao(card) === "resolvidos") return [];
+  return cartoesVivos(card).map(assuntoDoCartao);
 }
 
 /**
@@ -407,35 +496,19 @@ export function mensagemDoCartao(card) {
   if (trafego?.mensagem) return trafego.mensagem;
   const primeiro = String(card?.owner_name || "").trim().split(/\s+/)[0];
   const oi = primeiro ? `Oi, ${primeiro}!` : "Oi!";
-  const lote = MENSAGEM_LOTE[String(card?.title || "").trim()];
-  const base = lote
-    ? `${oi} ${lote}`
+  const frase = fraseDoAssunto(card);
+  const base = frase
+    ? `${oi} ${frase}`
     : montarMensagemFranqueado({
-        motivo: MOTIVO_PARA_MENSAGEM[motivoDoCartao(card)] || "default",
+        motivo: MOTIVO_PARA_MENSAGEM[motivoDoCartao(card)] || motivoPeloTitulo(card) || (ehCartaoManual(card) ? "conversar" : "default"),
         nome: card?.owner_name,
         franchiseName: card?.franchise_name,
         dias: card?.days_since_last_sale,
         // mês da verba: o Mural não traz; o do calendário em SP serve (nos últimos 5 dias o alvo é o seguinte, raro aqui)
         mes: card?.marketing_month || mesEmSP(),
       });
-  const outras = (card?.extras || []).map((x) => MENSAGEM_LOTE[String(x?.title || "").trim()]).filter(Boolean);
+  const outras = extrasDaPauta(card).map(fraseDoAssunto).filter(Boolean);
   return [base, ...outras.map((t) => `Outra coisa: ${t}`)].join("\n\n");
-}
-
-/**
- * Ficha da unidade: os cartões abertos que pedem algo escrito (pedido em lote, tráfego, tarefa
- * manual) com o pedido deles. O automático ("Cuidar da ...", source auto) é o diagnóstico da
- * própria Ficha e não se repete. Manual = `ehCartaoManual` (source manual ou motive_key "manual"),
- * a mesma regra do Mural. `tasks` = linhas de cs_tasks (id, title, description, motive_key, source).
- */
-export function cartoesParaFicha(tasks) {
-  return (tasks || [])
-    .filter((t) => t && ehCartaoManual(t) && String(t.title || "").trim())
-    .map((t) => {
-      const tr = lerCartaoTrafego(t);
-      const texto = tr ? tr.porque : String(t.description || "").replace(/\r\n/g, "\n").split(MARCA_MENSAGEM)[0].trim();
-      return { id: t.id, titulo: String(t.title).trim(), texto: texto || null };
-    });
 }
 
 /** Motivo que manda no chip: no manual com alarme, o alarme mais grave de hoje (D5). */
@@ -497,13 +570,6 @@ export function linhaHoje(card) {
   return `Hoje: ${txt}${fecha}`;
 }
 
-/** Cor/tom do chip de motivo (classes do padrão visual — tokens, sem cor crua). */
-export function motivoChipClasse(motivo) {
-  if (motivo === "sem_venda" || motivo === "caiu" || motivo === "sem_verba") return "border-err/40 bg-err/10 text-err";
-  if (motivo === "robo_parado" || motivo === "nao_lanca") return "border-warn/40 bg-warn-soft text-warn-ink";
-  return "border-surface-line bg-surface text-ink-2";
-}
-
 // ---------- Pauta do dia (07/12/2026) ----------
 // Medido em 07/12: "Falar hoje" com 61 cartões em 29 unidades, o Celso faz ~5 por dia e pergunta
 // "O que faço hoje?" ao Assessor em 6 manhãs. A pauta = até 8 unidades de "Falar hoje" (ordem do
@@ -517,7 +583,8 @@ export function feitoHoje(card, agora = new Date()) {
   const ehHoje = (iso) => !!iso && hojeSP(new Date(iso)) === hoje;
   return [card, ...(card?.extras || [])].some((x) => {
     const e = x?.last_event;
-    if (e && e.author_name && e.author_name !== "Sistema" && ehHoje(e.created_at)) return true;
+    const doDono = e?.event_type === "note" && String(e.note || "").startsWith(PREFIXO_ORIENTACAO); // é tarefa nova, não feita
+    if (e && e.author_name && e.author_name !== "Sistema" && !doDono && ehHoje(e.created_at)) return true;
     return x?.lane === "resolvidos" && !!x.closed_reason && x.closed_reason !== "resolveu_sozinho" && ehHoje(x.resolved_at);
   });
 }
@@ -534,19 +601,102 @@ export function montarPauta(cards, agora = new Date(), tamanho = PAUTA_TAMANHO) 
     vistos.add(c.franchise_id);
     feitos.push(c);
   }
-  const falarHoje = agruparPorRaia(cards, agora).falar_hoje.filter((c) => c.franchise_id && !vistos.has(c.franchise_id));
-  // quem não responde mensagem há 3+ dias vem primeiro, para ligar (09/12/2026: 84% dos registros eram "sem resposta")
-  const pendentes = falarHoje.slice(0, Math.max(0, tamanho - feitos.length))
-    .map((c, i) => [c, i]).sort((x, y) => precisaLigar(y[0]) - precisaLigar(x[0]) || x[1] - y[1]).map(([c]) => c);
-  return { pendentes, feitos, fila: falarHoje.length - pendentes.length };
+  const raias = agruparPorRaia(cards, agora);
+  // 24/12/2026: quem respondeu no WhatsApp volta para a pauta mesmo com o prazo de volta aberto (a bola
+  // está com o CS), e o cartão que saiu da regra fica fora dela (3 das 8 vagas de 24/12 eram desses).
+  const candidatos = [...raias.falar_hoje.filter((c) => !saiSozinho(c)), ...raias.esperando.filter((c) => linhaResposta(c))]
+    .filter((c) => c.franchise_id && !vistos.has(c.franchise_id));
+  // ordem: o Nelson orientou ou a unidade respondeu → não respondeu no prazo (ligar, 09/12/2026) → a ordem do banco (R$ em risco)
+  const peso = (c) => (linhaResposta(c) || linhaOrientacao(c) ? 0 : precisaLigar(c) ? 1 : 2);
+  const ordem = candidatos.map((c, i) => [c, i]).sort((x, y) => peso(x[0]) - peso(y[0]) || x[1] - y[1]).map(([c]) => c);
+  const pendentes = ordem.slice(0, Math.max(0, tamanho - feitos.length));
+  return { pendentes, feitos, depois: ordem.slice(pendentes.length), fila: ordem.length - pendentes.length };
 }
 
-/** Os assuntos da unidade numa lista curta: o do cartão principal e o título de cada cartão junto. */
-export function assuntosDaUnidade(card) {
-  const principal = lerCartaoTrafego(card) || ehCartaoManual(card)
-    ? card?.title
-    : linhaHoje(card) || linhaCurta(card);
-  // 14/12/2026 (print do Celso, Jd. Duprat): cartão extra que já saiu da regra fecha sozinho em 3 dias; na Pauta ele
-  // aparecia só com o título ("Cuidar da Maxi Massas Jd. Duprat") como se fosse assunto de hoje
-  return [principal, ...extrasDaPauta(card).map((x) => x?.title)].filter(Boolean);
+/** Automático fora da regra (o sistema fecha em 3 dias) e sem outro assunto valendo na unidade. */
+export function saiSozinho(card) {
+  return !!card?.out_of_rule_since && !ehCartaoManual(card) && !linhaResposta(card) && extrasDaPauta(card).length === 0;
+}
+
+/** Chave da linha na lista: a unidade; cartão sem unidade (tarefa geral) usa o próprio id. */
+export function chaveDaLinha(card) {
+  return card?.franchise_id || card?.id || null;
+}
+
+/**
+ * A lista da esquerda do Mural, uma linha por unidade em cada parte (24/12/2026).
+ * → { pauta, feitos, partes: [{ key, label, dica, cards }] } (parte vazia não entra)
+ */
+export function montarLista(cards, agora = new Date()) {
+  const { pendentes, feitos, depois } = montarPauta(cards, agora);
+  const raias = agruparPorRaia(cards, agora);
+  const usados = new Set([...pendentes, ...feitos, ...depois].map(chaveDaLinha));
+  const resto = (lista) => lista.filter((c) => !usados.has(chaveDaLinha(c)));
+  const gerais = raias.falar_hoje.filter((c) => !c.franchise_id);
+  const partes = [
+    { key: "depois", label: "Depois da pauta", cards: [...depois, ...gerais] },
+    { key: "esperando", label: "Esperando resposta", dica: "Voltam sozinhas para a pauta na data.", cards: resto(raias.esperando) },
+    { key: "com_nelson", label: "Com o Nelson", dica: "Esperando a decisão dele.", cards: resto(raias.com_nelson) },
+    { key: "estacionado", label: "Causa conhecida", dica: "Fora da lista até a data, ou antes se a venda piorar.", cards: resto(raias.estacionado) },
+    { key: "sozinhas", label: "Saem sozinhas", dica: "O motivo já passou. Não precisa fazer nada.", cards: resto(raias.falar_hoje.filter(saiSozinho)) },
+    { key: "resolvidos", label: "Resolvidos em 30 dias", cards: raias.resolvidos },
+  ];
+  return { pauta: pendentes, feitos, partes: partes.filter((p) => p.cards.length > 0) };
+}
+
+/** A próxima da pauta depois de `atual` (volta ao começo se a atual era a última). null = acabou. */
+export function proximaDaPauta(pauta, atual) {
+  const chaves = (pauta || []).map(chaveDaLinha);
+  const i = chaves.indexOf(atual);
+  const ordem = i < 0 ? chaves : [...chaves.slice(i + 1), ...chaves.slice(0, i)];
+  return ordem.find((k) => k !== atual) || null;
+}
+
+/** O aviso curto da linha: respondeu, ligar, risco, volta em… → { texto, tom: "ok"|"warn"|"err"|"neutro" } */
+export function sinalDaLinha(card) {
+  const raia = raiaDoCartao(card);
+  if (raia !== "resolvidos" && linhaResposta(card)) return { texto: "Respondeu", tom: "ok" };
+  if (raia === "falar_hoje" && linhaOrientacao(card)) return { texto: "Nelson respondeu", tom: "ok" };
+  if (raia === "falar_hoje" && precisaLigar(card)) return { texto: "Ligue", tom: "warn" };
+  if (raia === "resolvidos") return { texto: dataDDMM(card?.resolved_at), tom: "neutro" };
+  if (raia === "estacionado") return { texto: rotuloVoltaEm(card?.next_at || card?.parked_until), tom: "neutro" };
+  if (raia === "esperando") return { texto: rotuloVoltaEm(card?.next_at), tom: "neutro" };
+  if (raia === "com_nelson") return { texto: "", tom: "neutro" };
+  const risco = Number(card?.risco_mes);
+  return Number.isFinite(risco) && risco > 0 ? { texto: `${formatBRLInteger(risco)}/mês`, tom: "err" } : { texto: "", tom: "neutro" };
+}
+
+/**
+ * Texto que já vem no registro de "Enviei, sem resposta": o Celso escrevia "Mensagem enviada para…" à mão
+ * em 115 dos 201 registros de 60 dias. Corta em 300 (limite do banco).
+ */
+export function textoEnviei(assuntos) {
+  const nomes = (assuntos || []).map((a) => limpaPonto(a?.titulo)).filter(Boolean);
+  if (!nomes.length) return "Mensagem enviada.";
+  return `Mensagem enviada sobre: ${nomes.join("; ")}.`.slice(0, 300);
+}
+
+/** "Ana respondeu no WhatsApp 21/12 10:46: «oi»" → { quem, quando, texto }; null se não é esse formato. */
+export function respostaEmPartes(nota) {
+  const m = String(nota || "").match(/^(.+?) respondeu no WhatsApp (\d{2}\/\d{2}) (\d{2}:\d{2}): «([\s\S]*)»$/);
+  // menção do WhatsApp chega como @número: não diz nada a quem lê
+  return m ? { quem: m[1].trim(), quando: `${m[2]} ${m[3]}`, texto: m[4].replace(/@\d{6,}\s*/g, "").trim() } : null;
+}
+
+/** Uma linha do histórico: "22/12 · Celso · Mensagem · Respondeu e vai fazer" + o texto. */
+export function linhaConversa(e) {
+  const tipo = e?.event_type;
+  if (tipo === "resposta") {
+    const r = respostaEmPartes(e?.note);
+    if (r) return { cabecalho: `${r.quando} · ${r.quem} respondeu`, texto: r.texto };
+  }
+  const partes = [dataDDMM(e?.created_at)];
+  if (e?.author_name) partes.push(e.author_name);
+  if (tipo === "contact" || tipo === "meeting") {
+    if (e.channel && e.channel !== "mensagem") partes.push(CANAL_LABEL[e.channel] || e.channel);
+    if (e.outcome) partes.push(RESULTADO_LABEL[e.outcome] || e.outcome);
+  } else if (tipo === "resposta") partes.push("Resposta no WhatsApp");
+  else if (tipo === "escalate") partes.push("Mandado para o Nelson");
+  else if (tipo === "note") partes.push("Anotação");
+  return { cabecalho: partes.filter(Boolean).join(" · "), texto: [e?.commitment, e?.note].filter(Boolean).join(" · ") };
 }

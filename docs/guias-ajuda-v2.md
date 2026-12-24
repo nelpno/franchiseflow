@@ -410,7 +410,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Quando usar:** uma vez por semana, ou quando o número do app não bate com o freezer.
 
 **Passos**
-1. Toque em **Estoque**: no celular, na barra de baixo; no computador, no menu à esquerda. No alto aparecem **Acabando**, **No estoque** (quantas massas, molhos e outros você tem; desde 09/12/2026), **Valor em estoque** e **Se vender tudo**; embaixo, a lista dos produtos, com o total de cada grupo.
+1. Toque em **Estoque**: no celular, na barra de baixo; no computador, no menu à esquerda. No alto aparecem **Acabando**, **No estoque** (quantas massas, molhos e outros você tem; desde 09/12/2026), **Valor no custo** e **Se vender tudo**; embaixo, a lista dos produtos, com o total de cada grupo.
    - Imagem: barra de baixo. Contorno em **Estoque**. (existe: `contar-estoque-1.webp`)
 2. Toque em **Contar estoque**, acima da lista. Cada produto ganha os botões **−** e **+**.
    - Imagem: botões acima da lista. Contorno em **Contar estoque**. (existe: `contar-estoque-2.webp`)
@@ -1078,6 +1078,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 ## 34. Usar o Cardápio digital
 `slug: cardapio-digital` · **Onde começa:** Mais › Cardápio digital · **Tempo:** 10 minutos
+> ⏳ As fotos 1 a 8 são da tela anterior a 24/12/2026 e precisam ser refeitas.
 > Fotos: `cardapio-digital-1.webp`..`cardapio-digital-8.webp`, uma por passo (o 10 = artes de divulgação, 09/12/2026) (harness `.tmp/harness-cardapio/prints-guia-ajuda.mjs`, nome da unidade e números cobertos).
 
 **Quando usar:** você quer que o cliente monte o pedido sozinho pelo link e que ele chegue pronto no seu WhatsApp.
@@ -1085,25 +1086,25 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Passos**
 1. O Cardápio digital é uma página com as massas artesanais embaladas e congeladas da sua unidade. O cliente escolhe os produtos, informa o CEP para o frete, escolhe o dia e o horário, e o pedido chega pronto no seu WhatsApp. Preço e estoque vêm do seu Estoque. Não é a imagem do catálogo, que se troca no Meu robô.
    - Imagem: página do cardápio no celular, com o título e o quadro do link.
-2. Toque em **Mais** e em **Cardápio digital**. Na primeira vez aparece uma lista: verde está certo, vermelho falta arrumar (o cardápio só liga sem vermelho), amarelo é só aviso. Toque no botão do item (**Arrumar no Meu robô** ou **Atualizar estoque**), acerte e volte. Com tudo certo, toque em **Ligar o cardápio**: o link nasce na hora.
-   - Imagem: lista com um item vermelho. Seta em **Ligar o cardápio**.
-3. Toque em **Copiar link** e cole na bio do Instagram e no perfil da unidade no Google. **Ver como o cliente vê** abre a página do cliente; **Baixar QR** gera o QR para imprimir. O interruptor do alto liga e desliga.
+2. Toque em **Mais** e em **Cardápio digital**. Na primeira vez a página mostra o que falta: a linha vermelha trava (o cardápio não liga sem arrumar), as outras são recomendações. Toque na linha, arrume e volte. Com tudo certo, toque em **Ligar o cardápio**: o link nasce na hora.
+   - Imagem: o que falta para ligar, com uma linha vermelha. Seta em **Ligar o cardápio**.
+3. Toque em **Copiar link** e cole na bio do Instagram e no perfil da unidade no Google. **Ver cardápio** abre a página do cliente; **Baixar QR** gera o QR para imprimir. A chave no quadro **Cardápio no ar** liga e desliga.
    - Imagem: quadro "Cardápio no ar". Seta em **Copiar link**.
-4. No quadro **Antes de divulgar**, veja o que atrapalha a venda, principalmente produto em falta. Toque em **Atualizar estoque**, acerte as quantidades e volte. Colocou o link na bio? Toque em **Já coloquei**. "Tudo em dia para vender" = pode divulgar.
-   - Imagem: quadro Antes de divulgar. Seta em **Atualizar estoque**.
-5. Não dá para entregar hoje? No quadro **Entrega de hoje**, toque em **Pausar a entrega hoje**, ou escolha um horário em "ou pausar até" e toque em **Pausar**. A entrega volta sozinha; **Voltar a entregar agora** desfaz antes.
-   - Imagem: quadro Entrega de hoje. Seta em **Pausar a entrega hoje**.
-6. No quadro **Resultado**, escolha **7 dias** ou **30 dias**: **Viraram venda**, **Chegaram no seu WhatsApp** e **Visitas**, com os produtos mais escolhidos.
+4. O quadro **Antes de divulgar** só aparece quando algo atrapalha a venda, principalmente produto em falta. Toque na linha do produto em falta para acertar o Estoque. Colocou o link na bio? Toque em **Já coloquei**. "Tudo em dia" = pode divulgar.
+   - Imagem: quadro Antes de divulgar. Seta em **Já coloquei**.
+5. Não dá para entregar? Abra o quadro **Entrega de hoje** e, em "Precisa sair? Pause por", toque em **1 hora**, **2 horas**, **3 horas** ou **Hoje**. A entrega volta sozinha; **Voltar a entregar agora**, no alto, desfaz antes.
+   - Imagem: quadro Entrega de hoje aberto. Seta nos botões de pausa.
+6. No quadro **Resultado**, escolha **7 dias** ou **30 dias**: visitas, pedidos no WhatsApp e vendas, com os produtos mais escolhidos.
    - Imagem: quadro Resultado (números cobertos). Círculo em **30 dias**.
-7. Em **Produtos no cardápio**, desligue o interruptor **Mostrar** para esconder um produto e ligue para ele voltar. Filtros: **Em falta**, **Todos**, **Escondidos**.
-   - Imagem: lista de produtos. Seta no interruptor **Mostrar**.
-8. Em **Promoção**, toque em **Criar promoção** e escolha **Kit com preço fechado**, **Leve N e ganhe %** ou **Escrever do meu jeito**. Kit e Leve N podem ser até 3 ao mesmo tempo. Toque em **Salvar promoção**: vale para o cardápio e para o robô. **Encerrar promoção** para. No Meu robô, o quadro "Promoção que o robô oferece" é um link que volta para Cardápio digital › Promoção.
+7. Abra o quadro dos **produtos no cardápio** e desligue a chave **Mostrar** para esconder um produto; ligue para ele voltar. Filtros: **Em falta**, **Todos**, **Escondidos**. Produto sem preço de venda não aparece; em falta há mais de 30 dias, some sozinho.
+   - Imagem: lista de produtos. Seta na chave **Mostrar**.
+8. No quadro **Promoções**, escolha o tipo (se já houver uma, toque em **Nova**): **Kit com preço fechado**, **Leve N e ganhe %**, **Compre N, ganhe 1 brinde** ou **Escrever do meu jeito**. Kit, Leve N e brinde podem ser até 3 ao mesmo tempo. Toque em **Salvar promoção**: vale para o cardápio e para o robô. **Encerrar** para. Código de desconto: quadro **Cupom de desconto**, **Ligar cupom**.
    - Imagem: formulário da promoção. Seta em **Salvar promoção**.
-9. Kit com sabor à escolha (ex.: Kit de Natal = 1 nhoque 1 kg + 1 massa recheada 700g à escolha + 2 molhos + 1 queijo + 1 bolsa térmica): em **O que vem no kit**, toque em **produto** para os itens fechados e em **item à escolha** para a massa: nome (ex.: Massa recheada 700g), produtos que o cliente pode escolher (mínimo 2) e quantas vêm. O cliente escolhe o sabor em "Escolha:" no cartão do kit; o robô lista os sabores à venda. O Preço normal conta o item à escolha pela opção mais cara; o Preço do kit fica abaixo dele, com no máximo 35% de desconto. Bolsa térmica, embalagem, vinho ou cesta: cadastre no Estoque, com preço de venda e quantidade, e ponha no kit; quando acabar, o kit sai do cardápio sozinho. Preço do kit acima da soma: o app avisa.
+9. Kit com sabor à escolha (ex.: Kit de Natal = 1 nhoque 1 kg + 1 massa recheada 700g à escolha + 2 molhos + 1 queijo + 1 bolsa térmica): em **O que vem no kit**, toque em **Produto** para os itens fechados e em **Item à escolha** para a massa: nome (ex.: Massa recheada 700g), produtos que o cliente pode escolher (mínimo 2) e quantas vêm. O cliente escolhe o sabor no próprio kit; o robô lista os sabores à venda. A linha "Separado sai" conta o item à escolha pelo sabor mais caro; o Preço do kit fica abaixo dela, com no máximo 35% de desconto. Bolsa térmica, embalagem, vinho ou cesta: cadastre no Estoque, com preço de venda e quantidade, e ponha no kit; quando acabar, o kit sai do cardápio sozinho.
 10. Divulgue com as artes prontas: em **Mais › Marketing** (Cardápio digital: artes para postar) ou no Drive, em 3. Marketing › Postagens redes sociais; no app, o link **Artes do cardápio digital para postar** no alto do guia abre a mesma pasta (stories, status do WhatsApp, post no feed, legendas e capa do destaque Cardápio, desde 09/12/2026). O link não vai na arte: no stories, adesivo de **Link** em cima do espaço tracejado; no status, o link na legenda; no post, o link na bio. As duas primeiras imagens da pasta são o passo a passo.
    - Imagem: três das artes lado a lado (`cardapio-digital-10.webp`).
 
-**Deu certo quando:** o cardápio está "no ar", o link está na bio e no Google, e o quadro Antes de divulgar diz "Tudo em dia para vender".
+**Deu certo quando:** o cardápio está "no ar", o link está na bio e no Google, e a tela diz "Tudo em dia".
 
 **Dica:** divulgue o link onde o cliente já procura você: bio do Instagram, perfil do Google e status do WhatsApp. O robô já manda o link para quem conversa com ele.
 

@@ -4,8 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  GUIAS, VIDEOS, guiasParaPapel, acharGuia, linkDoGuia, textoWhatsApp, linkWhatsAppDoGuia, ehEquipe,
-  buscarGuias, guiasPorArea, COMECE_POR_AQUI, guiasComecePorAqui, PERGUNTAS_FREQUENTES, registrarAjudaResolveu,
+  GUIAS, guiasParaPapel, acharGuia, linkDoGuia, textoWhatsApp, linkWhatsAppDoGuia, ehEquipe,
+  buscarGuias, buscarPerguntas, guiasPorArea, COMECE_POR_AQUI, guiasComecePorAqui, PERGUNTAS_FREQUENTES, registrarAjudaResolveu,
+  vizinhosDoGuia, partesDoToque, focoDoDestaque, posicaoDoCorte,
 } from "./guiasAjuda.js";
 import { HELP_TIPS } from "./helpTips.js";
 
@@ -217,8 +218,19 @@ t("controle positivo: guia a mais, marca pendente ou passo a menos no documento 
   assert.notEqual(menosUm.passos["contar-estoque"], acharGuia("contar-estoque", "franchisee").passos.length);
 });
 
-t("vídeos têm id do YouTube", () => {
-  for (const v of VIDEOS) assert.match(v.youtubeId, /^[\w-]{11}$/);
+// O botão "Abrir ..." do guia tem de cair numa tela que existe (nome de página de src/pages.config.js).
+const PAGINAS = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../pages.config.js"), "utf8");
+
+t("rota do guia: tela que existe no app, com rótulo 'Abrir ...'; guia da equipe não tem", () => {
+  for (const g of GUIAS) {
+    if (g.publico === "equipe") { assert.equal(g.rota, undefined, g.slug); continue; }
+    if (!g.rota) continue;
+    const pagina = g.rota.url.match(/^\/([A-Za-z]+)(\?|$)/)?.[1];
+    assert.ok(pagina && new RegExp(`"${pagina}":`).test(PAGINAS), `${g.slug}: ${g.rota.url}`);
+    assert.match(g.rota.rotulo, /^Abrir /, g.slug);
+  }
+  const semRota = guiasParaPapel("franchisee").filter((g) => !g.rota).map((g) => g.slug);
+  assert.deepEqual(semRota, ["esqueci-senha", "trocar-unidade", "nonna", "falar-com-maxi"]);
 });
 
 // Tela Ajuda v2 (S10.1, 28/09/2026): busca, "Comece por aqui", por área e FAQ.
@@ -231,6 +243,80 @@ t("buscarGuias: acha por título, sinônimo e área; ignora acento e maiúscula"
   assert.deepEqual(buscarGuias("franchisee", ""), []); // termo vazio não retorna tudo
   assert.deepEqual(buscarGuias("franchisee", "xyz-nao-existe"), []);
   assert.ok(!buscarGuias("franchisee", "ronda da manha").length); // guia de equipe não aparece pro franqueado
+});
+
+t("busca: as palavras das perguntas reais acham o guia certo, em frase ou solta", () => {
+  const casos = [
+    ["desconectar robô", "reconectar-whatsapp"], ["robô não responde", "reconectar-whatsapp"],
+    ["produto não aparece no cardápio", "cardapio-digital"], ["cupom", "cardapio-digital"], ["imprimir", "imprimir-pedido"],
+    ["código de barras", "vendas"], ["leitor", "vendas"], ["cancelar pedido", "pedido-fabrica"], ["mudar horário", "robo-horarios"],
+    ["frete", "robo-entrega"], ["senha", "esqueci-senha"], ["panfleto", "robo-cardapio"], ["arte", "artes"],
+    ["relatório", "relatorio-mes"], ["DRE", "resultado"], ["lucro", "resultado"], ["encomenda", "vendas"],
+    ["fiado", "venda-recebida"], ["a receber", "venda-recebida"], ["como mudar o preço?", "mudar-preco"], ["vendas", "vendas"],
+  ];
+  for (const [termo, slug] of casos) {
+    assert.ok(buscarGuias("franchisee", termo).some((g) => g.slug === slug), `"${termo}" não achou ${slug}`);
+  }
+  assert.equal(buscarGuias("franchisee", "mudar horário")[0].slug, "robo-horarios"); // o mais certeiro vem primeiro
+  assert.deepEqual(buscarGuias("franchisee", "como eu"), []); // só palavra de ligação
+});
+
+t("busca: desligar e pausar o robô não têm guia, quem responde é a pergunta frequente", () => {
+  for (const termo of ["desligar o robô", "pausar o robô", "como desligo o robô"]) {
+    assert.ok(buscarPerguntas(termo).some((f) => f.pergunta === "Como eu desligo o robô?"), termo);
+  }
+  assert.deepEqual(buscarPerguntas(""), []);
+  assert.deepEqual(buscarPerguntas("xyz-nao-existe"), []);
+});
+
+t("vizinhosDoGuia: anterior e próximo da mesma área, respeitando o papel", () => {
+  const v = vizinhosDoGuia(acharGuia("venda-recebida", "franchisee"), "franchisee");
+  assert.equal(v.anterior.slug, "vendas");
+  assert.equal(v.proximo.slug, "corrigir-venda");
+  assert.equal(vizinhosDoGuia(acharGuia("vendas", "franchisee"), "franchisee").anterior, null);
+  assert.equal(vizinhosDoGuia(acharGuia("ronda-manha", "admin"), "franchisee").proximo, null);
+});
+
+t("partesDoToque: negrito no próprio texto quando ele já manda tocar; senão null", () => {
+  assert.deepEqual(partesDoToque("Toque em Vendas, na barra de baixo.", "Vendas"), ["Toque em ", "Vendas", ", na barra de baixo."]);
+  assert.deepEqual(partesDoToque('toque em "+ Pagou em 2 formas", embaixo', "+ Pagou em 2 formas"), ['toque em "', "+ Pagou em 2 formas", '", embaixo']);
+  assert.equal(partesDoToque("Cliente novo? Digite o nome.", "Cliente"), null);
+  assert.equal(partesDoToque("Toque em Salvarei.", "Salvar"), null); // palavra maior não conta
+  assert.equal(partesDoToque('toque em "Cliente não quis informar"', "Cliente"), null); // entre aspas é outro botão
+  assert.equal(partesDoToque("Toque em Salvar.", undefined), null);
+});
+
+// Imagem de mentira: fundo branco, com um contorno (halo rosado + traço vermelho) entre as linhas pedidas.
+function foto(largura, altura, retangulos) {
+  const px = new Uint8ClampedArray(largura * altura * 4).fill(255);
+  for (const { y, h, cor } of retangulos) {
+    for (let j = y; j < y + h; j++) for (let x = 5; x < largura - 5; x++) {
+      px.set(cor, (j * largura + x) * 4);
+    }
+  }
+  return px;
+}
+const VERMELHO = [185, 28, 28, 255];
+const HALO = [242, 214, 214, 255];
+
+t("focoDoDestaque: acha o contorno marcado e ignora botão cheio, borda e sublinhado", () => {
+  const traco = (y, h = 5, cor = VERMELHO) => ({ y, h, cor });
+  const perto = (achado, esperado) => assert.ok(achado && achado.every((v, i) => Math.abs(v - esperado[i]) < 0.01), String(achado));
+  perto(focoDoDestaque(foto(100, 400, [traco(300), traco(343)]), 100, 400), [300 / 400, 348 / 400]);
+  // com halo, o traço fino também conta
+  perto(focoDoDestaque(foto(100, 400, [traco(296, 4, HALO), traco(300, 3), traco(343, 3), traco(346, 4, HALO)]), 100, 400), [300 / 400, 346 / 400]);
+  assert.equal(focoDoDestaque(foto(100, 400, [traco(50, 40)]), 100, 400), null); // botão cheio
+  assert.equal(focoDoDestaque(foto(100, 400, [traco(50, 3), traco(90, 2)]), 100, 400), null); // sublinhado e borda
+  assert.equal(focoDoDestaque(foto(100, 400, []), 100, 400), null);
+});
+
+t("posicaoDoCorte: centraliza o contorno sem passar das bordas", () => {
+  assert.equal(posicaoDoCorte(null, 2, 1), 0); // sem contorno: mostra o alto
+  assert.equal(posicaoDoCorte([0.8, 0.9], 0.5, 1), 0); // foto já cabe
+  assert.equal(posicaoDoCorte([0.45, 0.55], 2, 1), 0.5);
+  assert.equal(posicaoDoCorte([0.9, 1], 2, 1), 1);
+  assert.equal(posicaoDoCorte([0, 0.1], 2, 1), 0);
+  assert.ok(Math.abs(posicaoDoCorte([0.2, 0.9], 2, 1) - 0.36) < 0.001); // contorno maior que o recorte: o começo dele
 });
 
 t("guiasPorArea: agrupa sem perder nenhum guia e sem repetir área", () => {

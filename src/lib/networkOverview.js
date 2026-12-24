@@ -372,7 +372,8 @@ export function resumoRede(rows) {
   const acima = rows.filter((r) => num(r.rev_mtd) > num(r.rev_prev_same)).length;
   const cairam = rows.filter(caiu).length;
   const subiram = rows.filter(subiu).length;
-  return { total: rows.length, receitaMes, receitaAnterior, deltaPct, venderam7d, abaixo, acima, cairam, subiram };
+  const semVenda7d = rows.filter(semVenda).length; // a mesma régua do filtro que o cartão abre
+  return { total: rows.length, receitaMes, receitaAnterior, deltaPct, venderam7d, semVenda7d, abaixo, acima, cairam, subiram };
 }
 
 // ---------- nomes ----------

@@ -59,6 +59,9 @@ const TEXTOS = {
     `Vi que o robô da unidade ${c.unidade} está sem forma de pagamento configurada. Vamos configurar juntos?`,
   pix_missing: (c) =>
     `Vi que a unidade ${c.unidade} aceita PIX, mas a chave ainda não foi cadastrada. Consigo te ajudar a cadastrar agora?`,
+  nao_lanca: (c) =>
+    `Vi que a unidade ${c.unidade} comprou mais da fábrica do que registrou de venda no app. Ficou alguma venda sem lançar? Posso te ajudar a colocar em dia.`,
+  conversar: (c) => `Queria falar com você sobre a unidade ${c.unidade}. Qual é o melhor horário para você hoje?`,
   default: (c) => `Passando para saber como estão as coisas na unidade ${c.unidade}. Posso ajudar em algo?`,
 };
 

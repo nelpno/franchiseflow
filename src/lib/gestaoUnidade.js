@@ -1,0 +1,111 @@
+// Gestão da unidade (Ficha): transforma o jsonb de get_cs_relatorio_unidade em linhas por mês e nos
+// "Pontos para a conversa". Puro, sem alias "@/": node src/lib/gestaoUnidade.test.mjs
+import { formatBRLInteger } from "./formatters.js";
+import { nomeMes } from "./adminFormat.js";
+
+const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+const plural = (n, um, varios) => (n === 1 ? um : varios);
+
+// "Nhoque Recheado com 4 Queijos - 700g" → "Nhoque Recheado com 4 Queijos 700g"
+export const nomeProduto = (p) => String(p || "").replace(/\s+-\s+/g, " ").trim();
+
+/** Uma linha por mês, do mais novo ao mais velho, com a barra de faturamento em % do maior mês. */
+export function mesesDaGestao(rel) {
+  const meses = (rel?.meses || []).filter((m) => m?.mes);
+  const maior = Math.max(1, ...meses.map((m) => num(m.faturamento) || 0));
+  return [...meses]
+    .sort((a, b) => String(b.mes).localeCompare(String(a.mes)))
+    .map((m) => {
+      const anuncio = num(m.vieram_do_anuncio?.compraram) || 0;
+      const conta = num(m.escreveram_por_conta?.compraram) || 0;
+      const pessoas = num(m.pessoas_que_escreveram) || 0;
+      return {
+        mes: m.mes,
+        rotulo: nomeMes(m.mes, { curto: true }),
+        parcial: !!m.parcial_ate_ontem,
+        dias: num(m.dias),
+        faturamento: num(m.faturamento) || 0,
+        barra: Math.round(((num(m.faturamento) || 0) / maior) * 100),
+        vendas: num(m.vendas) || 0,
+        ticket: num(m.ticket_medio),
+        compras: num(m.compras_a_fabrica) || 0,
+        verba: num(m.verba_anuncio_bruta) || 0,
+        pessoas,
+        conversao: pessoas > 0 ? Math.round((100 * (anuncio + conta)) / pessoas) : null,
+      };
+    });
+}
+
+/** Posição do último mês fechado: { texto, abaixo } ou null. */
+export function posicaoFechada(rel) {
+  const parcial = new Set((rel?.meses || []).filter((m) => m?.parcial_ate_ontem).map((m) => m.mes));
+  const p = [...(rel?.posicao_na_rede || [])].filter((x) => x?.faturamento?.posicao && !parcial.has(x.mes)).sort((a, b) => String(b.mes).localeCompare(String(a.mes)))[0];
+  if (!p) return null;
+  const f = p.faturamento;
+  const doMes = (rel.meses || []).find((m) => m.mes === p.mes);
+  const abaixo = num(doMes?.faturamento) !== null && num(f.mediana_rede) !== null && Number(doMes.faturamento) < Number(f.mediana_rede);
+  return {
+    mes: p.mes,
+    abaixo,
+    texto: `${f.posicao}ª de ${f.de} em ${nomeMes(p.mes)}`,
+    detalhe: `Metade da rede vendeu ${formatBRLInteger(f.mediana_rede)} ou mais.`,
+  };
+}
+
+/**
+ * O que vale falar com a unidade, do que mais segura a venda ao que menos segura. Só número medido;
+ * nunca culpa. → [{ chave, titulo, texto, bom }] (até `max`)
+ */
+export function pontosDaGestao(rel, { max = 5 } = {}) {
+  if (!rel) return [];
+  const pontos = [];
+  const atual = [...(rel.meses || [])].sort((a, b) => String(b.mes).localeCompare(String(a.mes)))[0] || {};
+  const mes = nomeMes(atual.mes);
+
+  const campeoes = rel.estoque?.campeoes_de_venda_zerados || [];
+  if (campeoes.length) {
+    const nomes = campeoes.slice(0, 5).map((c) => `${nomeProduto(c.produto)} (${c.vendidos_60d})`);
+    pontos.push({
+      chave: "estoque",
+      titulo: campeoes.length === 1 ? "Um dos mais vendidos está zerado" : `${campeoes.length} dos mais vendidos estão zerados`,
+      texto: `${nomes.join(", ")}${campeoes.length > 5 ? ` e mais ${campeoes.length - 5}` : ""}. Entre parênteses, quantos vendeu em 60 dias.`,
+    });
+  }
+
+  const falta = num(atual.robo_disse_que_acabou) || 0;
+  if (falta >= 10) {
+    pontos.push({ chave: "faltou", titulo: `O robô respondeu ${falta} vezes que não tinha o produto`, texto: `Contagem de ${mes}. Conferir com a unidade o que está zerado no app.` });
+  }
+
+  const semCompra = num(atual.chegaram_ao_pagamento_e_nao_compraram) || 0;
+  if (semCompra >= 2) {
+    pontos.push({ chave: "pagamento", titulo: `${semCompra} pessoas chegaram ao pagamento e não compraram`, texto: `Em ${mes}. Vale chamar uma por uma.` });
+  }
+
+  const comp = rel.comprovantes || {};
+  const semVenda = num(comp.imagens_depois_do_pix_sem_venda_lancada) || 0;
+  if (semVenda >= 1) {
+    const datas = [...new Set(comp.datas || [])].slice(0, 4).join(", ");
+    pontos.push({
+      chave: "comprovante",
+      titulo: `${semVenda} ${plural(semVenda, "imagem enviada", "imagens enviadas")} depois do Pix sem venda lançada`,
+      texto: `${datas ? `Dias ${datas}. ` : ""}Pode ser comprovante de venda que ficou sem lançar: conferir a conversa antes de perguntar.`,
+    });
+  }
+
+  const dias = num(rel.compras_a_fabrica?.dias_desde_o_ultimo_entregue);
+  if (dias !== null && dias >= 30) {
+    pontos.push({ chave: "pedido", titulo: `Último pedido chegou há ${dias} dias`, texto: "Perguntar como está o estoque e ajudar a montar o próximo." });
+  }
+
+  const pos = posicaoFechada(rel);
+  if (pos?.abaixo) pontos.push({ chave: "posicao", titulo: `${pos.texto} em venda`, texto: pos.detalhe });
+
+  const subiu = (rel.produtos?.mais_vendidos_30d || [])
+    .map((p) => ({ nome: nomeProduto(p.produto), agora: num(p.unidades_30d) || 0, antes: num(p.unidades_30d_anteriores) || 0 }))
+    .filter((p) => p.agora >= 5 && p.agora >= p.antes * 2)
+    .sort((a, b) => b.agora - b.antes - (a.agora - a.antes))[0];
+  const cortados = pontos.slice(0, subiu ? max - 1 : max);
+  if (subiu) cortados.push({ chave: "bom", bom: true, titulo: `${subiu.nome} subiu de ${subiu.antes} para ${subiu.agora}`, texto: "Unidades em 30 dias. Bom para começar a conversa." });
+  return cortados;
+}

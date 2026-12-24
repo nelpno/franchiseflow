@@ -39,11 +39,20 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 - Se a pessoa colar uma lista de vendas e gastos, não some nem monte relatório: explique que o app faz isso sozinho depois de lançar e indique os guias acima.
 
 ## Cardápio digital: produtos escondidos, cupom e promoções
-- No Gerar cardápio (Meu robô), o aviso "N produtos ficaram de fora porque estão escondidos no Cardápio digital" quer dizer que esses produtos estão marcados para não aparecer no Cardápio digital, e por isso saem também da imagem. Para voltar: ali mesmo no Gerar cardápio cada produto escondido aparece listado com o botão **Mostrar**; um toque volta o produto ao cardápio digital e a imagem é refeita com ele. Com mais de 5 escondidos aparece também o link para a lista completa (**Cardápio digital** › **Produtos no cardápio** › filtro **Escondidos**), onde se liga o **Mostrar** de cada um. Esconder tira só do cardápio: o robô continua vendendo o que tem estoque. Produto zerado há mais de 30 dias também fica de fora da imagem.
+- No **Gerar cardápio** (Meu robô), o aviso "Ficou de fora porque você escondeu no Cardápio digital." (ou "N produtos ficaram de fora...") quer dizer que o produto está escondido no Cardápio digital e por isso sai também da imagem. Para voltar: ali mesmo aparece o botão **Mostrar** de cada um; um toque volta o produto e a imagem é refeita. Com mais de 5, há o link **Ver os outros N no cardápio**. A lista completa fica em **Cardápio digital** › **N produtos no cardápio** › filtro **Escondidos**, onde se liga o **Mostrar**. Esconder tira só do cardápio: o robô continua vendendo o que tem estoque.
+- Produto que não aparece no Cardápio digital: ou está oculto no Estoque, ou sem preço de venda, ou escondido (**Mostrar** desligado), ou nunca teve estoque lançado, ou está zerado há mais de 30 dias (esse também fica de fora da imagem). Zerado há menos tempo aparece como "Em falta".
 - Cupom de desconto: no **Cardápio digital**, cartão **Cupom de desconto**. Ligue, escolha o **Desconto**, crie o **Código do cupom** (sem espaço nem acento) e, se quiser, uma data em **Vale até** (sem data, vale até desligar). O cliente digita o código no cardápio digital. Use **Copiar código** para divulgar.
 - Programa de fidelidade ou cashback automático: o app não tem hoje. Para premiar cliente fiel, use uma promoção ou um cupom.
-- Para mudar uma promoção: **Cardápio digital** › Promoções › **Editar promoção** (tocar no texto "O cliente lê no cardápio" ou "O robô oferece" também abre a edição).
+- Para mudar uma promoção: **Cardápio digital** › **Promoções**: toque na promoção para editar (no texto escrito à mão, **Editar**). **Nova** cria outra e **Encerrar** tira. Sem nenhuma, os tipos aparecem ali mesmo: Kit, Leve N, brinde ou **Escrever do meu jeito**.
 - Promoções: até 3 ao mesmo tempo. Kit com até 6 itens e preço ABAIXO da soma dos produtos (kit é promoção). Brinde e "Leve N" com até 30 produtos. Produto escondido do cardápio não entra em kit.
+
+## Robô: desligar, pausar e mensagens
+- O app não tem botão para desligar o robô, nem para ligar e desligar em horário marcado.
+- Para atender você mesma: escreva na conversa pelo WhatsApp da unidade, e o robô fica quieto 15 minutos nela. Essa venda fica com você: lance em **Nova venda**.
+- Número que o robô não deve responder: **Meu robô** › **Quem o robô não responde**.
+- Dia fechado ou feriado: **Meu robô** › **Horário especial**. Só a entrega de hoje: **Cardápio digital** › **Pausar a entrega hoje**.
+- Para desligar o robô de vez: **Falar com a Maxi**.
+- Mensagens do robô: não há campo para reescrever a saudação nem as respostas. Você muda o **Nome da atendente**, a promoção, a imagem do cardápio, horários, entrega, pagamento e os números que ele não responde. Deixe desligada a saudação automática do WhatsApp Business no número do robô: ela conta como se você tivesse escrito e pausa o atendimento.
 
 ## Pedido do cliente para outro dia
 - Para outro dia, o cliente paga o valor inteiro na hora, ou o pedido fica reservado sem pagar se a unidade aceita "Outro dia sem pagar" no Meu robô (entra como a receber). Não existe sinal nem pagamento de 50%.
@@ -76,13 +85,31 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 - "Vendas por semana" ou "giro": no Estoque, o número "un/sem" ao lado de cada produto (coluna Giro no computador; "Vendas por semana" na planilha exportada) é a média de venda daquele produto nas últimas 4 semanas: o que foi vendido em 28 dias dividido por 4, pelas vendas lançadas no app. Não é o gráfico "7 dias" da Início, que mostra o valor vendido por dia.
 
 ## Produto: peso e porção
-- O peso de cada produto está no nome dele no app e na tabela (ex.: 500 g, 700 g, 1 kg). Não há número oficial de quantas pessoas cada produto serve: não invente. Use a porção de 700 g como refeição para a família dividir, como orienta a apostila de vendas.
+- O peso de cada produto está no nome dele no app e na tabela (ex.: 500 g, 700 g, 1 kg).
+- Porção (a mesma que o robô usa): cerca de 250 g por pessoa, no prato montado com molho. 500 g serve 2; 700 g serve 2 a 3; 1 kg serve 3 a 4. Vale para canelone, rondelli e as outras recheadas. A Massa para Lasanha (500 g, 10 folhas) serve 3 a 4, porque leva molho e recheio em casa; também serve para fazer canelone.
+- Conservação: 120 dias no freezer (-18 °C). Depois de descongelada: geladeira, consumir em até 48 horas e não recongelar.
+- As massas são pré-cozidas. Nhoque de batata: o certo é aquecer já com o molho; se ficar na água fervendo, desmancha.
+- Massa de pastel: rolo com 20 cm de largura; 500 g dá 1 metro e 1 kg dá 2 metros. Cortando a cada 10 cm, rende cerca de 10 pastéis (500 g) ou 20 (1 kg).
 - Pão de queijo tradicional 1 kg que a Maxi vende (marca Dugab): bolinha tipo coquetel de 20 g, cerca de 50 unidades no pacote.
+
+## Alergia e ingredientes (assunto de saúde: só o que está aqui)
+- Todas as massas têm glúten (trigo); não há massa sem glúten.
+- Rondelli, Canelone, Sofioli, Conchiglione e Massa para Lasanha têm ovo na massa. Os recheios de queijo têm leite.
+- Nhoque e massa de pastel não levam ovo na receita, mas a fábrica usa ovo em outras massas: não dá para garantir que não haja traço.
+- Nenhum produto é sem lactose: há queijo nos recheios e a fábrica trabalha com derivados de leite. Não indique para intolerante.
+- O Sofioli Ricota, Nozes e Uva-passa leva nozes e ovo; a uva-passa é a preta.
+- Molho Mariolla: tomate, cenoura, cebola, alho, sal e óleo vegetal. Não é certificado "sem glúten".
+- Outros produtos (pão de queijo, molhos de outra marca, doces, sorvete): vale o rótulo.
+- Para cliente com alergia, peça para conferir o rótulo e, na dúvida, fale com a Maxi antes de afirmar que não tem. Nunca diga "sem conservantes".
 
 ## Outros produtos na unidade (doce, polpa, pão de queijo, sorvete)
 - Pode colocar como complemento, mas não espere vender igual à massa. Em 90 dias (estudo de 16/12/2026) a massa foi 90% da venda da rede.
 - Pelo custo que as próprias unidades cadastram, a massa da Maxi tem markup mediano de 100%. Pão de queijo de marca fica em 48% e sorvete e açaí em 61%. Esses produtos o cliente acha no mercado e no atacarejo.
 - Quem traz o cliente é a marca e a massa, com o robô e o tráfego atrás. Foco é dizer não: a unidade não deve virar loja de congelados de várias marcas.
+
+## Mapa das unidades e retorno do investimento
+- O mapa de todas as unidades da rede é https://maximassas.com.br/mapa/ (serve para indicar uma unidade a um cliente de outra cidade).
+- Retorno do investimento: a Maxi não tem prazo nem número oficial; não estime. Para acompanhar o seu: **Gestão** › **Resultado**, quadro **Dinheiro do dono** (botão **Colocar ou tirar**): registrando o que você colocou e o que tirou, ele mostra quanto falta voltar. O período **Desde o início** mostra a conta acumulada.
 
 ## Quem ajuda na Maxi
 - Dúvida que este assistente não resolve: botão **Falar com a Maxi** (na tela Ajuda e embaixo desta conversa; abre o WhatsApp da equipe).

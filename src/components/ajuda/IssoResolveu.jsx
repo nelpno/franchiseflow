@@ -1,62 +1,59 @@
 import { useEffect, useRef, useState } from "react";
-import { CARTAO } from "@/components/shared/adminUi";
+import MaterialIcon from "@/components/ui/MaterialIcon";
+import { BTN_PRIMARIO, BTN_SECUNDARIO } from "@/components/shared/adminUi";
+import { linkFalarComMaxiDoGuia } from "@/lib/contatoMaxi";
 import { registrarAjudaResolveu } from "@/lib/guiasAjuda";
 import { registrarEvento } from "@/lib/telemetria";
 
-// "Isso resolveu?" (S10.2, 28/09/2026): só aparece no guia aberto pela tela Ajuda v2
-// (atrás de ui_v2). Um clique, sem confirmação — o registro é só telemetria (Clarity),
-// nunca grava nada que a pessoa precise desfazer. S21.3 lê o evento por guia: mais de
-// 30% de "Não" no mês = reescrever.
+// "Isso resolveu?" em uma linha no fim do guia. O "Não" entrega na hora os dois caminhos de ajuda (60 dias com o
+// quadro antigo: 1 resposta). Só a franqueada vê.
 //
-// A região `role="status"` fica MONTADA o tempo todo, mesmo vazia (P3, 28/09/2026):
-// leitor de tela só anuncia mudança de uma live region que já existia ANTES da troca
-// de conteúdo — criar a região só na hora da resposta (como a 1ª versão fazia,
-// trocando o card inteiro) não anuncia nada em parte dos leitores. Ao responder, o
-// foco vai pra essa região (`tabIndex={-1}` + `.focus()`) — sem isso o foco ficava
-// "perdido" no botão que acabou de sumir do DOM.
-export default function IssoResolveu({ slug }) {
+// A região `role="status"` fica montada o tempo todo, mesmo vazia: leitor de tela só anuncia mudança de uma região
+// que já existia. Ao responder, o foco vai para ela (o botão tocado some).
+export default function IssoResolveu({ guia }) {
   const [resposta, setResposta] = useState(null);
-  const confirmacaoRef = useRef(null);
+  const respostaRef = useRef(null);
+  const linkMaxi = linkFalarComMaxiDoGuia(guia);
 
   useEffect(() => {
-    if (resposta) confirmacaoRef.current?.focus();
+    if (resposta) respostaRef.current?.focus();
   }, [resposta]);
 
   const escolher = (valor) => {
     setResposta(valor);
-    const nome = registrarAjudaResolveu(slug, valor); // Clarity
+    const nome = registrarAjudaResolveu(guia.slug, valor); // Clarity
     if (nome) registrarEvento(nome, { semClarity: true }); // nosso banco (src/lib/telemetria.js)
   };
+  const perguntarANonna = () =>
+    window.dispatchEvent(new CustomEvent("nonna:abrir", { detail: { pergunta: `Não consegui resolver com o guia: ${guia.titulo}. Me ajuda?` } }));
 
   return (
-    <div className={`${CARTAO} flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-between sm:text-left`}>
-      {!resposta && <p className="text-sm font-semibold text-ink">Isso resolveu?</p>}
+    <div>
       {!resposta && (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => escolher("sim")}
-            className="min-h-10 rounded-xl border-2 border-brand bg-white px-5 font-semibold text-brand-dark touch-manipulation active:opacity-70"
-          >
-            Sim
-          </button>
-          <button
-            type="button"
-            onClick={() => escolher("nao")}
-            className="min-h-10 rounded-xl border border-surface-line bg-white px-5 font-semibold text-ink-2 touch-manipulation active:opacity-70"
-          >
-            Não
-          </button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <p className="mr-1 text-sm font-semibold text-ink-2">Isso resolveu?</p>
+          <button type="button" onClick={() => escolher("sim")} className={`${BTN_SECUNDARIO} min-h-11 min-w-16 touch-manipulation`}>Sim</button>
+          <button type="button" onClick={() => escolher("nao")} className={`${BTN_SECUNDARIO} min-h-11 min-w-16 touch-manipulation`}>Não</button>
         </div>
       )}
-      <div
-        ref={confirmacaoRef}
-        role="status"
-        tabIndex={-1}
-        className={resposta ? "w-full text-sm text-ink-2 outline-none" : "sr-only"}
-      >
-        {resposta === "sim" && "Que bom! Obrigado por avisar."}
-        {resposta === "nao" && "Anotado — vamos rever este guia."}
+      <div ref={respostaRef} role="status" tabIndex={-1} className={resposta ? "space-y-3 text-center outline-none" : "sr-only"}>
+        {resposta === "sim" && <p className="text-sm text-ink-2">Que bom! Obrigado por avisar.</p>}
+        {resposta === "nao" && (
+          <>
+            <p className="text-sm text-ink-2">Vamos rever este guia. Peça ajuda agora:</p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+              {linkMaxi && (
+                <a href={linkMaxi} target="_blank" rel="noopener noreferrer" className={`${BTN_PRIMARIO} min-h-11`}>
+                  <MaterialIcon icon="chat" size={18} aria-hidden="true" />
+                  Falar com a Maxi
+                </a>
+              )}
+              <button type="button" onClick={perguntarANonna} className={`${BTN_SECUNDARIO} min-h-11 touch-manipulation`}>
+                Perguntar à Nonna
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

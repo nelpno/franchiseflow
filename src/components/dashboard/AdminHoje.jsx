@@ -17,6 +17,7 @@ import ResumoRedeCards from "./hoje/ResumoRedeCards";
 import QuemPrecisaDeVoce from "./hoje/QuemPrecisaDeVoce";
 import PendenciasGrid from "./hoje/PendenciasGrid";
 import MuralResumoCard from "./hoje/MuralResumoCard";
+import DecisoesDoNelson from "@/components/customer-success/DecisoesDoNelson";
 import CanaisResumoCard from "@/components/canais/CanaisResumoCard";
 import ErrorState from "@/components/shared/ErrorState";
 import { H1, PAGINA } from "@/components/shared/adminUi";
@@ -74,12 +75,10 @@ export default function AdminHoje() {
     pessoas: funilAtualQuery.data?.network_reached != null ? Number(funilAtualQuery.data.network_reached) : null,
   };
 
-  // Mural: secundária, não trava a tela principal. `assignee` entrou em 26/09 (item 35)
-  // para dar "resolvidas em 30 dias" e "sem responsável" — sem ele o Nelson não via se o
-  // CS está andando.
+  // Mural: secundária, não trava a tela principal.
   const muralQuery = useQuery({
     queryKey: ["cs-tasks-resumo-hoje"],
-    queryFn: ({ signal }) => getCsTasks({ columns: "franchise_id,column_status,moved_to_column_at,assignee", signal }),
+    queryFn: ({ signal }) => getCsTasks({ columns: "franchise_id,column_status,moved_to_column_at", signal }),
     staleTime: 60 * 1000,
   });
   const mural = {
@@ -137,6 +136,9 @@ export default function AdminHoje() {
       <ResumoRedeCards resumo={resumo} funil={funil} mes={mesesVerba(overview)?.mes} fatDia={fatDia} />
 
       <QuemPrecisaDeVoce overview={overview} />
+
+      {/* Só admin e só quando há: o que o CS mandou para o dono decidir. */}
+      <DecisoesDoNelson />
 
       {/* Canais de venda (10/11/2026): robô × cardápio × à mão, 7 dias; carga própria, não trava o Hoje. */}
       <CanaisResumoCard />

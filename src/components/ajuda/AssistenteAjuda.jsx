@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
+import { toast } from "sonner";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import MarkdownSimples from "@/components/customer-success/MarkdownSimples";
 import { acharGuia, ehEquipe } from "@/lib/guiasAjuda";
@@ -9,6 +10,7 @@ import { registrarEvento } from "@/lib/telemetria";
 import { listarFranquias } from "@/lib/franchisesCache";
 import { nomeDaUnidade } from "@/lib/franchiseUtils";
 import SeletorUnidadeNonna, { unidadeDaUrl } from "@/components/ajuda/SeletorUnidadeNonna";
+import { blocosDaResposta, continuacoes, sugestoesDaTela, textoParaCopiar } from "@/lib/nonnaSugestoes";
 
 // Nonna, a assistente da franqueada (15/12/2026; nome em 16/12): substitui o GPT "Assistente Maxi Massas" do ChatGPT.
 // Edge `assistente-franqueada` (base = guias da Ajuda + perguntas frequentes + regras da rede + apostilas; ferramentas
@@ -18,23 +20,12 @@ import SeletorUnidadeNonna, { unidadeDaUrl } from "@/components/ajuda/SeletorUni
 // Interface de 16/12/2026 (Nelson: "estilo dos melhores LLM"): conversa ocupa a altura toda, resposta sem balão com
 // a marca da Nonna, texto aparecendo aos poucos (a Edge devolve tudo de uma vez; o efeito é só na tela e respeita
 // "reduzir movimento"), copiar, 👍/👎, tentar de novo, caixa que cresce e botão redondo de enviar.
+// 24/12/2026: sugestões por tela e 2 perguntas de continuação (src/lib/nonnaSugestoes.js), texto pronto em quadro com
+// "Copiar texto", evento `nonna:abrir` e cartão da Ajuda compacto até a 1ª pergunta.
 const chaveDe = (userId, evo) => `assistente-ajuda-v1:${userId || "-"}:${evo || "-"}`;
 const EVENTO_CONVERSA = "nonna-conversa";
 const EVENTO_UNIDADE = "nonna-unidade-equipe";
 const chaveUnidadeEquipe = (userId) => `nonna-unidade-equipe:${userId || "-"}`;
-const SUGESTOES = [
-  { icone: "point_of_sale", texto: "Quanto eu vendi este mês?" },
-  { icone: "trending_up", texto: "Faz uma análise do meu mês" },
-  { icone: "inventory_2", texto: "O que está acabando no estoque?" },
-  { icone: "local_shipping", texto: "Até quando posso fazer o pedido da semana?" },
-];
-// Equipe (admin/manager): pergunta pela unidade escolhida no seletor da conversa. Todas precisam de unidade.
-const SUGESTOES_EQUIPE = [
-  { icone: "trending_up", texto: "Faz uma análise do mês desta unidade" },
-  { icone: "point_of_sale", texto: "Quanto esta unidade vendeu este mês?" },
-  { icone: "inventory_2", texto: "O que está acabando no estoque dela?" },
-  { icone: "local_shipping", texto: "Quais foram os últimos pedidos dela à fábrica?" },
-];
 const ESPERA = [
   [0, "Pensando"],
   [3500, "Conferindo os dados"],
@@ -85,17 +76,18 @@ function useRevelar(texto, ativo) {
   return { visivel: v, pronto: false };
 }
 
-function RespostaNonna({ m, i, role, onAbrir, avaliar, tentarDeNovo, nova }) {
+function RespostaNonna({ m, i, role, onAbrir, avaliar, tentarDeNovo, nova, seguintes, onPerguntar }) {
   const { visivel, pronto } = useRevelar(m.content || "", nova);
-  const [copiado, setCopiado] = useState(false);
-  const copiar = async () => {
+  const [copiado, setCopiado] = useState(null); // "tudo" ou a posição do quadro
+  const copiar = async (conteudo, qual) => {
     try {
-      await navigator.clipboard.writeText(m.content || "");
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 1600);
-      registrarEvento("nonna_copiar");
-    } catch { /* sem área de transferência */ }
+      await navigator.clipboard.writeText(textoParaCopiar(conteudo));
+      setCopiado(qual);
+      setTimeout(() => setCopiado(null), 1600);
+      registrarEvento("nonna_copiar", { detalhe: qual === "tudo" ? "resposta" : "texto pronto" });
+    } catch { toast.error("Não consegui copiar. Segure o dedo no texto para copiar."); }
   };
+  const tudo = () => blocosDaResposta(m.content).map((b) => b.texto).join("\n\n");
   if (m.erro) {
     return (
       <div className="flex gap-3 animate-in fade-in duration-300">
@@ -114,7 +106,20 @@ function RespostaNonna({ m, i, role, onAbrir, avaliar, tentarDeNovo, nova }) {
     <div className="flex gap-3 animate-in fade-in slide-in-from-bottom-1 duration-300">
       <MarcaNonna tamanho="sm" />
       <div className="min-w-0 flex-1 pt-0.5 text-[15px] leading-relaxed text-ink [&_li]:my-0.5 [&_p]:my-1.5">
-        <MarkdownSimples texto={visivel} />
+        {blocosDaResposta(visivel).map((b, k) => (b.tipo === "pronto" ? (
+          <div key={k} className="my-2 rounded-2xl border border-surface-line bg-surface p-3">
+            <MarkdownSimples texto={b.texto} />
+            {pronto && (
+              <button type="button" onClick={() => copiar(b.texto, k)}
+                className="mt-2 flex min-h-11 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-dark active:scale-[0.98]">
+                <MaterialIcon icon={copiado === k ? "check" : "content_copy"} size={17} />
+                {copiado === k ? "Copiado" : "Copiar texto"}
+              </button>
+            )}
+          </div>
+        ) : (
+          <MarkdownSimples key={k} texto={b.texto} />
+        )))}
         {pronto && (m.guias || []).length > 0 && (
           <div className="mt-2 flex flex-col gap-2">
             {m.guias.map((slug) => {
@@ -134,9 +139,10 @@ function RespostaNonna({ m, i, role, onAbrir, avaliar, tentarDeNovo, nova }) {
         )}
         {pronto && (
           <div className="-ml-2.5 mt-1 flex items-center text-ink-3 animate-in fade-in duration-300">
-            <button type="button" onClick={copiar} aria-label={copiado ? "Copiado" : "Copiar resposta"} title={copiado ? "Copiado" : "Copiar"}
+            <button type="button" onClick={() => copiar(tudo(), "tudo")} aria-label={copiado === "tudo" ? "Copiado" : "Copiar resposta"}
+              title={copiado === "tudo" ? "Copiado" : "Copiar"}
               className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-surface-2 hover:text-ink">
-              <MaterialIcon icon={copiado ? "check" : "content_copy"} size={17} />
+              <MaterialIcon icon={copiado === "tudo" ? "check" : "content_copy"} size={17} />
             </button>
             {m.logId && (m.nota ? (
               <span className="ml-1 text-xs">{m.nota === 1 ? "Obrigado pelo retorno!" : "Obrigado, vamos melhorar essa resposta."}</span>
@@ -151,6 +157,17 @@ function RespostaNonna({ m, i, role, onAbrir, avaliar, tentarDeNovo, nova }) {
                   <MaterialIcon icon="thumb_down" size={17} />
                 </button>
               </>
+            ))}
+          </div>
+        )}
+        {pronto && seguintes.length > 0 && (
+          <div className="mt-1 flex flex-col items-start gap-2 animate-in fade-in duration-300">
+            {seguintes.map((t) => (
+              <button key={t} type="button" onClick={() => onPerguntar(t)}
+                className="flex min-h-11 items-center gap-2 rounded-2xl border border-surface-line bg-white px-3.5 py-2 text-left text-sm font-medium text-ink shadow-sm transition-colors hover:border-brand/40 hover:text-brand">
+                <MaterialIcon icon="arrow_forward" size={16} className="shrink-0 text-ink-3" />
+                <span>{t}</span>
+              </button>
             ))}
           </div>
         )}
@@ -180,7 +197,7 @@ function Pensando() {
   );
 }
 
-export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", tela = "Ajuda", guiaTela = null, rodape = null }) {
+export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", tela = "Ajuda", guiaTela = null, rodape = null, pedido = null, onPedidoFeito }) {
   const gaveta = variante === "gaveta";
   const origem = useRef(Math.random().toString(36).slice(2)); // ignora o próprio aviso de conversa mudada
   const { user, selectedFranchise } = useAuth();
@@ -188,14 +205,15 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
   // Equipe Maxi: não tem o seletor do topo; escolhe a unidade aqui (SeletorUnidadeNonna). A franqueada segue com a
   // unidade do topo. A escolha fica no sessionStorage e vale para o cartão e a gaveta (EVENTO_UNIDADE).
   const equipe = ehEquipe(role);
-  const evoDaTela = equipe ? unidadeDaUrl(location) : null;
   const [evoEquipe, setEvoEquipe] = useState(() => {
     if (!equipe) return null;
-    try { return evoDaTela || sessionStorage.getItem(chaveUnidadeEquipe(user?.id)) || null; } catch { return evoDaTela; }
+    try { return sessionStorage.getItem(chaveUnidadeEquipe(user?.id)) || null; } catch { return null; }
   });
   const [franquias, setFranquias] = useState([]);
   const [seletorAberto, setSeletorAberto] = useState(false);
-  const [perguntaEspera, setPerguntaEspera] = useState(null); // sugestão tocada antes de escolher a unidade
+  // `?id=` e afins só valem se forem de uma unidade da lista (em outra tela o `id` pode ser de outra coisa).
+  const daUrl = equipe ? unidadeDaUrl(location) : null;
+  const evoDaTela = franquias.some((f) => f.evolution_instance_id === daUrl) ? daUrl : null;
   const evo = equipe ? evoEquipe : selectedFranchise?.evolution_instance_id || null;
   // Conversa por usuário e por unidade: outra pessoa na mesma aba, ou a troca de unidade, não herda o histórico.
   const chave = chaveDe(user?.id, evo);
@@ -224,15 +242,14 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
     window.addEventListener(EVENTO_UNIDADE, ouvir);
     return () => { vivo = false; window.removeEventListener(EVENTO_UNIDADE, ouvir); };
   }, [equipe]);
-  // Unidade guardada (ou vinda da URL) que não está na lista de quem pergunta: descarta, para não mandar à Edge um
+  // Unidade guardada que não está na lista de quem pergunta: descarta, para não mandar à Edge um
   // evo que só volta "não está entre as suas" com o seletor dizendo "Escolher unidade".
   useEffect(() => {
     if (!franquias.length || !evoEquipe || franquias.some((f) => f.evolution_instance_id === evoEquipe)) return;
     setEvoEquipe(null);
     try { sessionStorage.removeItem(chaveUnidadeEquipe(user?.id)); } catch { /* sem storage */ }
   }, [franquias, evoEquipe, user?.id]);
-  // Abriu a Ficha (ou o Mural/Financeiro de uma unidade): a Nonna passa a falar dela, e ela fica guardada para as
-  // outras telas (também quando já veio da URL no primeiro desenho).
+  // Abriu a Ficha (ou outra tela de uma unidade): a Nonna passa a falar dela, e ela fica guardada para as outras telas.
   useEffect(() => { if (evoDaTela) escolherUnidade(evoDaTela); }, [evoDaTela]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -268,6 +285,8 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
   // embaixo, sem empurrar a leitura para o último parágrafo (resposta longa, como a análise do mês).
   useLayoutEffect(() => {
     const el = rolagemRef.current;
+    // Conversa vazia começa no alto: rolar ao fim cortava o avatar no celular.
+    if (!msgs.length) { if (el) el.scrollTop = 0; return; }
     const ultima = msgs.length - 1;
     if (el && !pendente && novaIdx === ultima && msgs[ultima]?.role === "ia") {
       const pergunta = el.querySelector(`[data-msg="${ultima - 1}"]`);
@@ -311,16 +330,22 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
     el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
   }, [texto]);
 
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+
   async function enviar(pergunta, base = msgs) {
     const p = String(pergunta || "").trim();
     if (!p || pendente) return;
     const novas = [...base, { role: "user", content: p }];
     const chaveDoEnvio = chaveAtual.current;
-    // A equipe pode trocar de unidade enquanto espera: a resposta vai para a conversa de onde a pergunta saiu
-    // (no sessionStorage dela), nunca para a da unidade nova.
+    // Trocou de unidade ou fechou a gaveta enquanto esperava: a resposta vai para a conversa de onde a pergunta saiu
+    // (no sessionStorage dela), e não se perde.
     const anexar = (resposta, nova = false) => {
-      if (chaveAtual.current !== chaveDoEnvio) {
-        try { sessionStorage.setItem(chaveDoEnvio, JSON.stringify([...lerConversa(chaveDoEnvio), resposta].slice(-20))); } catch { /* sem storage */ }
+      if (!montado.current || chaveAtual.current !== chaveDoEnvio) {
+        try {
+          sessionStorage.setItem(chaveDoEnvio, JSON.stringify([...lerConversa(chaveDoEnvio), resposta].slice(-20)));
+          window.dispatchEvent(new CustomEvent(EVENTO_CONVERSA, { detail: { chave: chaveDoEnvio, origem: origem.current } }));
+        } catch { /* sem storage */ }
         return;
       }
       if (nova) setNovaIdx(novas.length);
@@ -345,7 +370,7 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
         try { detalhe = (await error.context?.json?.())?.error || ""; } catch { /* sem corpo */ }
         throw new Error(detalhe || "Não consegui responder agora. Tente de novo em instantes.");
       }
-      anexar({ role: "ia", content: data.answer, guias: data.guias || [], logId: data.log_id }, true);
+      anexar({ role: "ia", content: data.answer, guias: data.guias || [], ferramentas: data.ferramentas || [], logId: data.log_id }, true);
     } catch (e) {
       anexar({ role: "ia", content: e.message, erro: true });
     } finally {
@@ -371,32 +396,71 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
     } catch { /* o 👍/👎 não pode atrapalhar */ }
   }
 
-  // Sugestão tocada sem unidade escolhida: abre o seletor e pergunta assim que a unidade for escolhida (depois que a
-  // conversa da unidade nova foi carregada, por isso o teste da chave).
+  // Pergunta que veio de fora (`nonna:abrir`): a gaveta recebe em `pedido`; o cartão da Ajuda escuta ele mesmo.
+  const [pedidoAqui, setPedidoAqui] = useState(null);
+  const secaoRef = useRef(null);
   useEffect(() => {
-    if (!perguntaEspera || !evo || chaveAtual.current !== chave || pendente) return;
-    const p = perguntaEspera;
-    setPerguntaEspera(null);
-    enviar(p, lerConversa(chave));
-  }, [perguntaEspera, evo, chave]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Fechou a lista sem escolher unidade: esquece a sugestão (senão ela iria sozinha numa escolha bem depois).
-  useEffect(() => { if (!seletorAberto && !evo) setPerguntaEspera(null); }, [seletorAberto, evo]);
-  const tocarSugestao = (t) => {
-    if (equipe && !evo) { setPerguntaEspera(t); setSeletorAberto(true); return; }
-    enviar(t);
-  };
+    if (gaveta) return undefined;
+    const ouvir = (e) => {
+      e.nonnaAtendido = true;
+      secaoRef.current?.scrollIntoView({ behavior: semMovimento() ? "auto" : "smooth", block: "start" });
+      const t = String(e.detail?.pergunta || "").trim();
+      if (t) setPedidoAqui({ texto: t });
+      else caixaRef.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("nonna:abrir", ouvir);
+    return () => window.removeEventListener("nonna:abrir", ouvir);
+  }, [gaveta]);
+  const deFora = pedido || pedidoAqui;
+  const atendido = useRef(null);
+  useEffect(() => {
+    if (!deFora || atendido.current === deFora || chaveAtual.current !== chave) return;
+    atendido.current = deFora;
+    setPedidoAqui(null);
+    onPedidoFeito?.();
+    if (pendente) setTexto(deFora.texto);
+    else enviar(deFora.texto, lerConversa(chave));
+  }, [deFora, chave]); // eslint-disable-line react-hooks/exhaustive-deps
   const unidadeAtual = equipe ? franquias.find((f) => f.evolution_instance_id === evo) : null;
-  const sugestoes = equipe ? SUGESTOES_EQUIPE : SUGESTOES;
+  const sugestoes = sugestoesDaTela({ pathname: location.pathname, search: location.search, equipe, comUnidade: !!evo });
 
   const vazia = msgs.length === 0;
   const podeEnviar = !pendente && texto.trim().length > 0;
+  const ultima = msgs[msgs.length - 1];
+  const seguintes = ultima?.role === "ia" && !ultima.erro && !pendente
+    ? continuacoes({
+      pergunta: msgs[msgs.length - 2]?.content,
+      ferramentas: ultima.ferramentas,
+      guias: ultima.guias,
+      temTexto: blocosDaResposta(ultima.content).some((b) => b.tipo === "pronto"),
+      equipe,
+      comUnidade: !!evo,
+      jaPerguntadas: msgs.filter((m) => m.role === "user").map((m) => m.content),
+    })
+    : [];
+  const listaDeSugestoes = (
+    <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+      {sugestoes.map((s) => (
+        <button key={s.texto} type="button" onClick={() => enviar(s.texto)}
+          className="group flex min-h-12 items-center gap-3 rounded-2xl border border-surface-line bg-white p-2.5 text-left text-sm text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md active:translate-y-0">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-2 transition-colors group-hover:bg-brand-soft group-hover:text-brand">
+            <MaterialIcon icon={s.icone} size={18} />
+          </span>
+          <span className="font-medium leading-snug">{s.texto}</span>
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <section
+      ref={secaoRef}
       aria-label="Nonna, a assistente da Maxi"
+      data-nonna-cartao={gaveta ? undefined : ""}
+      // O cartão fica compacto até a 1ª pergunta (e sem overflow-hidden, para a lista de unidades não ser cortada).
       className={gaveta
         ? "flex h-full min-h-0 flex-col bg-white"
-        : "flex h-[640px] max-h-[80vh] min-h-[460px] flex-col overflow-hidden rounded-2xl border border-surface-line bg-white"}
+        : `flex scroll-mt-20 flex-col rounded-2xl border border-surface-line bg-white ${vazia ? "" : "h-[640px] max-h-[80dvh] min-h-[460px] overflow-hidden"}`}
     >
       {/* Cabeçalho */}
       <header className={`flex shrink-0 items-center gap-3 border-b border-surface-line px-4 py-3 ${gaveta ? "pr-14" : ""}`}>
@@ -421,9 +485,16 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
       )}
 
       {/* Conversa */}
-      <div ref={rolagemRef} onScroll={aoRolar} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {vazia ? (
-          <div className="flex min-h-full flex-col items-center justify-center px-5 py-8 text-center animate-in fade-in duration-500">
+      <div ref={rolagemRef} onScroll={aoRolar} className={vazia && !gaveta ? "px-3 pb-1 pt-3" : "relative min-h-0 flex-1 overflow-y-auto overscroll-contain"}>
+        {vazia && !gaveta ? (
+          <>
+            {equipe && !unidadeAtual && (
+              <p className="mb-3 px-1 text-sm text-ink-2">Escolha a unidade acima para ver os números dela. Dúvida do app ou da rede não precisa de unidade.</p>
+            )}
+            {listaDeSugestoes}
+          </>
+        ) : vazia ? (
+          <div className="flex min-h-full flex-col items-center justify-center px-5 py-6 text-center animate-in fade-in duration-500">
             <MarcaNonna tamanho="lg" />
             <h2 className="mt-4 font-plus-jakarta text-xl font-bold text-ink">Oi! Eu sou a Nonna.</h2>
             <p className="mt-1 max-w-xs text-sm text-ink-2">
@@ -440,17 +511,7 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
                 <span className="text-left">Guia desta tela: {guiaTela.titulo}</span>
               </button>
             )}
-            <div className="mt-6 grid w-full max-w-md grid-cols-1 gap-2 sm:grid-cols-2">
-              {sugestoes.map((s) => (
-                <button key={s.texto} type="button" onClick={() => tocarSugestao(s.texto)}
-                  className="group flex min-h-[64px] items-start gap-3 rounded-2xl border border-surface-line bg-white p-3 text-left text-sm text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md active:translate-y-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-2 transition-colors group-hover:bg-brand-soft group-hover:text-brand">
-                    <MaterialIcon icon={s.icone} size={18} />
-                  </span>
-                  <span className="pt-1 font-medium leading-snug">{s.texto}</span>
-                </button>
-              ))}
-            </div>
+            <div className="mt-6 w-full max-w-md">{listaDeSugestoes}</div>
           </div>
         ) : (
           <div ref={conteudoRef} className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-5">
@@ -462,7 +523,8 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
               </div>
             ) : (
               <RespostaNonna key={i} m={m} i={i} role={role} onAbrir={onAbrir} avaliar={avaliar}
-                tentarDeNovo={() => tentarDeNovo(i)} nova={i === novaIdx} />
+                tentarDeNovo={() => tentarDeNovo(i)} nova={i === novaIdx} onPerguntar={enviar}
+                seguintes={i === msgs.length - 1 ? seguintes : []} />
             )))}
             {pendente && <Pensando />}
           </div>
@@ -470,15 +532,22 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
       </div>
 
       {/* Caixa de mensagem */}
-      <div className="shrink-0 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+      <div className={`shrink-0 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 ${gaveta ? "" : "rounded-b-2xl"}`}>
         <form
           onSubmit={(e) => { e.preventDefault(); enviar(texto); }}
-          className="mx-auto flex max-w-2xl items-end gap-2 rounded-[26px] border border-surface-line bg-white p-1.5 pl-4 shadow-[0_2px_12px_rgba(41,23,21,0.08)] transition-shadow focus-within:border-ink-4 focus-within:shadow-[0_4px_18px_rgba(41,23,21,0.12)]"
+          // no cartão sem conversa a caixa acompanha a largura das sugestões
+          className={`mx-auto flex items-end gap-2 rounded-[26px] border border-surface-line bg-white p-1.5 pl-4 shadow-[0_2px_12px_rgba(41,23,21,0.08)] transition-shadow focus-within:border-ink-4 focus-within:shadow-[0_4px_18px_rgba(41,23,21,0.12)] ${vazia && !gaveta ? "" : "max-w-2xl"}`}
         >
           <textarea
             ref={caixaRef}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
+            // No celular o teclado cobre o pé do cartão: traz a caixa para o meio. A gaveta se ajusta sozinha.
+            onFocus={(e) => {
+              if (gaveta || !window.matchMedia?.("(pointer: coarse)").matches) return;
+              const caixa = e.target;
+              setTimeout(() => caixa.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
+            }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(texto); } }}
             rows={1}
             maxLength={1500}
@@ -492,7 +561,7 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
             <MaterialIcon icon="arrow_upward" size={20} />
           </button>
         </form>
-        <p className="mt-1.5 text-center text-[11px] text-ink-3">A Nonna pode errar. Confira os números na tela do app.</p>
+        <p className="mt-1.5 text-center text-xs text-ink-3">A Nonna pode errar. Confira os números na tela do app.</p>
         {rodape}
       </div>
     </section>

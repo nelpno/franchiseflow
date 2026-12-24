@@ -7,7 +7,8 @@
 - Acordo (`cs_agreements`) nunca cala alarme; só segura o CARTÃO se tiver `review_at` futuro.
 - Reconcile fecha sozinho só após 3 dias fora da regra, sem cooldown. "caiu" do dia 1 ao 9 usa 28 dias × 28 dias anteriores (o mês até hoje sem base fechava cartão todo dia 1º).
 - Simular data no reconcile: `set_config('cs.sim_agora', …, true)` na transação (`cs_hoje()`/`cs_agora()`). Venda futura não serve: `tr_sales_data_futura` barra até em rollback.
-- `/ProgressoCS` é só admin (`OwnerRoute` no App.jsx; as RPCs exigem `is_admin`).
+- Progresso do CS saiu (24/12/2026; `/ProgressoCS` redireciona ao Mural). Sobraram, só admin: `ResumoSemanaCS` (RPC `get_cs_progresso`) e `DecisoesDoNelson` (Hoje e Mural): responder = `devolver_cs_cartao` (`supabase/2026-12-24-devolver-cartao-cs.sql`, volta a "Falar hoje"), encerrar = `concluir_cs_cartao`.
+- "Cadastro e convites" (`Franchises.jsx` + `components/franchises/*`): lista com busca e filtro `?filtro=`; linha abre o cadastro; excluir só dentro dele. Regras da lista em `cadastroLista.js`.
 - Comparar DIA com dia: mesmo dia da semana 4 semanas antes (dia − 28), nunca o mesmo número do mês anterior (sábado contra quarta dava "+R$ 10 mil" falso). Total do mês continua contra o mesmo trecho do mês anterior (`get_faturamento_por_dia`, `4b14fa5`).
 - Nota fiscal pré-pronta no branch `wip/nfe-cadastro`: rebase no main e aplicar `fiscal-01` ANTES do deploy (o front manda colunas novas → 400).
 

@@ -10,6 +10,10 @@
 //                    custo; despesa `estoque_inicial` fica fora (investimento); despesa pela expense_date
 //   mais vendidos  = `getTopProducts` (quantidade dos itens das vendas do mês)
 //   pedidos        = os 3 últimos pedidos à fábrica (status como na Reposição; valor = produto + frete)
+//   mês a mês      = vendas_do_mes de vários meses numa leitura só
+//   melhores dias  = média por dia da semana nas 8 últimas semanas completas (sem a semana corrente)
+//   clientes       = cliente é o sales.contact_id, a mesma chave do purchase_count (selo "Voltou" = 2 ou mais)
+//   cardápio       = a regra da RPC cardapio_unidade (oculto, sem preço, escondido, nunca teve, zerado há +30 dias)
 // Sem escrita, sem SQL livre, sem telefone de cliente.
 // deno-lint-ignore-file no-explicit-any
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
@@ -29,7 +33,7 @@ export const FERRAMENTAS: any[] = [
   },
   {
     type: "function", name: "estoque", strict: true,
-    description: "Estoque da unidade (tela Estoque): quantidade de um produto, ou o resumo com os zerados e os que estão acabando.",
+    description: "Estoque da unidade (tela Estoque). Com o nome de um produto: quantidade, preço de venda, custo e se ele aparece no Cardápio digital (ou por que não aparece). Sem produto: resumo com os zerados e os que estão acabando. Use também para preço e sabores que a unidade tem.",
     parameters: {
       type: "object",
       properties: { produto: { type: ["string", "null"], description: "Parte do nome do produto (ex.: \"lasanha\"). null = resumo do estoque todo." } },
@@ -64,6 +68,25 @@ FERRAMENTAS.push(
     type: "function", name: "pedidos_fabrica", strict: true,
     description: "Os últimos pedidos da unidade à fábrica (Estoque › Reposição): situação, data, valor e previsão de entrega.",
     parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    type: "function", name: "vendas_mes_a_mes", strict: true,
+    description: "Faturamento de VÁRIOS meses numa chamada só: total, número de vendas e ticket de cada mês, soma do período e média. Use para \"nos últimos N meses\", \"desde que abri\", \"meus meses\", comparar meses.",
+    parameters: {
+      type: "object",
+      properties: { meses: { type: "integer", description: "Quantos meses, contando o atual: 2 a 12. Sem número na pergunta, 12." } },
+      required: ["meses"], additionalProperties: false,
+    },
+  },
+  {
+    type: "function", name: "melhores_dias", strict: true,
+    description: "Qual dia da semana a unidade mais vende e menos vende: média vendida e número de vendas por dia da semana nas últimas 8 semanas completas.",
+    parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    type: "function", name: "clientes_do_mes", strict: true,
+    description: "Quantos clientes diferentes compraram no mês, quantos eram novos, quantos já tinham comprado antes e quantos compraram 2 vezes ou mais. Traz também o total desde o começo e quantos voltaram.",
+    parameters: { type: "object", properties: { mes: MES }, required: ["mes"], additionalProperties: false },
   },
 );
 export const NOMES_FERRAMENTAS = FERRAMENTAS.map((f) => f.name);
@@ -183,18 +206,46 @@ function categoriaDe(i: any): "Massas" | "Molhos" | "Outros" {
   return "Outros";
 }
 
+const TRINTA_DIAS = 30 * 864e5;
+
+// A regra da RPC cardapio_unidade, na ordem em que a pessoa consegue consertar. `controla` = a unidade mexe no estoque
+// (algum item com saldo ou zerado há menos de 30 dias); sem isso, zerado não some do cardápio.
+export function situacaoNoCardapio(i: any, controla: boolean, agora = Date.now()) {
+  if (i.active === false) return "não aparece: está oculto no Estoque (procure no fim da lista do Estoque e toque em Reativar)";
+  if (!(num(i.sale_price) > 0)) return "não aparece: falta o preço de venda no Estoque";
+  if (i.cardapio_visivel === false) return "não aparece: está escondido (Cardápio digital, lista de produtos, filtro Escondidos, ligar Mostrar)";
+  const zerado = i.quantity != null && num(i.quantity) <= 0;
+  if (controla && zerado) {
+    if (i.zerado_desde && i.created_at && Date.parse(i.zerado_desde) <= Date.parse(i.created_at) + 60_000) return "não aparece: nunca teve estoque lançado";
+    if (Date.parse(i.zerado_desde || i.updated_at) < agora - TRINTA_DIAS) return "não aparece: zerado há mais de 30 dias (contando o estoque ele volta)";
+  }
+  return num(i.quantity) <= 0 ? "aparece como Em falta" : "aparece";
+}
+
 async function estoque(sb: SupabaseClient, evo: string, args: any) {
-  const itens = (await todas(() => sb.from("inventory_items").select("product_name,quantity,min_stock,active,created_by_franchisee,cost_price,sale_price").eq("franchise_id", evo).order("id")))
-    .filter((i) => i.active !== false);
+  const todos = await todas(() => sb.from("inventory_items")
+    .select("product_name,quantity,min_stock,active,created_by_franchisee,cost_price,sale_price,cardapio_visivel,zerado_desde,updated_at,created_at")
+    .eq("franchise_id", evo).order("id"));
+  const itens = todos.filter((i) => i.active !== false);
   const q = (i: any) => num(i.quantity);
   const minimo = (i: any) => num(i.min_stock) || 5;
   if (args?.produto) {
     const busca = semAcento(String(args.produto)).split(/\s+/).filter(Boolean);
-    const achados = itens.filter((i) => { const n = semAcento(String(i.product_name || "")); return busca.every((p) => n.includes(p)); });
-    if (!achados.length) return { produto: args.produto, achados: 0, aviso: "Nenhum produto com esse nome no estoque (pode estar oculto).", onde_ver: "tela Estoque" };
+    const achados = todos.filter((i) => { const n = semAcento(String(i.product_name || "")); return busca.every((p) => n.includes(p)); })
+      .sort((a, b) => Number(a.active === false) - Number(b.active === false));
+    if (!achados.length) return { produto: args.produto, achados: 0, aviso: "Nenhum produto com esse nome no estoque da unidade.", onde_ver: "tela Estoque" };
+    const controla = itens.some((i) => q(i) > 0 || (i.quantity != null && Date.parse(i.zerado_desde || i.updated_at) >= Date.now() - TRINTA_DIAS));
+    const { data: cfg } = await sb.from("franchise_configurations").select("cardapio_digital_ativo").eq("franchise_evolution_instance_id", evo).maybeSingle();
     return {
       achados: achados.length,
-      produtos: achados.slice(0, 15).map((i) => ({ produto: i.product_name, quantidade: q(i), situacao: q(i) <= 0 ? "zerado" : q(i) < minimo(i) ? "acabando" : "ok" })),
+      produtos: achados.slice(0, 20).map((i) => ({
+        produto: i.product_name, quantidade: q(i),
+        situacao: i.active === false ? "oculto" : q(i) <= 0 ? "zerado" : q(i) < minimo(i) ? "acabando" : "ok",
+        preco_de_venda: num(i.sale_price) > 0 ? brl(num(i.sale_price)) : "sem preço cadastrado",
+        ...(num(i.cost_price) > 0 ? { custo: brl(num(i.cost_price)) } : {}),
+        cardapio_digital: situacaoNoCardapio(i, controla),
+      })),
+      ...(cfg && cfg.cardapio_digital_ativo !== true ? { aviso_cardapio: "O Cardápio digital da unidade está desligado: nenhum produto aparece até ligar." } : {}),
       onde_ver: "tela Estoque",
     };
   }
@@ -384,6 +435,103 @@ async function pedidosFabrica(sb: SupabaseClient, evo: string) {
   };
 }
 
+async function vendasMesAMes(sb: SupabaseClient, evo: string, args: any) {
+  const n = Math.min(12, Math.max(2, Math.round(num(args?.meses)) || 12));
+  const hoje = hojeBRT();
+  const [hy, hm] = hoje.split("-").map(Number);
+  const chaves = Array.from({ length: n }, (_, i) => new Date(Date.UTC(hy, hm - n + i, 1)).toISOString().slice(0, 7));
+  const vendas = await vendasDoPeriodo(sb, evo, `${chaves[0]}-01`, hoje, "value,discount_amount,delivery_fee,sale_date");
+  const porMes = chaves.map((chave) => {
+    const doMes = vendas.filter((s) => String(s.sale_date).startsWith(chave));
+    return { chave, total: doMes.reduce((t, s) => t + valorLiquido(s), 0), vendas: doMes.length };
+  });
+  const onde_ver = "Mais › Gestão › Resultado (a opção Desde o início mostra o total)";
+  const primeiro = porMes.findIndex((x) => x.vendas > 0);
+  if (primeiro < 0) return { meses: [], aviso: "Nenhuma venda registrada nesses meses.", onde_ver };
+  const lista = porMes.slice(primeiro);
+  const completos = lista.slice(0, -1);
+  const total = lista.reduce((t, x) => t + x.total, 0);
+  return {
+    meses: lista.map((x, i) => ({
+      mes: resolverMes(x.chave, hoje)!.nome, total: brl(x.total), vendas: x.vendas, ticket_medio: x.vendas ? brl(x.total / x.vendas) : null,
+      ...(i === lista.length - 1 ? { parcial: `mês em andamento, até hoje (${dataBR(hoje)})` } : {}),
+    })),
+    total_no_periodo: brl(total), vendas_no_periodo: lista.reduce((t, x) => t + x.vendas, 0),
+    media_por_mes_sem_o_atual: completos.length ? brl(completos.reduce((t, x) => t + x.total, 0) / completos.length) : null,
+    ...(primeiro > 0 ? { antes_disso: "Sem venda registrada no app. O primeiro mês da lista pode estar incompleto." } : {}),
+    onde_ver,
+  };
+}
+
+const DIAS_DA_SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+
+async function melhoresDias(sb: SupabaseClient, evo: string) {
+  const DIA = 864e5;
+  const hoje = Date.parse(hojeBRT());
+  const segunda = hoje - ((new Date(hoje).getUTCDay() + 6) % 7) * DIA; // segunda-feira desta semana
+  const ini = segunda - 56 * DIA;
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const vendas = await vendasDoPeriodo(sb, evo, iso(ini), iso(segunda - DIA), "value,discount_amount,delivery_fee,sale_date");
+  const semanaDe = (s: any) => Math.floor((Date.parse(s.sale_date) - ini) / (7 * DIA));
+  const comVenda = new Set(vendas.map(semanaDe));
+  const onde_ver = "Início, gráfico de vendas; para conferir dia a dia, baixe o Excel em Vendas";
+  if (comVenda.size < 4) {
+    return { sem_dado_suficiente: true, semanas_com_venda: comVenda.size, aviso: "Menos de 4 semanas com venda nas últimas 8: ainda não dá para dizer qual é o melhor dia.", onde_ver };
+  }
+  // Unidade nova: a média divide só pelas semanas desde a primeira venda da janela.
+  const semanas = 8 - Math.min(...comVenda);
+  const porDia = [1, 2, 3, 4, 5, 6, 0].map((d) => {
+    const doDia = vendas.filter((s) => new Date(Date.parse(s.sale_date)).getUTCDay() === d);
+    return { dia: DIAS_DA_SEMANA[d], media: doDia.reduce((t, s) => t + valorLiquido(s), 0) / semanas, n: doDia.length / semanas };
+  });
+  const umaCasa = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  const texto = (x: { dia: string; media: number; n: number }) => `${x.dia}: média de ${brl(x.media)} e ${umaCasa(x.n)} venda(s)`;
+  const ordem = porDia.filter((x) => x.n > 0).sort((a, b) => b.media - a.media);
+  const semVenda = porDia.filter((x) => x.n === 0).map((x) => x.dia);
+  return {
+    periodo: `de ${dataBR(iso(segunda - semanas * 7 * DIA))} a ${dataBR(iso(segunda - DIA))} (${semanas} semanas completas, sem a semana atual)`,
+    melhor_dia: texto(ordem[0]),
+    pior_dia_com_venda: ordem.length > 1 ? texto(ordem[ordem.length - 1]) : null,
+    ...(semVenda.length ? { dias_sem_venda: semVenda } : {}),
+    por_dia: porDia.map(texto),
+    como_ler: "É o dia em que a venda foi registrada no app. Feriado e festa pesam na média.",
+    onde_ver,
+  };
+}
+
+async function clientesDoMes(sb: SupabaseClient, evo: string, args: any) {
+  const m = resolverMes(args?.mes);
+  if (!m) return { erro: "Só consigo ver os últimos 12 meses." };
+  // Mesma chave do app: o banco soma purchase_count por sales.contact_id (nunca por nome ou telefone).
+  const vendas = await vendasDoPeriodo(sb, evo, m.inicio, m.ate, "contact_id");
+  const porCliente = new Map<string, number>();
+  for (const v of vendas) if (v.contact_id) porCliente.set(v.contact_id, (porCliente.get(v.contact_id) || 0) + 1);
+  const ids = [...porCliente.keys()];
+  const antigos = new Set<string>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const bloco = ids.slice(i, i + 150);
+    for (const v of await todas(() => sb.from("sales").select("contact_id").eq("franchise_id", evo).in("contact_id", bloco).lt("sale_date", m.inicio).order("id"))) antigos.add(v.contact_id);
+  }
+  const contar = async (minimo: number) => {
+    const { count, error } = await sb.from("contacts").select("id", { count: "exact", head: true }).eq("franchise_id", evo).gte("purchase_count", minimo);
+    if (error) throw new Error(error.message);
+    return count || 0;
+  };
+  const [jaCompraram, voltaram] = await Promise.all([contar(1), contar(2)]);
+  const semCliente = vendas.filter((v) => !v.contact_id).length;
+  return {
+    mes: m.nome, periodo: m.atual ? `de 01 até hoje (${dataBR(m.ate)})` : "mês inteiro", vendas: vendas.length,
+    clientes_diferentes: ids.length,
+    clientes_novos: ids.length - antigos.size,
+    ja_tinham_comprado_antes: antigos.size,
+    compraram_2_vezes_ou_mais_no_mes: [...porCliente.values()].filter((v) => v >= 2).length,
+    ...(semCliente ? { vendas_sem_cliente_identificado: semCliente } : {}),
+    desde_o_comeco: { clientes_que_ja_compraram: jaCompraram, compraram_mais_de_uma_vez: voltaram },
+    como_ler: "Novo = primeira compra registrada no app foi neste mês.",
+    onde_ver: "Mais › Meus Clientes (quem comprou 2 vezes ou mais tem o selo Voltou)",
+  };
+}
+
 /** Roda uma ferramenta. Erro vira texto para o modelo (nunca derruba a resposta). */
 export async function executar(sb: SupabaseClient, evo: string | null, nome: string, args: any) {
   try {
@@ -397,6 +545,9 @@ export async function executar(sb: SupabaseClient, evo: string | null, nome: str
     if (nome === "resultado_do_mes") return { ...base, ...(await resultadoDoMes(sb, u.evo, args)) };
     if (nome === "mais_vendidos") return { ...base, ...(await maisVendidos(sb, u.evo, args)) };
     if (nome === "pedidos_fabrica") return { ...base, ...(await pedidosFabrica(sb, u.evo)) };
+    if (nome === "vendas_mes_a_mes") return { ...base, ...(await vendasMesAMes(sb, u.evo, args)) };
+    if (nome === "melhores_dias") return { ...base, ...(await melhoresDias(sb, u.evo)) };
+    if (nome === "clientes_do_mes") return { ...base, ...(await clientesDoMes(sb, u.evo, args)) };
     return { erro: "ferramenta desconhecida" };
   } catch (e) {
     console.error("ferramenta", nome, e instanceof Error ? e.message : e);

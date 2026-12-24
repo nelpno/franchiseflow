@@ -9,13 +9,10 @@ import { nomeDaUnidade } from "@/lib/franchiseUtils";
 
 const normalizar = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-// Tela da unidade aberta (Ficha, Mural focado na unidade, Financeiro por unidade) já preenche a escolha.
-export function unidadeDaUrl({ pathname = "", search = "" } = {}) {
+// Tela com a unidade na URL já preenche a escolha. Quem chama confere se o valor é mesmo de uma unidade.
+export function unidadeDaUrl({ search = "" } = {}) {
   const q = new URLSearchParams(search);
-  if (/\/Unidade\/?$/i.test(pathname)) return q.get("id") || null;
-  if (/\/CustomerSuccess\/?$/i.test(pathname)) return q.get("unidade") || null;
-  if (/\/Financeiro\/?$/i.test(pathname)) return q.get("franchise") || null;
-  return null;
+  return q.get("unidade") || q.get("franchise") || q.get("id") || null;
 }
 
 export default function SeletorUnidadeNonna({ franquias, evo, onEscolher, aberto, setAberto, travado = false }) {

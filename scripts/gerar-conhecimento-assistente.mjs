@@ -32,11 +32,15 @@ for (const g of guias) {
 }
 
 // Apostilas da Universidade Maxi (resumo fiel em universidade.md, 15/12/2026): gestão, vendas, clientes, preço, marketing.
+// Fica fora do git (repo público): sem ele a base sairia sem as apostilas e ninguém veria. Copie da pasta principal
+// do dashboard antes de gerar numa worktree.
 const UNI = path.join(PASTA, "universidade.md");
-if (fs.existsSync(UNI)) {
-  partes.push("\n\n# UNIVERSIDADE MAXI (apostilas de gestão e vendas da rede)\n");
-  partes.push(fs.readFileSync(UNI, "utf8").trim());
+if (!fs.existsSync(UNI)) {
+  console.error(`falta ${UNI}: a base não foi gerada`);
+  process.exit(1);
 }
+partes.push("\n\n# UNIVERSIDADE MAXI (apostilas de gestão e vendas da rede)\n");
+partes.push(fs.readFileSync(UNI, "utf8").trim());
 
 partes.push("\n\n# PERGUNTAS FREQUENTES\n");
 for (const f of PERGUNTAS_FREQUENTES) {

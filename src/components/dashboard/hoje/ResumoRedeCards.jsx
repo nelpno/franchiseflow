@@ -11,9 +11,16 @@ import { montarDias } from "@/lib/faturamentoDia";
 
 // K9: 1º cartão (o faturamento) ocupa as 2 colunas no celular; os outros dois ficam
 // lado a lado. No desktop os 3 dividem a linha igualmente.
-function Cartao({ destaque, children, onClick }) {
+function Cartao({ destaque, children, onClick, to, state }) {
   const cls = `flex min-w-0 flex-col gap-2 ${destaque ? "col-span-2 md:col-span-1" : ""}`;
-  // K2: com o detalhe por dia disponível, o cartão inteiro vira o botão que o abre.
+  // K2: o cartão inteiro é o alvo (o dono tocava no número e nada acontecia).
+  if (to) {
+    return (
+      <Link to={to} state={state} className={`${CARTAO_CLICAVEL} ${cls}`}>
+        {children}
+      </Link>
+    );
+  }
   if (onClick) {
     return (
       <button type="button" onClick={onClick} className={`${CARTAO_CLICAVEL} ${cls} w-full text-left`}>
@@ -38,6 +45,11 @@ function Valor({ children }) {
   );
 }
 
+// Diz que o cartão é tocável sem criar um 2º alvo dentro dele.
+function Abrir({ children, tom = "text-brand-dark" }) {
+  return <span className={`mt-auto text-sm font-semibold ${tom}`}>{children}{"\u00a0"}→</span>;
+}
+
 // 3 cartões do topo de "Hoje": faturamento, unidades ativas em 7d, conversão robô→compra.
 // resumo = resumoRede(overview) de src/lib/networkOverview.js (fonte única com "Unidades").
 // mes = 'YYYY-MM' do banco (mesesVerba(overview).mes), nunca o relógio do aparelho.
@@ -46,7 +58,8 @@ function Valor({ children }) {
 // fica como era, sem faixa e sem clique.
 export default function ResumoRedeCards({ resumo, funil, mes, fatDia }) {
   const trechoAnterior = trechoMesAnteriorLabel(mes);
-  const semVenda7d = resumo.total - resumo.venderam7d;
+  const { semVenda7d } = resumo;
+  const novasSemVenda = resumo.total - resumo.venderam7d - semVenda7d; // na trilha, fora da régua de sem venda
   const [detalheAberto, setDetalheAberto] = useState(false);
   const dadosDia = fatDia?.data || null;
   const dias = useMemo(() => montarDias(dadosDia), [dadosDia]);
@@ -75,9 +88,10 @@ export default function ResumoRedeCards({ resumo, funil, mes, fatDia }) {
         ) : fatDia?.isLoading ? (
           <Skeleton className="h-9 w-full rounded-md motion-reduce:animate-none" />
         ) : null}
+        {temFaixa && <Abrir>Ver dia a dia</Abrir>}
       </Cartao>
 
-      <Cartao>
+      <Cartao to={semVenda7d > 0 ? "/Unidades?filtro=sem_venda" : "/Unidades"} state={{ from: "hoje" }}>
         <Rotulo>VENDERAM EM 7 DIAS</Rotulo>
         <Valor>
           {resumo.venderam7d} <span className="text-lg text-ink-3 font-semibold md:text-xl">de {resumo.total}</span>
@@ -85,15 +99,19 @@ export default function ResumoRedeCards({ resumo, funil, mes, fatDia }) {
         {/* Item 18: era um 2º número (abaixo/acima de agosto, sem piso) para a mesma
             pergunta que "sem venda 7+ dias" já responde, e não levava a ação nenhuma. */}
         {semVenda7d > 0 ? (
-          <Link to="/Unidades?filtro=sem_venda" state={{ from: "hoje" }} className="text-sm font-semibold text-err hover:underline">
-            {semVenda7d} sem venda há 7+ dias →
-          </Link>
+          <>
+            {novasSemVenda > 0 && <p className="text-sm text-ink-3">{novasSemVenda === 1 ? "1 nova ainda na trilha" : `${novasSemVenda} novas ainda na trilha`}</p>}
+            <Abrir tom="text-err">{semVenda7d} sem venda há 7+ dias</Abrir>
+          </>
         ) : (
-          <p className="text-sm text-ink-3">Todas venderam nos últimos 7 dias</p>
+          <>
+            <p className="text-sm text-ink-3">{novasSemVenda > 0 ? "Só faltam as novas, ainda na trilha" : "Todas venderam nos últimos 7 dias"}</p>
+            <Abrir>Ver unidades</Abrir>
+          </>
         )}
       </Cartao>
 
-      <Cartao>
+      <Cartao to="/CanaisVenda" state={{ from: "hoje" }}>
         <Rotulo>ROBÔ → COMPRA</Rotulo>
         {funil.isLoading ? (
           <Skeleton className="h-9 w-24 rounded-lg" />
@@ -122,6 +140,7 @@ export default function ResumoRedeCards({ resumo, funil, mes, fatDia }) {
             )}
           </>
         )}
+        <Abrir>Ver canais</Abrir>
       </Cartao>
 
       {temFaixa && (

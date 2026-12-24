@@ -6,14 +6,15 @@
 // confere. Exceções de numeração: primeiros-passos e clientes (fotos anteriores ao documento).
 // Travas de linguagem: `node src/lib/guiasAjuda.test.mjs` (palavras proibidas, links).
 //
-// Formato de um passo: { titulo, texto, botao?, imagem? }
-//   botao  = rótulo EXATO do que a pessoa toca na tela (vira o chip com borda da marca)
+// Formato de um passo: { titulo, texto, botao?, campo?, imagem? }
+//   botao  = rótulo EXATO do que a pessoa toca na tela (o guia escreve "Toque em <botao>")
+//   campo  = o nome em `botao` é de um campo ou quadro, não de um botão (o guia escreve "Na tela:")
 //   imagem = recorte real da tela em /public/tutoriais (só quando existe; nunca inventar)
 //
-// Campos v2 (S3, 28/09/2026) — a tela nova que os usa só liga na S10; até lá ficam
-// carregados nos dados sem consumidor. NENHUM é opcional na trava do teste, exceto `drive`:
-//   area      = agrupamento da tela nova (bate com as seções de docs/guias-ajuda-v2.md)
-//   sinonimos = palavras que a franqueada usaria para buscar este guia (busca da S10)
+// Campos do guia. NENHUM é opcional na trava do teste, exceto `drive` e `rota`:
+//   area      = agrupamento da tela (bate com as seções de docs/guias-ajuda-v2.md)
+//   rota      = { url, rotulo } do botão que leva da leitura à tela (só a franqueada vê)
+//   sinonimos = palavras que a franqueada usaria para buscar este guia
 //   dica      = 1 frase prática, além do passo a passo (pode repetir o que já está no texto)
 //   erroComum = o erro mais comum de quem segue este guia, e como sair dele
 //   drive     = { href, rotulo } de `materiais.js`, só quando o guia manda a pessoa para
@@ -21,6 +22,7 @@
 // Import RELATIVO (não "@/"): este arquivo roda direto com `node` no teste (sem o
 // resolver de alias do Vite), e o alias quebraria o `node src/lib/guiasAjuda.test.mjs`.
 import { DRIVE_VIDEOS_TREINAMENTO, DRIVE_POSTAGENS, DRIVE_META_BUSINESS, DRIVE_CARDAPIO_ARTES } from "../components/onboarding/materiais.js";
+import { semAcento } from "./busca.js";
 
 export const APP_URL = "https://app.maximassas.tech";
 
@@ -39,6 +41,7 @@ export const GUIAS = [
     tempo: "3 minutos",
     icone: "wb_sunny",
     area: "Começar",
+    rota: { url: "/Dashboard", rotulo: "Abrir a Início" },
     sinonimos: ["início", "tela inicial", "meta do dia", "ranking", "dias seguidos", "agora", "evolução", "gráfico", "barras", "faturamento da semana", "vendas por dia", "dia a dia"],
     dica: "Comece o dia pelo quadro Agora e pelo Quem chamar hoje: são os dois que pedem uma ação sua.",
     erroComum: "Não vê a meta do dia, o ranking ou a projeção? Cada um só aparece quando o app tem base para calcular. Nos Primeiros passos, antes da 1ª venda, a Início mostra o cartão da trilha, a orientação da 1ª venda e os avisos de pagamento.",
@@ -48,7 +51,7 @@ export const GUIAS = [
       { titulo: "Veja o seu ranking", texto: "Quando há dado, o troféu mostra a sua posição entre as unidades da Maxi que venderam no mês (por exemplo, \"12º de 58 em setembro\"). A seta diz se você subiu ou caiu posições desde o mês passado. Ao lado aparece a posição de hoje, se já houve venda hoje. Embaixo, a posição em que você fechou o mês passado.", imagem: "/tutoriais/inicio-3.webp" },
       { titulo: "Acompanhe a meta do dia", texto: "O quadro Hoje mostra quanto você vendeu hoje. A barra enche até a Meta do dia, que é a sua média dos últimos 30 dias mais 10%; ela aparece quando o app tem pelo menos 7 dias de histórico nesses 30 dias. Ao bater, aparece \"meta do dia batida\". Embaixo, os dias seguidos em que você bateu a meta. Toque em Vendas de hoje para ver as vendas.", botao: "Vendas de hoje", imagem: "/tutoriais/inicio-4.webp" },
       { titulo: "Compare os meses e os dias", texto: "O quadro Evolução mostra, em barras, quanto a unidade vendeu. Em Meses, são os últimos 6 meses: a barra vermelha é o mês atual, que vai só até hoje, e embaixo está a sua mediana dos 3 meses anteriores (o valor do meio), quando você vendeu nos 3. Toque em 7 dias para ver dia a dia os últimos 7 dias: a barra vermelha é hoje, e embaixo estão o total e a média por dia. O app lembra a sua escolha na próxima vez.", botao: "7 dias", imagem: "/tutoriais/inicio-5.webp" },
-      { titulo: "Resolva o que está em Agora", texto: "O quadro Agora reúne o que pede uma ação sua: mensalidade perto de vencer, vendas esperando você marcar como recebidas e o aviso da verba do anúncio (Registrar). Toque no aviso para ir direto à tela certa; no aviso da verba, toque em Registrar. Quando o app termina de conferir e não há avisos, aparece \"Tudo em dia!\".", botao: "Agora", imagem: "/tutoriais/inicio-6.webp" },
+      { titulo: "Resolva o que está em Agora", texto: "O quadro Agora reúne o que pede uma ação sua: mensalidade perto de vencer, vendas esperando você marcar como recebidas e o aviso da verba do anúncio (Registrar). Toque no aviso para ir direto à tela certa; no aviso da verba, toque em Registrar. Quando o app termina de conferir e não há avisos, aparece \"Tudo em dia!\".", botao: "Agora", campo: true, imagem: "/tutoriais/inicio-6.webp" },
       { titulo: "Chame os clientes do dia", texto: "O quadro Quem chamar hoje traz até 3 clientes para chamar no WhatsApp, com a mensagem pronta. Toque em Chamar ao lado do nome: o WhatsApp abre com a mensagem pronta e o cliente já fica marcado como chamado, então confira e envie. Para abrir a lista inteira do dia, toque em Ver os outros ou em Ver lista completa. Se você nunca usou, antes dele aparece o convite \"Conheça o Quem chamar hoje\".", botao: "Chamar", imagem: "/tutoriais/inicio-7.webp" },
       { titulo: "Use os atalhos", texto: "No fim da tela há quatro atalhos. Repor estoque abre a Reposição, dentro de Estoque. Clientes, Resultado do mês e Meu robô também ficam no botão Mais, com os nomes Meus Clientes, Gestão e Meu robô. Vendas, Nova venda e Estoque já estão na barra de baixo.", botao: "Repor estoque", imagem: "/tutoriais/inicio-8.webp" },
     ],
@@ -62,6 +65,7 @@ export const GUIAS = [
     tempo: "Leitura de 3 minutos",
     icone: "rocket_launch",
     area: "Começar",
+    rota: { url: "/Onboarding", rotulo: "Abrir Primeiros passos" },
     sinonimos: ["trilha", "onboarding", "abrir a unidade", "por onde começo"],
     dica: "Quando a trilha leva você para outra tela, aparece uma faixa no alto com o botão \"Voltar aos Primeiros passos\".",
     erroComum: "Tocou em \"Marcar como feito\" sem querer? O botão passa a dizer \"Feito · toque para desfazer\": toque nele de novo.",
@@ -74,7 +78,7 @@ export const GUIAS = [
       { titulo: "Confirme o que acontece fora do app", texto: "WhatsApp Business pronto, espaço pronto, pedido conferido. Tocou sem querer? Toque de novo para desfazer.", botao: "Marcar como feito", imagem: "/tutoriais/primeiros-passos-4.webp" },
       { titulo: "Volte para a trilha", texto: "Quando a trilha leva você para outra tela, aparece no alto a faixa para voltar. Se a tarefa ficou pronta, o app avisa qual é a próxima.", botao: "Voltar aos Primeiros passos" },
       { titulo: "Primeiro pedido", texto: "A lista já vem preenchida com o pedido modelo da Maxi. É só uma referência: ajuste as quantidades antes de enviar. Os pedidos da semana fecham no domingo às 21h e chegam em até 10 dias depois. Uniforme (R$ 65 cada): escreva quantos e o tamanho no comentário do pedido." },
-      { titulo: "O que a Maxi faz com você", texto: "No bloco dourado você acompanha a parte da equipe: contrato, reunião de início, redes sociais, grupo das franquias, pedido de teste no robô e anúncios.", botao: "A Maxi faz por você", imagem: "/tutoriais/primeiros-passos-5.webp" },
+      { titulo: "O que a Maxi faz com você", texto: "No bloco dourado você acompanha a parte da equipe: contrato, reunião de início, redes sociais, grupo das franquias, pedido de teste no robô e anúncios.", botao: "A Maxi faz por você", campo: true, imagem: "/tutoriais/primeiros-passos-5.webp" },
       { titulo: "Fim da trilha", texto: "Com os 5 passos prontos, a equipe Maxi é avisada e confere tudo com você. Depois disso, \"Primeiros passos\" sai do menu." },
     ],
     whatsapp: "Sua trilha de abertura está no app, em Primeiros passos. Este guia mostra os 5 passos e o que o app marca sozinho.",
@@ -128,13 +132,14 @@ export const GUIAS = [
     tempo: "2 a 4 minutos",
     icone: "point_of_sale",
     area: "Vender",
+    rota: { url: "/Vendas?action=nova-venda", rotulo: "Abrir Nova venda" },
     sinonimos: ["nova venda", "lançar venda", "registrar venda", "vender fora do robô", "vender no balcão", "vender kit", "kit de natal na venda", "encomenda", "pedido para outro dia", "virou venda", "duas formas de pagamento", "pagamento dividido", "metade no pix", "parte no pix e parte no cartão", "taxa por bandeira", "bandeira do cartão", "taxa da maquininha", "código de barras", "leitor de código de barras", "bipar", "scanner", "pistola"],
     dica: "Sempre escolha o cliente, com telefone. É assim que ele entra no Quem chamar hoje e que o anúncio aprende.",
     erroComum: "Deu erro ao registrar? Antes de lançar de novo, olhe em Vendas se a venda já entrou. Aviso \"O robô já lançou esta venda?\": se for a mesma, toque em \"É a mesma, não lançar\".",
     passos: [
-      { titulo: "Abra uma venda nova", texto: "No celular, toque no botão redondo com + no meio da barra de baixo (ou em Nova venda, no alto da tela Vendas). No computador, entre em Vendas e toque em Nova Venda.", botao: "Nova venda", imagem: "/tutoriais/vendas-1.webp" },
-      { titulo: "Escolha o cliente", texto: "Digite o nome ou o telefone e toque na pessoa. Cliente novo? Toque em \"Novo contato\", preencha o nome e o telefone com DDD e toque em \"Criar e selecionar\". Sem telefone, o app pede o número; se o cliente não quis dar, toque em \"Cliente não quis informar\".", botao: "Cliente", imagem: "/tutoriais/vendas-2.webp" },
-      { titulo: "Inclua os produtos", texto: "Busque cada produto e digite a quantidade em Qtd. Para mais um produto, toque em \"Adicionar produto\". Tem leitor de código de barras, no computador ou no celular? Toque na busca e bipe a embalagem: o produto entra com 1, e cada bip a mais soma 1. Os molhos de 250 g e o pão de queijo ainda não têm código: busque pelo nome.", botao: "Produtos", imagem: "/tutoriais/vendas-3.webp" },
+      { titulo: "Abra uma venda nova", texto: "No celular, toque no botão redondo com + no meio da barra de baixo (ou em Nova venda, no alto da tela Vendas). No computador, entre em Vendas e toque em Nova venda.", botao: "Nova venda", imagem: "/tutoriais/vendas-1.webp" },
+      { titulo: "Escolha o cliente", texto: "Digite o nome ou o telefone e toque na pessoa. Cliente novo? Toque em \"Novo contato\", preencha o nome e o telefone com DDD e toque em \"Criar e selecionar\". Sem telefone, o app pede o número; se o cliente não quis dar, toque em \"Cliente não quis informar\".", botao: "Cliente", campo: true, imagem: "/tutoriais/vendas-2.webp" },
+      { titulo: "Inclua os produtos", texto: "Busque cada produto e digite a quantidade em Qtd. Para mais um produto, toque em \"Adicionar produto\". Tem leitor de código de barras, no computador ou no celular? Toque na busca e bipe a embalagem: o produto entra com 1, e cada bip a mais soma 1. Os molhos de 250 g e o pão de queijo ainda não têm código: busque pelo nome.", botao: "Produtos", campo: true, imagem: "/tutoriais/vendas-3.webp" },
       { titulo: "Vendeu um kit da promoção?", texto: "Toque em Kit da promoção, embaixo dos produtos, e escolha o kit. Nos itens à escolha, escolha o sabor de cada um. Toque em Pôr o kit na venda: os produtos entram na venda (a bolsa também, e sai do Estoque) e a diferença até o preço do kit vai para o Desconto, com o motivo Promoção. Levou dois kits? Faça de novo. O botão só aparece quando a unidade tem kit no Cardápio digital.", botao: "Kit da promoção", imagem: "/tutoriais/vendas-kit.webp" },
       { titulo: "Escolha como o cliente pagou", texto: "No celular, toque em Pagamento para abrir e escolha a forma. O cliente ainda vai pagar? Ligue \"Ainda vou receber\", logo abaixo. Sem isso, a venda já entra como recebida. No crédito, se a maquininha cobra diferente por bandeira, preencha uma vez em Meu robô › Pagamento, em Crédito por bandeira: na venda, toque na bandeira (Visa, Master, Elo, Amex) e a taxa certa já entra.", botao: "Pagamento", imagem: "/tutoriais/vendas-4.webp" },
       { titulo: "Pagou em 2 formas?", texto: "Ex.: metade no PIX e o resto no cartão. Escolha a 1ª forma e toque em \"+ Pagou em 2 formas\", embaixo dos botões. Digite quanto foi na 1ª (ou toque em Metade) e escolha a forma do resto: o app mostra quanto falta. A taxa do cartão entra só na parte do cartão. Mudou de ideia? Toque em Voltar a 1 forma.", botao: "+ Pagou em 2 formas", imagem: "/tutoriais/pagamento-dividido-2.webp" },
@@ -152,6 +157,7 @@ export const GUIAS = [
     tempo: "1 minuto",
     icone: "task_alt",
     area: "Vender",
+    rota: { url: "/Vendas", rotulo: "Abrir Vendas" },
     sinonimos: ["a receber", "recebi", "venda paga", "cliente pagou", "fiado"],
     dica: "A venda já conta no Resultado do mês desde que foi lançada. Marcar Recebi confere o seu caixa e ensina o anúncio a achar clientes parecidos.",
     erroComum: "Tocou em Recebi na venda errada. Toque em \"Desfazer\", no aviso que aparece. Se o aviso já sumiu, toque na venda para abrir e em \"Voltar para a receber\".",
@@ -171,7 +177,8 @@ export const GUIAS = [
     tempo: "2 a 3 minutos",
     icone: "edit",
     area: "Vender",
-    sinonimos: ["editar venda", "apagar venda", "venda duplicada", "venda errada", "excluir venda"],
+    rota: { url: "/Vendas", rotulo: "Abrir Vendas" },
+    sinonimos: ["editar venda", "apagar venda", "venda duplicada", "venda errada", "excluir venda", "cancelar venda"],
     dica: "Para mudar só a forma de pagamento ou o cliente, use Editar. Não precisa excluir e lançar de novo.",
     erroComum: "Aparecer \"Atenção\" ao excluir: a venda já foi contada no anúncio. Se ela é repetida ou foi por engano, toque em \"Excluir mesmo assim\". Lançou à mão uma venda que o robô já tinha lançado? Exclua a sua e fique com a do robô: é ela que conta para o anúncio.",
     passos: [
@@ -192,6 +199,7 @@ export const GUIAS = [
     tempo: "1 minuto",
     icone: "receipt_long",
     area: "Vender",
+    rota: { url: "/Vendas", rotulo: "Abrir Vendas" },
     sinonimos: ["comprovante", "recibo", "cupom", "imprimir venda", "impressora térmica"],
     dica: "O comprovante serve para bobina de 58 mm e de 80 mm, para folha A4 e para salvar em PDF. No computador, \"Enviar comprovante\" baixa a imagem; depois é só anexar no WhatsApp.",
     erroComum: "Saiu sem endereço e com RETIRADA no alto: a venda está como Retirada. Se foi entrega, toque em Editar e marque Entrega. Saiu \"ENDEREÇO NÃO INFORMADO\": preencha o endereço na venda ou no cliente. Papel fraco mesmo com escala 80%? Troque a bobina.",
@@ -202,7 +210,7 @@ export const GUIAS = [
       { titulo: "Para imprimir", texto: "É outro caminho. Em Vendas, toque na venda e em Imprimir. Abre a janela de impressão.", botao: "Imprimir", imagem: "/tutoriais/comprovante-4.webp" },
       { titulo: "Escolha a impressora", texto: "Escolha a sua impressora e imprima. Para ter o arquivo, escolha Salvar como PDF. Na impressora comum, ele sai centralizado na folha." },
       { titulo: "Impressora Bluetooth no celular", texto: "Se a janela de impressão não oferecer a sua impressora, toque em PDF, ao lado de Imprimir, e abra o arquivo no app da impressora.", botao: "PDF" },
-      { titulo: "Saiu fraco?", texto: "Na janela de impressão, mude a Escala para 80% e imprima de novo.", botao: "Escala" },
+      { titulo: "Saiu fraco?", texto: "Na janela de impressão, mude a Escala para 80% e imprima de novo.", botao: "Escala", campo: true },
     ],
     whatsapp: "Quer mandar o comprovante da venda ao cliente ou imprimir? Este guia mostra os dois caminhos.",
   },
@@ -214,6 +222,7 @@ export const GUIAS = [
     tempo: "2 minutos",
     icone: "download",
     area: "Vender",
+    rota: { url: "/Vendas", rotulo: "Abrir Vendas" },
     sinonimos: ["planilha", "excel", "exportar vendas", "relatório de vendas", "contador"],
     dica: "Em Mais › Gestão, o botão Baixar tem a Planilha do mês, com resumo, vendas e gastos, cada um na sua aba. Para mandar ao contador, abra o arquivo e use o compartilhar do celular.",
     erroComum: "A planilha sai faltando vendas porque um filtro ficou ligado (A receber, Recebidas ou a busca); o título do PDF mostra qual. Deixe Todas e a busca vazia antes de baixar. O botão só aparece quando há vendas na lista.",
@@ -234,6 +243,7 @@ export const GUIAS = [
     tempo: "3 a 5 minutos por dia",
     icone: "people",
     area: "Clientes",
+    rota: { url: "/MyContacts?aba=hoje", rotulo: "Abrir Quem chamar hoje" },
     sinonimos: ["chamar cliente", "mensagem pronta", "quem chamar hoje", "cliente sumido"],
     dica: "São no máximo 8 por dia, de propósito: mensagem pessoal, uma de cada vez, vende mais e protege o seu número.",
     erroComum: "Tocar em \"Chamar no WhatsApp\" e não enviar. O cartão já fica marcado como feito; use \"Desfazer\", no aviso que aparece ou na linha do cliente, e chame depois.",
@@ -259,6 +269,7 @@ export const GUIAS = [
     tempo: "2 minutos",
     icone: "person_add",
     area: "Clientes",
+    rota: { url: "/MyContacts?aba=todos", rotulo: "Abrir Meus Clientes" },
     sinonimos: ["novo cliente", "editar cliente", "telefone errado", "endereço do cliente", "contato"],
     dica: "Telefone só com DDD e número, sem o 55. Cliente de outro país: comece com + e o código do país.",
     erroComum: "Cadastrar a mesma pessoa duas vezes. Antes de criar, busque o nome e o telefone. Se aparecer \"Este telefone já é de…\", toque em Abrir o cadastro e use o que já está lá.",
@@ -279,6 +290,7 @@ export const GUIAS = [
     tempo: "1 minuto",
     icone: "savings",
     area: "Clientes",
+    rota: { url: "/MyContacts?aba=todos", rotulo: "Abrir Meus Clientes" },
     sinonimos: ["crédito", "troco", "pagou a mais", "saldo do cliente", "deixou de crédito", "permuta"],
     dica: "Lance o crédito na hora, pelo celular, mesmo na entrega: não precisa mais anotar na observação da venda.",
     erroComum: "Esquecer de tocar em \"Usar\" quando o cliente volta. Ao escolher o cliente na venda, olhe o Desconto: se ele tem crédito, aparece ali.",
@@ -302,11 +314,12 @@ export const GUIAS = [
     tempo: "10 a 20 minutos",
     icone: "inventory_2",
     area: "Estoque e pedido à fábrica",
+    rota: { url: "/Gestao?tab=estoque", rotulo: "Abrir Estoque" },
     sinonimos: ["contagem", "ajustar estoque", "estoque errado", "freezer", "quantidade", "quantas massas", "total de massas", "quantidade em estoque"],
     dica: "Saiu da tela no meio? A contagem fica neste aparelho: toque em \"Continuar contagem\". Venda lançada já desconta sozinha; pedido entregue já soma sozinho.",
     erroComum: "\"Mudou enquanto você contava\": o número desse produto mudou no app no meio da contagem (uma venda, por exemplo). Confira o produto e salve de novo. Número abaixo de zero aparece em vermelho, com Conte o estoque: saiu mais do que entrou no app. Conte de novo e salve o número real.",
     passos: [
-      { titulo: "Abra o Estoque", texto: "Toque em Estoque: no celular, na barra de baixo; no computador, no menu à esquerda. No alto aparecem Acabando, No estoque (quantas massas, molhos e outros você tem), Valor em estoque e Se vender tudo; embaixo, a lista dos produtos, com o total de cada grupo.", botao: "Estoque", imagem: "/tutoriais/contar-estoque-1.webp" },
+      { titulo: "Abra o Estoque", texto: "Toque em Estoque: no celular, na barra de baixo; no computador, no menu à esquerda. No alto aparecem Acabando, No estoque (quantas massas, molhos e outros você tem), Valor no custo e Se vender tudo; embaixo, a lista dos produtos, com o total de cada grupo.", botao: "Estoque", imagem: "/tutoriais/contar-estoque-1.webp" },
       { titulo: "Comece a contar", texto: "Toque em Contar estoque, acima da lista. Cada produto ganha os botões − e +.", botao: "Contar estoque", imagem: "/tutoriais/contar-estoque-2.webp" },
       { titulo: "Conte no freezer", texto: "Conte quantas unidades desse produto há no freezer e deixe esse total no app: se contou 12, o número fica 12 (não digite só a diferença). Use − e +, ou toque no número e digite. Número muito diferente? Antes, veja se uma venda foi lançada 2 vezes.", imagem: "/tutoriais/contar-estoque-3.webp" },
       { titulo: "Salve", texto: "No fim, toque em Salvar (ele mostra quantos produtos você mudou). Aparece \"Contagem salva\".", botao: "Salvar", imagem: "/tutoriais/contar-estoque-4.webp" },
@@ -322,6 +335,7 @@ export const GUIAS = [
     tempo: "2 minutos por produto",
     icone: "price_change",
     area: "Estoque e pedido à fábrica",
+    rota: { url: "/Gestao?tab=estoque", rotulo: "Abrir Estoque" },
     sinonimos: ["preço", "aumentar preço", "preço de venda", "markup", "quanto cobrar"],
     dica: "O markup recomendado é de 100%: o preço de venda é o dobro do custo. Exemplo: produto que custa R$ 10, venda por R$ 20.",
     erroComum: "Tentar mudar o custo de um produto da Maxi. Não dá: o custo é o da tabela da Maxi. Mude só o Preço de venda.",
@@ -341,7 +355,8 @@ export const GUIAS = [
     tempo: "3 minutos",
     icone: "add_circle",
     area: "Estoque e pedido à fábrica",
-    sinonimos: ["produto novo", "adicionar produto", "ocultar produto", "parar de vender", "reativar produto"],
+    rota: { url: "/Gestao?tab=estoque", rotulo: "Abrir Estoque" },
+    sinonimos: ["produto novo", "adicionar produto", "ocultar produto", "parar de vender", "reativar produto", "produto não aparece"],
     dica: "Oculto é diferente de zerado. Oculto: o robô não oferece, mesmo com estoque. Zerado: o robô avisa que está em falta no momento.",
     erroComum: "Procurar o produto próprio no pedido à fábrica. Ele não aparece lá: o pedido à fábrica só tem os produtos da Maxi.",
     passos: [
@@ -361,14 +376,15 @@ export const GUIAS = [
     tempo: "5 a 10 minutos",
     icone: "local_shipping",
     area: "Estoque e pedido à fábrica",
-    sinonimos: ["reposição", "pedir produto", "repor estoque", "pedido à fábrica", "pedido em estoque", "estoque zerado", "dar entrada no estoque"],
+    rota: { url: "/Gestao?tab=reposicao", rotulo: "Abrir Reposição" },
+    sinonimos: ["reposição", "pedir produto", "repor estoque", "pedido à fábrica", "pedido em estoque", "estoque zerado", "dar entrada no estoque", "cancelar pedido"],
     dica: "O app usa suas vendas para sugerir quanto pedir: cobre até a entrega seguinte, mais uma semana, e já conta o estoque e o que está a caminho. O frete é R$ 350 por pedido, de qualquer tamanho.",
     erroComum: "Apareceu \"Já tem um pedido enviado há pouco\"? O app achou um pedido recente da unidade: confira no Histórico antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido no histórico, toque em \"Cancelar Pedido\" e confirme em \"Sim, cancelar\".",
     passos: [
       { titulo: "Abra a reposição", texto: "Toque em Estoque: no celular, na barra de baixo; no computador, no menu à esquerda. Depois, toque na aba Reposição, no alto.", botao: "Reposição", imagem: "/tutoriais/pedido-fabrica-1.webp" },
       { titulo: "Comece o pedido", texto: "No quadro Próximo pedido à fábrica, toque em Montar pedido com a sugestão: as quantidades vêm das suas vendas. Prefere escolher tudo do zero? Toque em Montar do meu jeito. No primeiro pedido, o botão é Novo pedido e abre a lista modelo da Maxi. Produto próprio fica fora do pedido.", botao: "Montar pedido com a sugestão", imagem: "/tutoriais/pedido-fabrica-2.webp" },
       { titulo: "Ajuste as quantidades", texto: "Confira as quantidades. Ajuste com − e +, ou toque no número e digite. Para incluir um produto sem sugestão, procure em Outros produtos, embaixo. O pão de queijo vem em caixa com 12 pacotes: o número conta caixas, e no estoque entram os pacotes.", imagem: "/tutoriais/pedido-fabrica-3.webp" },
-      { titulo: "Revise", texto: "Toque em Conferir pedido para abrir a revisão. O pedido ainda não foi enviado. Em Confira antes de enviar, veja produtos, quantidades, valores, frete e total. Para corrigir, toque em Voltar e ajustar.", botao: "Enviar pedido", imagem: "/tutoriais/pedido-fabrica-4.webp" },
+      { titulo: "Revise", texto: "Toque em Conferir pedido para abrir a revisão. O pedido ainda não foi enviado. Em Confira antes de enviar, veja produtos, quantidades, valores, frete e total. Para corrigir, toque em Voltar e ajustar.", botao: "Conferir pedido", imagem: "/tutoriais/pedido-fabrica-4.webp" },
       { titulo: "Envie para a Maxi", texto: "Para enviar à Maxi, toque em Confirmar e enviar e espere a mensagem \"Pedido enviado com sucesso!\".", botao: "Confirmar e enviar", imagem: "/tutoriais/pedido-fabrica-5.webp" },
       { titulo: "Acompanhe", texto: "Em Histórico de pedidos, o pedido passa por Pendente, Confirmado, Em rota e Entregue. Quando chegar, confira as caixas com o motorista: faltou algo, avise na hora. O estoque sobe sozinho quando a Maxi marca o pedido como Entregue. Nessa hora chega no seu WhatsApp a mensagem da Maxi com os produtos, o frete e a chave Pix: faça o Pix e mande o comprovante nessa mesma conversa.", imagem: "/tutoriais/pedido-fabrica-6.webp" },
     ],
@@ -382,6 +398,7 @@ export const GUIAS = [
     tempo: "2 minutos",
     icone: "print",
     area: "Estoque e pedido à fábrica",
+    rota: { url: "/Gestao?tab=reposicao", rotulo: "Abrir Reposição" },
     sinonimos: ["imprimir pedido", "papel do pedido", "lista para conferir", "pdf do pedido"],
     dica: "Imprima \"Só quantidades\" antes da entrega e deixe perto do freezer. Assim quem recebe confere sem ver valores.",
     erroComum: "O PDF abre, mas não imprime no celular. Use o compartilhar do celular e escolha a impressora, ou mande o PDF para o seu WhatsApp e imprima no computador.",
@@ -401,6 +418,7 @@ export const GUIAS = [
     tempo: "3 minutos",
     icone: "replay",
     area: "Estoque e pedido à fábrica",
+    rota: { url: "/Gestao?tab=reposicao", rotulo: "Abrir Reposição" },
     sinonimos: ["repetir pedido", "mesmo pedido", "pedido igual", "último pedido"],
     dica: "Quer quantidades calculadas pelas suas vendas? Use Montar pedido com a sugestão. O Repetir copia as quantidades do último pedido que não foi cancelado, com os preços de hoje.",
     erroComum: "Repetir um pedido grande num mês fraco e ficar com o freezer cheio. Olhe o Estoque antes.",
@@ -421,14 +439,15 @@ export const GUIAS = [
     tempo: "3 a 5 minutos",
     icone: "bar_chart",
     area: "Dinheiro",
-    sinonimos: ["lucro do mês", "quanto sobrou", "financeiro", "gastos", "resultado do mês", "aporte", "retirada", "dinheiro do dono", "investimento", "coloquei dinheiro"],
+    rota: { url: "/Gestao?tab=resultado", rotulo: "Abrir Resultado" },
+    sinonimos: ["lucro do mês", "quanto sobrou", "financeiro", "gastos", "resultado do mês", "aporte", "retirada", "dinheiro do dono", "investimento", "coloquei dinheiro", "lucro", "dre"],
     dica: "Pedido à fábrica entregue, verba de marketing confirmada e mensalidade paga entram sozinhos nos gastos; só os gastos do dia a dia você lança.",
     erroComum: "O número parece alto demais porque faltam gastos lançados (sacolas, gás, aluguel). Lance os gastos que faltam para o valor ficar mais próximo da realidade.",
     passos: [
       { titulo: "Abra o resultado", texto: "No celular, toque em Mais e em Gestão; no computador, em Gestão no menu à esquerda. Abre o Resultado. Na Início, o atalho Resultado do mês leva ao mesmo lugar.", botao: "Gestão", imagem: "/tutoriais/resultado-1.webp" },
       { titulo: "Escolha o mês", texto: "Use as setas ao lado do nome do mês. Tudo soma desde o início, e em Datas você escolhe o começo e o fim.", imagem: "/tutoriais/resultado-2.webp" },
-      { titulo: "Leia o valor principal", texto: "É o que entrou com as vendas (valor menos desconto, mais frete), menos a taxa de cartão que a unidade pagou e os gastos do mês. Logo abaixo, as barras Entrou e Saiu e a frase \"De cada R$ 100 que entraram, sobraram R$ ...\". Se saiu mais do que entrou, aparece Faltou, em vermelho.", botao: "Sobrou em (mês)", imagem: "/tutoriais/resultado-3.webp" },
-      { titulo: "Confira a conta do mês", texto: "Role até A conta do mês: Entrou, menos Saiu, dá o Sobrou. Toque numa linha do Saiu para ver os gastos dela. Em Dinheiro do dono, toque em Colocar ou tirar para registrar dinheiro do seu bolso (ou que você tirou): não muda o Sobrou e mostra quanto ainda falta voltar. Em Quanto sobrou por mês, toque numa barra para abrir aquele mês.", botao: "A conta do mês", imagem: "/tutoriais/resultado-4.webp" },
+      { titulo: "Leia o valor principal", texto: "É o que entrou com as vendas (valor menos desconto, mais frete), menos a taxa de cartão que a unidade pagou e os gastos do mês. Logo abaixo, as barras Entrou e Saiu e a frase \"De cada R$ 100 que entraram, sobraram R$ ...\". Se saiu mais do que entrou, aparece Faltou, em vermelho.", botao: "Sobrou em (mês)", campo: true, imagem: "/tutoriais/resultado-3.webp" },
+      { titulo: "Confira a conta do mês", texto: "Role até A conta do mês: Entrou, menos Saiu, dá o Sobrou. Toque numa linha do Saiu para ver os gastos dela. Em Dinheiro do dono, toque em Colocar ou tirar para registrar dinheiro do seu bolso (ou que você tirou): não muda o Sobrou e mostra quanto ainda falta voltar. Em Quanto sobrou por mês, toque numa barra para abrir aquele mês.", botao: "A conta do mês", campo: true, imagem: "/tutoriais/resultado-4.webp" },
       { titulo: "Baixe o que precisar", texto: "No celular, toque no botão de baixar, ao lado das datas; no computador, em Baixar. Tem o relatório do mês em PDF, a planilha com vendas e gastos e as listas em PDF.", botao: "Baixar", imagem: "/tutoriais/resultado-5.webp" },
     ],
     nota: "O cálculo conta todas as vendas lançadas no mês, recebidas ou não, e só desconta os gastos já lançados. Não é o saldo da sua conta no banco.",
@@ -442,13 +461,14 @@ export const GUIAS = [
     tempo: "1 a 2 minutos",
     icone: "request_quote",
     area: "Dinheiro",
+    rota: { url: "/Gestao?tab=resultado", rotulo: "Abrir Resultado" },
     sinonimos: ["despesa", "lançar despesa", "registrar gasto", "conta paga", "apagar gasto"],
     dica: "Lance no dia em que pagou. Comprou produto para revender sem ser no pedido à fábrica? No alto da janela, toque em Lance a compra: ele entra no estoque e vira gasto junto.",
     erroComum: "Lançar à mão o pedido à fábrica, a verba do anúncio ou a mensalidade. Esses entram sozinhos; lançar de novo conta em dobro. Para apagar o repetido, toque nele em Gastos do mês e em Excluir.",
     passos: [
       { titulo: "Abra o resultado", texto: "No celular, toque em Mais e em Gestão; no computador, em Gestão no menu à esquerda. Abre o Resultado.", botao: "Gestão", imagem: "/tutoriais/lancar-gasto-1.webp" },
       { titulo: "Comece o gasto", texto: "Toque em Registrar gasto, no alto da tela.", botao: "Registrar gasto", imagem: "/tutoriais/lancar-gasto-2.webp" },
-      { titulo: "Diga o que foi e quanto", texto: "Em O que foi?, escreva, por exemplo, conta de luz, e ponha o Valor (R$). Em Você costuma lançar, um toque já traz o nome e a categoria: falta só o valor.", botao: "O que foi?", imagem: "/tutoriais/lancar-gasto-3.webp" },
+      { titulo: "Diga o que foi e quanto", texto: "Em O que foi?, escreva, por exemplo, conta de luz, e ponha o Valor (R$). Em Você costuma lançar, um toque já traz o nome e a categoria: falta só o valor.", botao: "O que foi?", campo: true, imagem: "/tutoriais/lancar-gasto-3.webp" },
       { titulo: "Confira a categoria e a data", texto: "A categoria muda sozinha pelo nome do gasto; se não for a certa, toque nela e escolha outra. A data vem com o dia de hoje.", botao: "Categoria", imagem: "/tutoriais/lancar-gasto-4.webp" },
       { titulo: "Salve", texto: "Aparece \"Gasto registrado!\", ele entra em Gastos do mês e o Sobrou diminui. Tem mais contas? Toque em Salvar e lançar outro: a janela continua aberta para a próxima.", botao: "Salvar", imagem: "/tutoriais/lancar-gasto-5.webp" },
     ],
@@ -462,6 +482,7 @@ export const GUIAS = [
     tempo: "1 minuto",
     icone: "picture_as_pdf",
     area: "Dinheiro",
+    rota: { url: "/Gestao?tab=resultado", rotulo: "Abrir Resultado" },
     sinonimos: ["relatório", "pdf do mês", "resumo do mês", "imprimir resultado"],
     dica: "Para mandar a alguém, abra o PDF e use o compartilhar do celular.",
     erroComum: "O relatório sai com o mês errado. Escolha o mês antes de tocar no botão. Se o PDF avisar que o anúncio não carregou, o resto está certo; tente de novo mais tarde.",
@@ -481,6 +502,7 @@ export const GUIAS = [
     tempo: "2 minutos",
     icone: "bar_chart",
     area: "Dinheiro",
+    rota: { url: "/Gestao?tab=resultado", rotulo: "Abrir Resultado" },
     sinonimos: ["vendas por produto", "o que mais vende", "mais vendidos", "planilha de produtos", "quantidade por produto"],
     dica: "A lista abre no mês escolhido. Quer outras datas? Mude De e Até e toque em Ver período: a lista e a planilha passam a ser desse período.",
     erroComum: "Não aparece Ver todos os produtos? Confira o mês. Se há vendas, carregue a tela de novo. O Valor pode ser diferente do Entrou do Resultado, porque aqui não entram frete nem desconto.",
@@ -502,6 +524,7 @@ export const GUIAS = [
     tempo: "Cerca de 3 minutos",
     icone: "payments",
     area: "Dinheiro",
+    rota: { url: "/Pagamentos", rotulo: "Abrir Pagamentos" },
     sinonimos: ["mensalidade", "equipe digital", "boleto", "pix da mensalidade", "app bloqueado", "pagamento atrasado"],
     dica: "Pague pelo Pix: a liberação é automática em poucos minutos. O boleto leva o tempo do banco.",
     erroComum: "Pagar e continuar vendo a cobrança em aberto. Não pague de novo. Toque em \"Já paguei, verificar agora\": o app confere na hora. Se seguir aberta, fale com a Maxi com o comprovante.",
@@ -524,6 +547,7 @@ export const GUIAS = [
     tempo: "Cerca de 5 minutos",
     icone: "campaign",
     area: "Dinheiro",
+    rota: { url: "/Marketing?ir=verba", rotulo: "Abrir a verba do anúncio" },
     sinonimos: ["verba do anúncio", "investimento em marketing", "pix do anúncio", "pagar anúncio", "corrigir verba", "verba recusada"],
     dica: "Sem o comprovante agora? Toque em \"Registrar sem comprovante\" e anexe depois, em \"Anexar comprovante\".",
     erroComum: "Achar que registrar no app já faz o Pix. Não faz: o Pix é no seu banco, o registro só avisa a Maxi para conferir.",
@@ -531,7 +555,7 @@ export const GUIAS = [
       { titulo: "Abra Marketing", texto: "Toque em Mais e em Marketing e desça até o quadro Verba do anúncio. O mesmo quadro também fica em Pagamentos.", botao: "Verba do anúncio", imagem: "/tutoriais/verba-marketing-1.webp" },
       { titulo: "Confira o mês", texto: "O mês fica logo abaixo do título. Nos últimos 5 dias do mês, ele já abre no mês seguinte; troque se precisar.", imagem: "/tutoriais/verba-marketing-2.webp" },
       { titulo: "Faça o Pix", texto: "Toque na chave Pix (CNPJ 00.494.317/0001-21) para copiar e faça o Pix no app do seu banco. O mínimo é R$ 200 por mês.", botao: "Copiar", imagem: "/tutoriais/verba-marketing-3.webp" },
-      { titulo: "Informe o valor", texto: "Digite o valor do Pix. Mandou o mesmo do mês passado? Toque em Usar o valor de… e ele entra pronto.", botao: "Valor do Pix", imagem: "/tutoriais/verba-marketing-4.webp" },
+      { titulo: "Informe o valor", texto: "Digite o valor do Pix. Mandou o mesmo do mês passado? Toque em Usar o valor de… e ele entra pronto.", botao: "Valor do Pix", campo: true, imagem: "/tutoriais/verba-marketing-4.webp" },
       { titulo: "Anexe o comprovante", texto: "Escolha o comprovante do Pix: foto da tela do banco ou PDF.", botao: "Anexar", imagem: "/tutoriais/verba-marketing-5.webp" },
       { titulo: "Registre", texto: "O registro fica Em conferência até a Maxi conferir. Errou o valor ou o comprovante? Enquanto estiver Em conferência ou Recusada, dá para corrigir ali mesmo. Confirmada quer dizer que o pagamento foi conferido; a campanha é colocada no ar pela Maxi depois. Quer pôr mais verba no mesmo mês? Faça outro Pix e toque em Mandar mais verba.", botao: "Registrar pagamento", imagem: "/tutoriais/verba-marketing-6.webp" },
     ],
@@ -547,7 +571,8 @@ export const GUIAS = [
     tempo: "5 a 10 minutos",
     icone: "image",
     area: "Marketing",
-    sinonimos: ["postagem", "instagram", "facebook", "materiais do mês", "legenda", "pasta do drive", "outros meses"],
+    rota: { url: "/Marketing", rotulo: "Abrir Marketing" },
+    sinonimos: ["postagem", "instagram", "facebook", "materiais do mês", "legenda", "pasta do drive", "outros meses", "arte"],
     dica: "Copie a legenda antes de abrir a pasta: assim o texto já fica no celular para colar depois.",
     erroComum: "Achar que o app posta sozinho nas redes. Não posta: a postagem é feita por você, no Instagram ou no Facebook da unidade.",
     drive: { href: DRIVE_POSTAGENS, rotulo: "Ver mais artes no Drive (acervo completo)" },
@@ -569,6 +594,7 @@ export const GUIAS = [
     tempo: "20 a 30 minutos para o mês todo",
     icone: "event",
     area: "Marketing",
+    rota: { url: "/Marketing", rotulo: "Abrir Marketing" },
     sinonimos: ["agendar post", "planejador", "planner", "programar postagem", "meta business"],
     dica: "Poste em dias e horários variados, de 3 a 4 vezes por semana.",
     erroComum: "O Instagram não aparece para marcar: ele não está ligado à página da unidade. A Maxi faz essa ligação; fale com a equipe.",
@@ -593,6 +619,7 @@ export const GUIAS = [
     tempo: "3 minutos",
     icone: "campaign",
     area: "Marketing",
+    rota: { url: "/Marketing", rotulo: "Abrir Marketing" },
     sinonimos: ["anúncio", "meta", "facebook", "instagram", "lance", "custo do anúncio", "campanha", "resumo do mês", "mês passado", "resultado do anúncio", "pdf do anúncio"],
     dica: "Verba maior alcança mais gente, mas quem fecha a venda é o atendimento: responda rápido e lance toda venda com o telefone do cliente. Venda que ficou A receber: toque em Recebi quando o dinheiro entrar.",
     erroComum: "Achar que o valor todo vira anúncio: 14% ficam em impostos e taxas (de R$ 200, R$ 172 vão para o anúncio). E comparar um mês com o outro sem lembrar que o preço do leilão muda.",
@@ -611,27 +638,28 @@ export const GUIAS = [
     slug: "cardapio-digital",
     publico: PUBLICO.franqueado,
     titulo: "Usar o Cardápio digital",
-    resumo: "Conferir a lista, ligar o cardápio, pôr o link na bio e no Google, pausar a entrega do dia, ver o resultado e cuidar dos produtos e da promoção, inclusive kit com sabor à escolha.",
+    resumo: "Ligar o cardápio, pôr o link na bio e no Google, pausar a entrega, ver o resultado e cuidar dos produtos, da promoção (inclusive kit com sabor à escolha) e do cupom.",
     tempo: "10 minutos",
     icone: "restaurant_menu",
     area: "Marketing",
-    sinonimos: ["cardápio digital", "link do cardápio", "pedido pelo link", "cardápio online", "link na bio", "qr code", "ligar o cardápio", "pausar entrega", "produto em falta", "esconder produto", "foto do produto", "kit", "kit de natal", "item à escolha", "bolsa térmica", "promoção"],
+    rota: { url: "/CardapioDigital", rotulo: "Abrir Cardápio digital" },
+    sinonimos: ["cardápio digital", "link do cardápio", "pedido pelo link", "cardápio online", "link na bio", "qr code", "ligar o cardápio", "pausar entrega", "produto em falta", "esconder produto", "foto do produto", "kit", "kit de natal", "item à escolha", "bolsa térmica", "promoção", "produto não aparece no cardápio", "cupom de desconto", "cupom"],
     dica: "Divulgue o link onde o cliente já procura você: bio do Instagram, perfil do Google e status do WhatsApp. O robô já manda o link para quem conversa com ele.",
     erroComum: "Mandar o link de uma vez para toda a sua lista de clientes ou colar em grupo de bairro. Isso pode fazer o WhatsApp bloquear o seu número. Use a bio, o perfil do Google, o status e deixe o robô enviar a quem pedir.",
     drive: { href: DRIVE_CARDAPIO_ARTES, rotulo: "Artes do cardápio digital para postar (Drive)" },
     passos: [
       { titulo: "Entenda para que serve", texto: "O Cardápio digital é uma página com as massas artesanais embaladas e congeladas da sua unidade. O cliente escolhe os produtos, informa o CEP para o frete, escolhe o dia e o horário, e o pedido chega pronto no seu WhatsApp, para você confirmar. Preço e estoque vêm do seu Estoque. Não é o mesmo que a imagem do cardápio que o robô manda, que você troca no Meu robô.", imagem: "/tutoriais/cardapio-digital-1.webp" },
-      { titulo: "Confira a lista e ligue", texto: "Toque em Mais e em Cardápio digital. Na primeira vez, a página mostra uma lista. Verde está certo. Vermelho falta arrumar, e o cardápio só liga sem nenhum vermelho. Amarelo é só um aviso. Toque no botão ao lado do item (Arrumar no Meu robô ou Atualizar estoque), acerte e volte: a lista se atualiza sozinha. Com tudo certo, toque em Ligar o cardápio. O link da sua unidade é criado na hora.", botao: "Ligar o cardápio", imagem: "/tutoriais/cardapio-digital-2.webp" },
-      { titulo: "Copie o link e ponha na bio e no Google", texto: "Com o cardápio no ar, toque em Copiar link. Cole o link na bio do Instagram e no perfil da unidade no Google. Para ver como o cliente enxerga, toque em Ver como o cliente vê. Para imprimir, toque em Baixar QR, ou gere o cardápio no Meu robô (guia Gerar o cardápio): ele já sai com o QR do seu cardápio digital. O interruptor no alto liga e desliga o cardápio quando você quiser.", botao: "Copiar link", imagem: "/tutoriais/cardapio-digital-3.webp" },
-      { titulo: "Confira o quadro Antes de divulgar", texto: "Esse quadro mostra o que pode atrapalhar a venda agora. O principal é produto em falta: o cardápio mostra \"Em falta\" e o cliente não consegue pedir. Toque em Atualizar estoque, acerte as quantidades e volte. Quando colocar o link na bio, toque em Já coloquei. Se aparecer \"Tudo em dia para vender\", pode divulgar.", botao: "Atualizar estoque", imagem: "/tutoriais/cardapio-digital-4.webp" },
-      { titulo: "Pause a entrega do dia", texto: "Precisa sair e não dá para entregar? No quadro Entrega de hoje, toque em Pausar a entrega hoje, ou escolha um horário em \"ou pausar até\" e toque em Pausar. A entrega volta sozinha; o cliente ainda pode retirar ou escolher outro dia. Para voltar antes, toque em Voltar a entregar agora. A pausa vale também para o robô. O prazo e o horário-limite da entrega ficam no Meu robô.", botao: "Pausar a entrega hoje", imagem: "/tutoriais/cardapio-digital-5.webp" },
-      { titulo: "Veja o resultado", texto: "No quadro Resultado, escolha 7 dias ou 30 dias. Viraram venda mostra os pedidos que viraram venda em até 3 dias. Chegaram no seu WhatsApp mostra quantos pedidos chegaram até você. Visitas mostra quantas pessoas abriram o cardápio e quantas vieram do Instagram. Abaixo, veja os produtos mais escolhidos.", botao: "30 dias", imagem: "/tutoriais/cardapio-digital-6.webp" },
-      { titulo: "Esconda um produto", texto: "Em Produtos no cardápio, cada linha tem o interruptor Mostrar. Desligue para tirar um produto do cardápio (por exemplo, uma massa que você não vai ter por um tempo). Ligue para ele voltar. Os filtros Em falta, Todos e Escondidos ajudam a achar o produto. As fotos das massas e dos molhos vêm prontas da rede, você não precisa colocar; produto próprio da unidade aparece sem foto.", botao: "Mostrar", imagem: "/tutoriais/cardapio-digital-7.webp" },
-      { titulo: "Crie uma promoção", texto: "Em Promoção, toque em Criar promoção e escolha o tipo: Kit com preço fechado, Leve N e ganhe % (desconto na quantidade), Compre N, ganhe 1 brinde (você marca os produtos que contam e o brinde) ou Escrever do meu jeito (a frase que o cliente lê no cardápio e, se quiser, detalhes só para o robô). Kit, Leve N e brinde podem ser até 3 ao mesmo tempo; o texto do seu jeito é um só, então escreva nele todas as promoções. Vale só no Pix? Marque Só no Pix: o robô avisa o cliente. Toque em Salvar promoção: ela vale para o cardápio e para o robô, que oferece uma vez por conversa. Para parar, toque em Encerrar promoção. Para conferir o que o robô oferece, abra o Meu robô e toque no quadro \"Promoção que o robô oferece\": ele leva você de volta a Cardápio digital › Promoção, onde se muda.", botao: "Salvar promoção", imagem: "/tutoriais/cardapio-digital-8.webp" },
-      { titulo: "Monte um kit com item à escolha", texto: "No Kit com preço fechado, o cliente pode escolher o sabor de uma das massas. Exemplo, o Kit de Natal: 1 nhoque 1 kg + 1 massa recheada 700g à escolha + 2 molhos + 1 queijo + 1 bolsa térmica. Em O que vem no kit, toque em produto para cada item que já vem fechado (nhoque, molhos, queijo, bolsa). Depois toque em item à escolha: escreva o nome (ex.: Massa recheada 700g), marque os produtos que o cliente pode escolher (no mínimo 2) e diga quantas vêm no kit. No cardápio, o cliente escolhe o sabor em \"Escolha:\" no cartão do kit, e o robô lista os sabores que você tem. O Preço normal é a soma dos produtos e conta o item à escolha pela opção mais cara. O Preço do kit precisa ficar abaixo do Preço normal, com no máximo 35% de desconto. Item que não é massa (bolsa térmica, embalagem, vinho, cesta) entra no kit depois de cadastrado no Estoque, com preço de venda e quantidade (guia Cadastrar produto próprio). Quando ele acabar, o kit sai do cardápio sozinho. Se o Preço do kit passar da soma, o app avisa: confira se todos os itens do kit estão cadastrados no Estoque e escolhidos no kit. Cliente pediu o kit direto com você, fora do cardápio? Lance em Nova venda, no botão Kit da promoção (guia Lançar uma venda).", botao: "item à escolha" },
+      { titulo: "Veja o que falta e ligue", texto: "Toque em Mais e em Cardápio digital. Na primeira vez, a página mostra o que falta para ligar. A linha vermelha trava: sem arrumar, o cardápio não liga. As outras são recomendações. Toque na linha para arrumar e volte: a lista se atualiza sozinha. Com tudo certo, toque em Ligar o cardápio. O link da sua unidade é criado na hora.", botao: "Ligar o cardápio", imagem: "/tutoriais/cardapio-digital-2.webp" },
+      { titulo: "Copie o link e ponha na bio e no Google", texto: "Com o cardápio no ar, toque em Copiar link. Cole o link na bio do Instagram e no perfil da unidade no Google. Toque em Ver cardápio para ver como o cliente vê. Para imprimir, toque em Baixar QR, ou gere o cardápio no Meu robô (guia Gerar o cardápio): ele já sai com o QR do seu cardápio digital. A chave no quadro Cardápio no ar liga e desliga quando você quiser.", botao: "Copiar link", imagem: "/tutoriais/cardapio-digital-3.webp" },
+      { titulo: "Confira o quadro Antes de divulgar", texto: "Esse quadro só aparece quando algo atrapalha a venda. O principal é produto em falta: o cardápio mostra \"Em falta\" e o cliente não consegue pedir. Toque na linha do produto em falta para acertar o Estoque. Quando colocar o link na bio, toque em Já coloquei. Sem pendência, o quadro some e aparece \"Tudo em dia\": pode divulgar.", botao: "Já coloquei", imagem: "/tutoriais/cardapio-digital-4.webp" },
+      { titulo: "Pause a entrega do dia", texto: "Precisa sair e não dá para entregar? Abra o quadro Entrega de hoje e, em \"Precisa sair? Pause por\", toque em 1 hora, 2 horas, 3 horas ou Hoje. A entrega volta sozinha; o cliente ainda pode retirar ou escolher outro dia. Para voltar antes, toque em Voltar a entregar agora, no alto. A pausa vale também para o robô. O prazo e o horário-limite da entrega ficam no Meu robô.", botao: "Entrega de hoje", imagem: "/tutoriais/cardapio-digital-5.webp" },
+      { titulo: "Veja o resultado", texto: "No quadro Resultado, escolha 7 dias ou 30 dias. Você vê as visitas (e quantas vieram do Instagram), os pedidos que chegaram no seu WhatsApp e as vendas lançadas em até 3 dias depois. Embaixo ficam os produtos mais escolhidos.", botao: "30 dias", imagem: "/tutoriais/cardapio-digital-6.webp" },
+      { titulo: "Esconda um produto", texto: "Abra o quadro \"produtos no cardápio\". Cada linha tem a chave Mostrar: desligue para tirar o produto do cardápio e ligue para ele voltar. Os filtros Em falta, Todos e Escondidos ajudam a achar. Produto sem preço de venda não aparece, e o que está em falta há mais de 30 dias some sozinho. As fotos das massas e dos molhos vêm prontas da rede; produto próprio aparece sem foto.", botao: "Mostrar", imagem: "/tutoriais/cardapio-digital-7.webp" },
+      { titulo: "Crie uma promoção", texto: "No quadro Promoções, escolha o tipo (se já houver uma, toque em Nova): Kit com preço fechado, Leve N e ganhe %, Compre N, ganhe 1 brinde ou Escrever do meu jeito. Kit, Leve N e brinde podem ser até 3 ao mesmo tempo; o texto do seu jeito é um só. Vale só no Pix? Marque Só no Pix. Confira O cliente vê e O robô diz e toque em Salvar promoção: vale para o cardápio e para o robô. Para parar, toque em Encerrar e em Encerrar promoção. Quer um código de desconto? Abra Cupom de desconto e toque em Ligar cupom.", botao: "Salvar promoção", imagem: "/tutoriais/cardapio-digital-8.webp" },
+      { titulo: "Monte um kit com item à escolha", texto: "No Kit com preço fechado, o cliente pode escolher o sabor de uma das massas. Exemplo, o Kit de Natal: 1 nhoque 1 kg + 1 massa recheada 700g à escolha + 2 molhos + 1 queijo + 1 bolsa térmica. Em O que vem no kit, toque em Produto para cada item que já vem fechado (nhoque, molhos, queijo, bolsa). Depois toque em Item à escolha: escreva o Nome do item (ex.: Massa recheada 700g), marque os produtos que o cliente pode escolher (no mínimo 2) e diga quantas vêm no kit. No cardápio, o cliente escolhe o sabor no próprio kit, e o robô lista os sabores que você tem. A linha Separado sai soma os produtos e conta o item à escolha pelo sabor mais caro. O Preço do kit precisa ficar abaixo dessa soma, com no máximo 35% de desconto. Item que não é massa (bolsa térmica, embalagem, vinho, cesta) entra no kit depois de cadastrado no Estoque, com preço de venda e quantidade (guia Cadastrar produto próprio). Quando ele acabar, o kit sai do cardápio sozinho. Cliente pediu o kit direto com você, fora do cardápio? Lance em Nova venda, no botão Kit da promoção (guia Lançar uma venda).", botao: "Item à escolha" },
       { titulo: "Divulgue com as artes prontas", texto: "As artes ficam no app, em Mais › Marketing (Cardápio digital: artes para postar), e no Drive dos franqueados, em 3. Marketing › Postagens redes sociais. Tem artes para o stories, para o status do WhatsApp e para o post no feed, a legenda pronta e a capa do destaque Cardápio do Instagram. O link não vai na arte: no stories, use o adesivo de Link com o seu link em cima do espaço tracejado; no status, cole o link na legenda; no post, ponha o link na bio. As duas primeiras imagens da pasta mostram o passo a passo.", imagem: "/tutoriais/cardapio-digital-10.webp" },
     ],
-    nota: "Dias, horários, folga, prazo, frete, entrega, retirada e formas de pagamento ficam no Meu robô e valem para o robô e para o cardápio. Para desligar o cardápio inteiro, use o interruptor no alto da página: o robô também para de mandar o link.",
+    nota: "Dias, horários, folga, prazo, frete, entrega, retirada e formas de pagamento ficam no Meu robô e valem para o robô e para o cardápio. Para desligar o cardápio inteiro, use a chave no quadro Cardápio no ar: o robô também para de mandar o link.",
     whatsapp: "O Cardápio digital da sua unidade: o cliente monta o pedido pelo link e ele chega pronto no seu WhatsApp. Veja como ligar, divulgar e acompanhar.",
   },
   // ------------------------------------------------------------------ Meu robô
@@ -643,14 +671,15 @@ export const GUIAS = [
     tempo: "5 minutos",
     icone: "schedule",
     area: "Meu robô",
-    sinonimos: ["horário", "dias de entrega", "pedidos até", "horário de corte", "fechar um dia"],
+    rota: { url: "/FranchiseSettings?etapa=2&bloco=entrega", rotulo: "Abrir a entrega" },
+    sinonimos: ["horário", "dias de entrega", "pedidos até", "horário de corte", "fechar um dia", "mudar horário"],
     dica: "Um dia tem horário diferente? Toque em \"Um dia com horário ou preço diferente\" e escolha o dia. Depois do horário de Pedidos até, o robô continua atendendo e combina para o próximo horário.",
     erroComum: "Apagar o horário para fechar um dia. Desmarque o dia, ou toque em Tirar no quadro daquele dia. Horário em branco não salva.",
     passos: [
       { titulo: "Abra o Meu robô", texto: "Toque em Mais e em Meu robô.", botao: "Meu robô", imagem: "/tutoriais/robo-horarios-1.webp" },
       { titulo: "Abra a entrega", texto: "No alto, toque em Entrega. Depois toque no bloco Entrega, que mostra os dias e a taxa de hoje.", botao: "Entrega", imagem: "/tutoriais/robo-horarios-2.webp" },
       { titulo: "Marque os dias e o horário", texto: "Toque nos dias (Seg, Ter, Qua…) e acerte o Horário de entrega, das tantas às tantas.", imagem: "/tutoriais/robo-horarios-3.webp" },
-      { titulo: "Horário limite (se quiser)", texto: "Até que horas o pedido ainda sai no mesmo dia.", botao: "Pedidos até", imagem: "/tutoriais/robo-horarios-4.webp" },
+      { titulo: "Horário limite (se quiser)", texto: "Até que horas o pedido ainda sai no mesmo dia.", botao: "Pedidos até", campo: true, imagem: "/tutoriais/robo-horarios-4.webp" },
       { titulo: "Salve", texto: "Quando algo muda, o botão Salvar aparece embaixo. Toque nele e espere \"Salvo!\".", botao: "Salvar", imagem: "/tutoriais/robo-horarios-5.webp" },
     ],
     nota: "Feriado ou folga de um dia só? Use o bloco Horário especial, na mesma aba. A caixa \"O vendedor vai dizer\" mostra como o robô vai falar os horários.",
@@ -664,6 +693,7 @@ export const GUIAS = [
     tempo: "5 a 10 minutos",
     icone: "delivery_dining",
     area: "Meu robô",
+    rota: { url: "/FranchiseSettings?etapa=2&bloco=entrega", rotulo: "Abrir a entrega" },
     sinonimos: ["frete", "taxa de entrega", "pedido mínimo", "retirada", "distância"],
     dica: "O robô calcula a distância até o endereço do cliente antes de falar o frete. Por isso o endereço da unidade, na aba Unidade, precisa estar certo.",
     erroComum: "Tocar em outro tipo de taxa só para olhar e salvar sem querer. Mudou sem querer? Toque em Descartar, ao lado de Salvar.",
@@ -671,7 +701,7 @@ export const GUIAS = [
       { titulo: "Abra a entrega", texto: "Toque em Mais, em Meu robô e, no alto, em Entrega. Depois toque no bloco Entrega.", botao: "Entrega", imagem: "/tutoriais/robo-entrega-1.webp" },
       { titulo: "Escolha o tipo de taxa", texto: "Em Taxa: Valor único, Por distância ou Grátis.", botao: "Por distância", imagem: "/tutoriais/robo-entrega-2.webp" },
       { titulo: "Preencha os valores", texto: "Em Por distância, cada faixa de km tem um preço. Para mais uma, toque em \"Adicionar faixa de km\".", imagem: "/tutoriais/robo-entrega-3.webp" },
-      { titulo: "Raio e pedido mínimo", texto: "O raio máximo é até onde você entrega. Pedido mínimo em branco quer dizer sem mínimo.", botao: "Pedido mínimo (R$)", imagem: "/tutoriais/robo-entrega-4.webp" },
+      { titulo: "Raio e pedido mínimo", texto: "O raio máximo é até onde você entrega. Pedido mínimo em branco quer dizer sem mínimo.", botao: "Pedido mínimo (R$)", campo: true, imagem: "/tutoriais/robo-entrega-4.webp" },
       { titulo: "Retirada", texto: "Abra o bloco Retirada, ligue a chave e confira o endereço e o horário.", botao: "Aceitamos retirada", imagem: "/tutoriais/robo-entrega-5.webp" },
       { titulo: "Teste e salve", texto: "Abra o Teste rápido e veja quanto o robô cobra. Está certo? Toque em Salvar, embaixo, e espere \"Salvo!\".", botao: "Salvar", imagem: "/tutoriais/robo-entrega-6.webp" },
     ],
@@ -686,13 +716,14 @@ export const GUIAS = [
     tempo: "3 minutos",
     icone: "credit_card",
     area: "Meu robô",
+    rota: { url: "/FranchiseSettings?etapa=3", rotulo: "Abrir o pagamento" },
     sinonimos: ["formas de pagamento", "aceita cartão", "chave pix", "vale-refeição", "dinheiro na entrega"],
     dica: "Nos pedidos para hoje, Pix e link de pagamento são pagos ANTES da entrega: o robô pede o comprovante e só fecha o pedido depois de receber. Para mudar isso, abra o bloco Quando o cliente paga.",
     erroComum: "Marcar dinheiro só em Retirada e estranhar que o robô recusa dinheiro na entrega. Marque nas duas colunas se aceita nas duas.",
     passos: [
       { titulo: "Abra o pagamento", texto: "Toque em Mais, em Meu robô e, no alto, em Pagamento.", botao: "Pagamento", imagem: "/tutoriais/robo-pagamento-1.webp" },
-      { titulo: "Na entrega", texto: "Na coluna Entrega, marque o que você aceita na entrega.", botao: "Entrega", imagem: "/tutoriais/robo-pagamento-2.webp" },
-      { titulo: "Na retirada", texto: "Na coluna Retirada, marque o que você aceita na retirada.", botao: "Retirada", imagem: "/tutoriais/robo-pagamento-3.webp" },
+      { titulo: "Na entrega", texto: "Na coluna Entrega, marque o que você aceita na entrega.", botao: "Entrega", campo: true, imagem: "/tutoriais/robo-pagamento-2.webp" },
+      { titulo: "Na retirada", texto: "Na coluna Retirada, marque o que você aceita na retirada.", botao: "Retirada", campo: true, imagem: "/tutoriais/robo-pagamento-3.webp" },
       { titulo: "Confira o Pix", texto: "Abra o bloco Chave Pix e confira a chave e o Nome do titular. O titular tem de ser o dono da conta que recebe o Pix.", botao: "Chave Pix", imagem: "/tutoriais/robo-pagamento-4.webp" },
       { titulo: "Salve", texto: "Quando algo muda, o botão Salvar aparece embaixo. Toque nele e espere \"Salvo!\".", botao: "Salvar", imagem: "/tutoriais/robo-pagamento-5.webp" },
     ],
@@ -707,7 +738,8 @@ export const GUIAS = [
     tempo: "2 minutos",
     icone: "menu_book",
     area: "Meu robô",
-    sinonimos: ["cardápio", "catálogo", "imagem do cardápio", "trocar cardápio", "gerar cardápio", "imprimir cardápio", "folheto", "qr code", "canva", "arte própria"],
+    rota: { url: "/FranchiseSettings?etapa=4&bloco=cardapio", rotulo: "Abrir o cardápio do robô" },
+    sinonimos: ["cardápio", "catálogo", "imagem do cardápio", "trocar cardápio", "gerar cardápio", "imprimir cardápio", "folheto", "qr code", "canva", "arte própria", "panfleto"],
     dica: "O cardápio sai com os preços do Estoque, o seu WhatsApp e um QR: com o Cardápio digital ligado, o QR abre o seu cardápio digital; sem ele, abre o seu WhatsApp. Mudou preço ou produto? Gere de novo.",
     erroComum: "Imprimir um print da tela ou a imagem que veio pelo WhatsApp: perde qualidade e o QR pode não ler. Para imprimir, use o botão PDF para imprimir.",
     passos: [
@@ -728,7 +760,8 @@ export const GUIAS = [
     tempo: "3 a 5 minutos",
     icone: "qr_code_2",
     area: "Meu robô",
-    sinonimos: ["robô não responde", "whatsapp desconectou", "qr code", "conectar robô"],
+    rota: { url: "/FranchiseSettings", rotulo: "Abrir Meu robô" },
+    sinonimos: ["robô não responde", "whatsapp desconectou", "qr code", "conectar robô", "desconectar robô"],
     dica: "A conexão cai quando o celular da unidade fica muito tempo sem internet ou sem bateria. Deixe-o carregando e no Wi-Fi.",
     erroComum: "Tentar ler o QR Code com o próprio celular que está mostrando o código. Precisa de duas telas: uma mostra, a outra lê.",
     drive: { href: DRIVE_VIDEOS_TREINAMENTO, rotulo: "Assistir vídeos de treinamento (Drive)" },
@@ -750,6 +783,7 @@ export const GUIAS = [
     tempo: "5 minutos",
     icone: "smart_toy",
     area: "Meu robô",
+    rota: { url: "/FranchiseSettings?etapa=5", rotulo: "Abrir as respostas" },
     sinonimos: ["testar robô", "teste rápido", "robô respondeu errado", "como o robô responde"],
     dica: "As respostas de exemplo e o Teste rápido não mandam mensagem a ninguém e não criam pedido. Só o teste de outra pessoa passa pelo WhatsApp de verdade.",
     erroComum: "Testar pelo próprio celular da unidade. O robô não conversa com o próprio número; peça para outra pessoa mandar a mensagem.",
@@ -851,18 +885,6 @@ export const GUIAS = [
   },
 ];
 
-// Vídeos antigos: gravados antes das mudanças de set/2026. Ficam num bloco abaixo dos guias.
-export const VIDEOS = [
-  { id: "bem-vindo", titulo: "Bem-vindo ao App", youtubeId: "EH-zq8NzvjQ" },
-  { id: "meu-vendedor", titulo: "Configurando o Meu Vendedor", youtubeId: "DOdLNBQomhs" },
-  { id: "video-vendas", titulo: "Registrando uma Venda", youtubeId: "u3T7EWFmmy8" },
-  { id: "video-resultado", titulo: "Resultado Financeiro", youtubeId: "MS6Affwjyx0" },
-  { id: "video-estoque", titulo: "Estoque e Reposição", youtubeId: "Kj19HM7EjPI" },
-  { id: "dicas", titulo: "Dicas e Atalhos", youtubeId: "98tGH5KoEjA" },
-];
-
-export const urlVideo = (v) => `https://www.youtube.com/shorts/${v.youtubeId}`;
-
 const EQUIPE = new Set(["admin", "manager", "customer_success"]);
 
 export function ehEquipe(role) {
@@ -894,27 +916,47 @@ export function linkWhatsAppDoGuia(guia) {
 }
 
 // ---------------------------------------------------------------------------
-// Tela Ajuda v2 (S10.1, 28/09/2026, atrás da chave ui_v2): busca, "Comece por
-// aqui", agrupamento por área e perguntas frequentes. Tudo aqui é dado puro —
-// a tela (Tutoriais.jsx) só lê.
+// Tela Ajuda: busca, "Comece por aqui", áreas e perguntas frequentes. Tudo aqui é
+// dado puro; as telas (Tutoriais.jsx e components/ajuda) só leem.
 // ---------------------------------------------------------------------------
 
-function normalizarBusca(txt) {
-  return String(txt || "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .trim();
+// A pessoa digita uma pergunta ("como desligar o robô"): palavra de ligação não conta.
+const PALAVRAS_SOLTAS = new Set(
+  "a o as os e de do da dos das no na nos nas em um uma como eu meu minha para pra que com ao não onde faço quero".split(" ").map(semAcento),
+);
+
+const palavrasDe = (txt) => semAcento(txt).split(/[^a-z0-9%]+/).filter(Boolean);
+
+// Plural vira singular ("vendas" acha "venda").
+const termosDaBusca = (termo) =>
+  palavrasDe(termo).filter((p) => !PALAVRAS_SOLTAS.has(p)).map((p) => (p.length > 3 ? p.replace(/s$/, "") : p));
+
+// 0 = não casa; 3 = é exatamente o título ou o sinônimo; 2 = tudo no mesmo campo; 1 = espalhado.
+function pontuar(termo, termos, fortes, fracos = []) {
+  const casa = (palavras) => termos.every((t) => palavras.some((p) => (t.length < 3 ? p === t : p.startsWith(t))));
+  const inteiro = palavrasDe(termo).join(" ");
+  if (fortes.some((c) => palavrasDe(c).join(" ") === inteiro)) return 3;
+  if (fortes.some((c) => casa(palavrasDe(c)))) return 2;
+  return casa([...fortes, ...fracos].flatMap(palavrasDe)) ? 1 : 0;
 }
 
-/** Busca por título, resumo, área e sinônimos (não por dentro dos passos). */
+function ordenarPorNota(itens, nota) {
+  return itens.map((item) => [item, nota(item)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([item]) => item);
+}
+
+/** Busca por título, sinônimos, resumo e área (não por dentro dos passos). */
 export function buscarGuias(role, termo) {
-  const alvo = normalizarBusca(termo);
-  if (!alvo) return [];
-  return guiasParaPapel(role).filter((g) => {
-    const campos = [g.titulo, g.resumo, g.area, ...(g.sinonimos || [])];
-    return campos.some((c) => normalizarBusca(c).includes(alvo));
-  });
+  const termos = termosDaBusca(termo);
+  if (!termos.length) return [];
+  return ordenarPorNota(guiasParaPapel(role), (g) =>
+    pontuar(termo, termos, [g.titulo, ...(g.sinonimos || [])], [g.resumo, g.area]));
+}
+
+/** Perguntas frequentes que respondem o que foi digitado (há dúvida sem guia, como desligar o robô). */
+export function buscarPerguntas(termo) {
+  const termos = termosDaBusca(termo);
+  if (!termos.length) return [];
+  return ordenarPorNota(PERGUNTAS_FREQUENTES, (f) => pontuar(termo, termos, [f.pergunta, f.chaves || ""]));
 }
 
 /** Guias agrupados por área, na ordem em que a área aparece pela primeira vez em GUIAS. */
@@ -930,6 +972,92 @@ export function guiasPorArea(role) {
     porArea.get(g.area).push(g);
   }
   return ordem.map((area) => ({ area, guias: porArea.get(area) }));
+}
+
+/** Guia anterior e próximo da mesma área (o "continuar lendo" do fim do guia). */
+export function vizinhosDoGuia(guia, role) {
+  const daArea = guiasParaPapel(role).filter((g) => g.area === guia.area);
+  const i = daArea.findIndex((g) => g.slug === guia.slug);
+  if (i < 0) return { anterior: null, proximo: null };
+  return { anterior: daArea[i - 1] || null, proximo: daArea[i + 1] || null };
+}
+
+/**
+ * Onde o texto do passo já manda tocar no botão: [antes, rótulo, depois], para pôr o rótulo
+ * em negrito ali mesmo. null = o texto não diz, e o guia acrescenta "Toque em <rótulo>".
+ */
+export function partesDoToque(texto, botao) {
+  if (!botao) return null;
+  const alvo = botao.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = texto.match(new RegExp(`(toque (?:em|no botão|no bloco|na aba)\\s+"?)(${alvo})(?![\\p{L}\\p{N}])`, "iu"));
+  if (!m) return null;
+  const inicio = m.index + m[1].length;
+  if (m[1].endsWith('"') && texto[inicio + m[2].length] !== '"') return null;
+  return [texto.slice(0, inicio), m[2], texto.slice(inicio + m[2].length)];
+}
+
+/**
+ * A foto do passo é alta e aparece recortada: o recorte precisa mostrar o contorno vermelho
+ * desenhado na captura. Devolve onde ele começa e termina, de 0 a 1, ou null. Dois jeitos de
+ * reconhecer, porque as capturas têm dois estilos: o halo rosado encostado no traço; sem halo,
+ * o traço comprido de 4 a 8 px (botão cheio é grosso, borda e sublinhado são finos).
+ */
+export function focoDoDestaque(pixels, largura, altura) {
+  const perto = (i, r, g, b, folga) =>
+    Math.abs(pixels[i] - r) <= folga && Math.abs(pixels[i + 1] - g) <= folga && Math.abs(pixels[i + 2] - b) <= folga;
+  const vermelho = (i) => perto(i, 185, 28, 28, 30);
+  const linha = largura * 4;
+  const halo = (y, i) => {
+    for (let d = 2; d <= 8; d++) {
+      if ((y >= d && perto(i - d * linha, 242, 214, 214, 12)) || (y + d < altura && perto(i + d * linha, 242, 214, 214, 12))) return true;
+    }
+    return false;
+  };
+  const minimo = Math.max(8, Math.round(largura * 0.08));
+  const faixa = (marca) => {
+    let primeira = -1;
+    let ultima = -1;
+    for (let y = 0; y < altura; y++) {
+      let n = 0;
+      for (let x = 0; x < largura && n < minimo; x++) if (marca(x, y)) n++;
+      if (n >= minimo) {
+        if (primeira < 0) primeira = y;
+        ultima = y;
+      }
+    }
+    return primeira < 0 ? null : [primeira / altura, (ultima + 1) / altura];
+  };
+  const comHalo = faixa((x, y) => {
+    const i = y * linha + x * 4;
+    return vermelho(i) && halo(y, i);
+  });
+  if (comHalo) return comHalo;
+
+  const traco = new Uint8Array(largura * altura);
+  for (let x = 0; x < largura; x++) {
+    let inicio = -1;
+    for (let y = 0; y <= altura; y++) {
+      if (y < altura && vermelho(y * linha + x * 4)) {
+        if (inicio < 0) inicio = y;
+      } else if (inicio >= 0) {
+        if (y - inicio >= 4 && y - inicio <= 8) for (let j = inicio; j < y; j++) traco[j * largura + x] = 1;
+        inicio = -1;
+      }
+    }
+  }
+  return faixa((x, y) => traco[y * largura + x] === 1);
+}
+
+/**
+ * object-position vertical (0 a 1) do recorte: centraliza o contorno; se ele é maior que o
+ * recorte, mostra o começo dele. Razões = altura / largura.
+ */
+export function posicaoDoCorte(foco, razaoImagem, razaoCaixa) {
+  if (!foco || razaoImagem <= razaoCaixa) return 0;
+  const visivel = razaoCaixa / razaoImagem;
+  const [topo, base] = foco;
+  const inicio = base - topo > visivel ? topo - 0.02 : (topo + base) / 2 - visivel / 2;
+  return Math.min(1, Math.max(0, inicio / (1 - visivel)));
 }
 
 // Curadoria manual (não é "os 4 primeiros do array"): o essencial pra unidade nova
@@ -952,7 +1080,7 @@ export const PERGUNTAS_FREQUENTES = [
   },
   {
     pergunta: "Tem um manual para ler com calma ou imprimir?",
-    resposta: "Tem. No alto desta tela de Ajuda, toque em Baixar o manual (PDF): as primeiras páginas (Comece por aqui) mostram o dia a dia; o resto é para consultar. Dá para ler no celular ou imprimir.",
+    resposta: "Tem. Nesta tela de Ajuda, em Guias do app, toque em Manual em PDF. As primeiras páginas mostram o dia a dia; o resto é para consultar. Dá para ler no celular ou imprimir.",
   },
   {
     pergunta: "Vendi fora do robô, o que eu faço?",
@@ -1049,6 +1177,7 @@ export const PERGUNTAS_FREQUENTES = [
   // 16/12/2026: Cotia perguntou 2x ao assistente como desligar o robô; Santa Isabel, se a foto do produto é ela que põe.
   {
     pergunta: "Como eu desligo o robô?",
+    chaves: "desligar o robô, pausar o robô, parar o robô",
     resposta: "Para atender você mesma, é só escrever na conversa: o robô fica quieto 15 minutos. Dia fechado ou feriado, cadastre em Meu robô › Entrega › Horário especial. Para desligar de vez, fale com a Maxi.",
   },
   {

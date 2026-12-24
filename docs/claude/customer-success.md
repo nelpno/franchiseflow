@@ -24,6 +24,21 @@ Fila priorizada de saúde da rede pro papel `customer_success` (Celso): quem pre
 - Calibração inicial 20/06: 15🔴/31🟡/4🟢/6⚪/1🏆. `engagement_low` via `auth.users.last_sign_in_at` (franqueado→franquia por `profiles.managed_franchise_ids`, que contém o evolution_instance_id). Treinamento adiado (sem dado). Spec+plano: `docs/superpowers/` do ecossistema.
 
 
+## 24/12/2026 — Mural em lista + unidade, e a Ficha com a gestão (ramo `feat/cs-nonna-menu`)
+Vale por cima do que está abaixo quando falar de tela: o Kanban, a Pauta em cartão, o Registrar em gaveta, o "Ações do cartão" e "Assumir" saíram. Banco e RPCs não mudaram.
+- **Por quê (60 dias medidos):** 201 registros do CS, 115 "sem resposta", o texto "Mensagem enviada para…" digitado à mão quase sempre; 165 idas e voltas Mural ↔ Ficha por mês; o Mural inteiro aberto 1 vez; copiar, ligar e estacionar pelo Mural, 0; "Assumir" sem efeito (tudo já é do mesmo dono). A Ficha não mostrava o que o CS escreve, porque `get_unit_360.recent_events` só traz `note` e ele escreve em `commitment`.
+- **Mural** (`pages/CustomerSuccess.jsx`): `ListaMural` à esquerda (Pauta de hoje, depois Esperando, Com o Nelson, Causa conhecida, Saem sozinhas, Resolvidos em 30 dias, recolhidos) e `PainelUnidade` à direita. "Salvar e ir para a próxima" segue a pauta (`proximaDaPauta`). No celular, lista → unidade, e o voltar do aparelho devolve à lista. Links `?unidade=`, `?cartao=` e o antigo `?task=` abrem a unidade.
+- **Uma conversa só** (`ConversaUnidade.jsx`, usada no Mural e na Ficha): o que falar (`assuntosAbertos`, com Pedir / Por quê / Ler antes tirados da descrição por `partesDoPedido`), a mensagem pronta editável, e "Como foi?". Copiar ou abrir o WhatsApp já marca "Enviei, sem resposta" com o texto escrito (`textoEnviei`). Rascunho por unidade fica na memória da aba.
+- **Lista montada por `montarLista` (`lib/csMural.js`, com teste):** quem respondeu primeiro, depois quem precisa de ligação, depois R$ em risco. "Esperando" que respondeu sobe para a pauta. Cartão que sai sozinho não ocupa vaga. Nenhuma unidade aparece em duas partes nem some.
+- **`mensagemDeAgora`** é null quando a unidade já respondeu ou o motivo passou e não há pedido escrito: não se cobra o que já se resolveu.
+- **Causa conhecida** com vários assuntos: registra no principal e estaciona os outros com a mesma causa e a mesma data (a RPC só estaciona o cartão registrado). **Resolvido** com vários: lista com caixinha, fecha os marcados.
+- **Últimas conversas** vêm de `getConversasDaUnidade` (`entities/csConversas.js`), que lê `commitment` e `note`.
+- **Ficha** (`pages/Unidade.jsx`): números em faixa, gestão à esquerda (`GestaoUnidade`: posição na rede no mês fechado, pontos para a conversa, 6 meses lado a lado, produtos que mudaram) e a mesma conversa à direita. Fonte da gestão: `get_cs_relatorio_unidade` (~3 s, só quando a Ficha abre); regras em `lib/gestaoUnidade.js`, com teste.
+- **Só o dono vê** `DecisoesDoNelson` (responder devolve o cartão, `devolver_cs_cartao`) e `ResumoSemanaCS`.
+- **Telemetria:** `mural_unidade_aberta`, `pauta_copiar`, `pauta_registrado` (detalhe = resultado). Os `mural_*` antigos do cartão pararam.
+- ⏳ **Prova (duas semanas depois de publicar):** idas e voltas Mural ↔ Ficha caindo de 165 por mês; `pauta_copiar` > 0; registros por dia acima de 3; canal ligação > 5 em 60 dias.
+- **Desfazer:** `git revert` do commit (nada no banco depende da tela, fora o botão de responder das Decisões).
+
 ## Mural v2 — 3 colunas (26/09/2026, commit 51e7e5a; SQL `supabase/2026-09-27-cs-01..06`)
 - Estudo que originou: `cs-celso/analises/2026-09-26-estudo-mural-onda2.md`. Contrato banco × telas: `.tmp/onda2/CONTRATO.md`. Simulação antes de ligar: `.tmp/onda2/simulacao-mural.md` (15 → 28 cartões; bateu 18/10/1 em produção).
 - Motivos pela régua única (`cs_unit_motives`, interna): sem_venda, caiu (−20 p.p. contra a rede), nao_lanca, robo_parado (só onde o robô vendia), sem_comprar, manual. Congelados na abertura: `motive_key`, `motive_evidence`, `motive_value`, `baseline_rev_day`, `rev_month_before`.

@@ -1,191 +1,141 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import PageHeader from "@/components/shared/PageHeader";
-import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, TOM_ATENCAO, TOM_CHEGADA, TOM_MAXI } from "@/components/shared/adminUi";
+import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, LISTA } from "@/components/shared/adminUi";
 import { safeHref } from "@/lib/safeHref";
-import { linkWhatsAppDoGuia } from "@/lib/guiasAjuda";
-import { linkFalarComMaxiDoGuia } from "@/lib/contatoMaxi";
+import { registrarEvento } from "@/lib/telemetria";
+import { linkWhatsAppDoGuia, partesDoToque, vizinhosDoGuia } from "@/lib/guiasAjuda";
+import GuiaImagem from "./GuiaImagem";
+import GuiaImagemAmpliada from "./GuiaImagemAmpliada";
 import IssoResolveu from "./IssoResolveu";
 
-/**
- * Guia escrito aberto: passos numerados. No lugar do "recorte da tela + seta", cada passo
- * mostra o rótulo EXATO do botão que a pessoa toca (chip com borda da marca) e, quando existe,
- * o recorte real da tela em /public/tutoriais. Nada de imagem inventada.
- */
-export function BotaoDaTela({ rotulo }) {
-  return (
-    <span className="mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-2">
-      <span aria-hidden="true" className="font-bold text-brand-dark">→</span>
-      <span className="sr-only">Toque em</span>
-      <span className="inline-flex min-h-9 items-center rounded-xl border-2 border-brand bg-white px-3 font-semibold text-ink">
-        {rotulo}
-      </span>
-    </span>
-  );
-}
+// Guia escrito aberto: botão que leva à tela, passos numerados (no computador, texto ao lado da foto), dicas num
+// bloco só no fim, "Isso resolveu?" e o guia vizinho. As fotos são recortes reais da tela; nada de imagem inventada.
 
-function BotaoWhatsApp({ guia, className = "" }) {
-  return (
-    <a
-      href={linkWhatsAppDoGuia(guia)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`${BTN_PRIMARIO} min-h-11 ${className}`}
-    >
-      <MaterialIcon icon="share" size={18} />
-      Mandar este guia no WhatsApp
-    </a>
-  );
-}
+const evento = (nome, detalhe) => { try { registrarEvento(nome, { detalhe }); } catch { /* telemetria não derruba a tela */ } };
 
-function BotaoFalarComMaxi({ guia }) {
-  const link = linkFalarComMaxiDoGuia(guia);
-  if (!link) return null;
-  return (
-    <a
-      href={link}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`${BTN_SECUNDARIO} min-h-11 w-full sm:w-auto`}
-    >
-      <MaterialIcon icon="chat" size={18} />
-      Falar com a Maxi
-    </a>
-  );
-}
-
-// Dica, Erro comum e link do Drive (S24.1, P3 29/09/2026): os campos v2 de guiasAjuda.js que
-// a Ajuda nova ainda não mostrava. Só com `mostrarAjudaExtra` (Ajuda v2, ui_v2 ligada): com a
-// chave desligada o guia segue idêntico ao de antes.
-export function GuiaExtras({ guia }) {
-  const driveHref = guia.drive ? safeHref(guia.drive.href) : "#";
+// O nome do que se toca vai em negrito no próprio texto; se o texto não manda tocar, entra uma linha curta.
+function TextoDoPasso({ passo }) {
+  const partes = partesDoToque(passo.texto, passo.botao);
   return (
     <>
-      {guia.dica && (
-        <div className={`${TOM_MAXI} flex gap-3`}>
-          <MaterialIcon icon="lightbulb" size={20} className="mt-0.5 shrink-0 text-brand-gold-ink" />
-          <p className="text-sm leading-relaxed text-ink">
-            <strong className="font-bold">Dica: </strong>
-            {guia.dica}
-          </p>
-        </div>
-      )}
-      {guia.erroComum && (
-        <div className={`${TOM_ATENCAO} flex gap-3`}>
-          <MaterialIcon icon="warning" size={20} className="mt-0.5 shrink-0 text-warn-ink" />
-          <p className="text-sm leading-relaxed text-ink">
-            <strong className="font-bold">Erro comum: </strong>
-            {guia.erroComum}
-          </p>
-        </div>
-      )}
-      {guia.drive && driveHref !== "#" && (
-        <a
-          href={driveHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${BTN_SECUNDARIO} min-h-11 w-full sm:w-auto`}
-        >
-          <MaterialIcon icon="open_in_new" size={18} />
-          {guia.drive.rotulo}
-        </a>
+      <p className="mt-1 text-sm leading-relaxed text-ink-2">
+        {partes ? <>{partes[0]}<strong className="font-bold text-ink">{partes[1]}</strong>{partes[2]}</> : passo.texto}
+      </p>
+      {passo.botao && !partes && (
+        <p className="mt-2 text-sm text-ink-2">{passo.campo ? "Na tela:" : "Toque em"} <strong className="font-bold text-ink">{passo.botao}</strong></p>
       )}
     </>
   );
 }
 
-// `mostrarAjudaExtra` (S10.2, 28/09/2026): "Isso resolveu?" e "Falar com a Maxi" direto
-// (sem passar pelo compartilhar). Só true quando a tela Ajuda v2 está no ar (atrás de
-// ui_v2, franqueado) — sem a prop, o guia renderiza EXATAMENTE como antes (a chave
-// desligada não pode mudar nada aqui).
-export default function GuiaDetalhe({ guia, voltarLabel, onVoltar, equipe, mostrarAjudaExtra = false }) {
-  const paraQuem = guia.publico === "equipe" ? "Para a equipe Maxi" : "Para o franqueado";
+function Observacao({ icone, titulo, children }) {
   return (
-    <div className="space-y-6 pb-24 md:pb-0">
-      <PageHeader
-        voltar={{ onClick: onVoltar, label: voltarLabel }}
-        titulo={guia.titulo}
-        subtitulo={guia.resumo}
-        acao={<BotaoWhatsApp guia={guia} className="hidden sm:inline-flex" />}
-      />
-
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-3">
-        <span className="inline-flex items-center gap-1.5">
-          <MaterialIcon icon="schedule" size={16} />
-          {guia.tempo}
-        </span>
-        {equipe && (
-          <span className="inline-flex items-center gap-1.5">
-            <MaterialIcon icon="person" size={16} />
-            {paraQuem}
-          </span>
-        )}
+    <div className="flex gap-3 px-4 py-3 sm:px-5">
+      <MaterialIcon icon={icone} size={18} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
+      <p className="text-sm leading-relaxed text-ink-2">
+        {titulo && <strong className="font-bold text-ink">{titulo}: </strong>}
+        {children}
       </p>
+    </div>
+  );
+}
+
+function Vizinho({ guia, proximo, onAbrir }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onAbrir(guia.slug)}
+      className={`flex min-h-14 items-center gap-2 rounded-2xl border border-surface-line bg-white px-3 py-2 touch-manipulation hover:bg-surface-2 ${proximo ? "col-start-2 flex-row-reverse text-right" : "col-start-1 text-left"}`}
+    >
+      <MaterialIcon icon={proximo ? "chevron_right" : "chevron_left"} size={20} className="shrink-0 text-ink-3" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-ink-3">{proximo ? "Próximo guia" : "Guia anterior"}</span>
+        <span className="block text-sm font-semibold leading-snug text-ink">{guia.titulo}</span>
+      </span>
+    </button>
+  );
+}
+
+export default function GuiaDetalhe({ guia, role, equipe, voltarLabel, onVoltar, onAbrir }) {
+  const [ampliada, setAmpliada] = useState(null); // posição em `fotos`
+  const fotos = guia.passos.map((p, i) => ({ ...p, n: i + 1 })).filter((p) => p.imagem);
+  const { anterior, proximo } = vizinhosDoGuia(guia, role);
+  const driveHref = guia.drive ? safeHref(guia.drive.href) : "#";
+  const ampliar = (n) => {
+    setAmpliada(fotos.findIndex((f) => f.n === n));
+    evento("guia_imagem_ampliada", guia.slug);
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader voltar={{ onClick: onVoltar, label: voltarLabel }} titulo={guia.titulo} subtitulo={guia.resumo} />
+
+      <div className="space-y-3">
+        <p className="text-sm text-ink-3">
+          {guia.passos.length} passos · {guia.tempo.charAt(0).toLowerCase() + guia.tempo.slice(1)}
+          {equipe && ` · ${guia.publico === "equipe" ? "para a equipe Maxi" : "para o franqueado"}`}
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {!equipe && guia.rota && (
+            <Link to={guia.rota.url} onClick={() => evento("guia_abriu_tela", guia.slug)} className={`${BTN_PRIMARIO} min-h-11`}>
+              {guia.rota.rotulo}
+              <MaterialIcon icon="arrow_forward" size={18} aria-hidden="true" />
+            </Link>
+          )}
+          <a href={linkWhatsAppDoGuia(guia)} target="_blank" rel="noopener noreferrer"
+            className={`${equipe ? BTN_PRIMARIO : BTN_SECUNDARIO} min-h-11`}>
+            <MaterialIcon icon="share" size={18} aria-hidden="true" />
+            Mandar no WhatsApp
+          </a>
+          {driveHref !== "#" && (
+            <a href={driveHref} target="_blank" rel="noopener noreferrer" className={`${BTN_SECUNDARIO} min-h-11 py-2 text-center`}>
+              <MaterialIcon icon="open_in_new" size={18} className="shrink-0" aria-hidden="true" />
+              {guia.drive.rotulo}
+            </a>
+          )}
+        </div>
+      </div>
 
       <ol className="space-y-3">
         {guia.passos.map((p, i) => (
-          <li key={i} className={`${CARTAO} flex gap-4`}>
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft font-plus-jakarta text-base font-extrabold text-brand-dark"
-            >
+          <li key={i} className={`${CARTAO} flex gap-3 sm:gap-4`}>
+            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft font-plus-jakarta text-sm font-extrabold text-brand-dark">
               {i + 1}
             </span>
-            <div className="min-w-0 flex-1">
-              <h3 className={H3_CARTAO}>
-                <span className="sr-only">Passo {i + 1}: </span>
-                {p.titulo}
-              </h3>
-              <p className="mt-1 text-sm leading-relaxed text-ink-2">{p.texto}</p>
-              {p.botao && <BotaoDaTela rotulo={p.botao} />}
-              {p.imagem && (
-                <img
-                  src={p.imagem}
-                  alt={`Tela do passo ${i + 1}: ${p.titulo}`}
-                  loading="lazy"
-                  className="mt-3 w-full max-w-[320px] rounded-xl border border-surface-line"
-                />
-              )}
+            <div className="min-w-0 flex-1 md:flex md:items-start md:justify-between md:gap-6">
+              <div className="min-w-0 pt-1 md:max-w-xl">
+                <h2 className={`${H3_CARTAO} leading-snug`}>
+                  <span className="sr-only">Passo {i + 1}: </span>
+                  {p.titulo}
+                </h2>
+                <TextoDoPasso passo={p} />
+              </div>
+              {p.imagem && <GuiaImagem src={p.imagem} alt={`Passo ${i + 1}: ${p.titulo}`} onAmpliar={() => ampliar(i + 1)} />}
             </div>
           </li>
         ))}
       </ol>
 
-      {mostrarAjudaExtra && <GuiaExtras guia={guia} />}
-
-      {guia.nota && (
-        <div className={`${TOM_CHEGADA} flex gap-3`}>
-          <MaterialIcon icon="info" size={20} className="mt-0.5 shrink-0 text-brand-dark" />
-          <p className="text-sm leading-relaxed text-ink">{guia.nota}</p>
+      {(guia.dica || guia.erroComum || guia.nota) && (
+        <div className={`${LISTA} divide-y divide-surface-line`}>
+          {guia.dica && <Observacao icone="lightbulb" titulo="Dica">{guia.dica}</Observacao>}
+          {guia.erroComum && <Observacao icone="warning" titulo="Erro comum">{guia.erroComum}</Observacao>}
+          {guia.nota && <Observacao icone="info">{guia.nota}</Observacao>}
         </div>
       )}
 
-      <div className={`${CARTAO} flex flex-col gap-3 sm:flex-row sm:items-center`}>
-        <p className="text-sm text-ink-2">
-          {equipe
-            ? "Mande o link deste guia para o franqueado: ele abre direto neste passo a passo."
-            : "Mande este guia para quem trabalha com você na unidade."}
-        </p>
-        <BotaoWhatsApp guia={guia} className="w-full sm:ml-auto sm:w-auto" />
-      </div>
+      {!equipe && <IssoResolveu guia={guia} />}
 
-      {mostrarAjudaExtra && !equipe && (
-        <>
-          {/* key=slug (P3, S10): sem isso, a resposta de um guia ficava em memória
-              (useState) e vazava pro próximo ao navegar entre deep-links sem
-              desmontar o componente — o React só cria a instância de novo quando
-              a key muda. */}
-          <IssoResolveu key={guia.slug} slug={guia.slug} />
-          {/* Sem WHATSAPP_MAXI cadastrado, `linkFalarComMaxiDoGuia` volta null (P3,
-              28/09/2026): nesse caso o card some inteiro — nunca prometer "fale com
-              a equipe" sem ter pra onde mandar. */}
-          {linkFalarComMaxiDoGuia(guia) && (
-            <div className={`${CARTAO} flex flex-col gap-3 sm:flex-row sm:items-center`}>
-              <p className="text-sm text-ink-2">Não resolveu? Fale direto com a equipe Maxi.</p>
-              <BotaoFalarComMaxi guia={guia} />
-            </div>
-          )}
-        </>
+      {(anterior || proximo) && (
+        <nav aria-label={`Outros guias de ${guia.area}`} className="grid grid-cols-2 gap-2">
+          {anterior && <Vizinho guia={anterior} onAbrir={onAbrir} />}
+          {proximo && <Vizinho guia={proximo} proximo onAbrir={onAbrir} />}
+        </nav>
       )}
+
+      <GuiaImagemAmpliada fotos={fotos} indice={ampliada} totalPassos={guia.passos.length} onMudar={setAmpliada} onFechar={() => setAmpliada(null)} />
     </div>
   );
 }

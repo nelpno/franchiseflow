@@ -11,3 +11,16 @@
 - Hoje a Nonna NÃO cria imagem: escreve o texto (post, status, mensagem a cliente) e indica o Gerar cardápio e as artes de Marketing. Resposta ao Celso em 16/12 17h2x (`cs-celso/mensagens/2026-12-16-avisos-rede/resposta-imagens.txt`).
 - ⏳ Janeiro/2027: teste de post a partir da FOTO REAL da franqueada (logo + texto por cima; gerar massa do zero inventa produto e rótulo). Candidato: `gemini-nano-banana-2.1` (~US$ 0,05 por imagem 2K; ~1 em 6 com erro de texto em PT-BR, revisar).
 - **Teto: US$ 20 por mês para a REDE INTEIRA, não por unidade** (Nelson: "Teto de 20 para todas. Nem a pau, eles que usem tudo deles"). Passou do teto, a função para até o mês seguinte; quem quiser mais imagem usa a ferramenta dela. API paga fora do crédito Max: usar a chave Gemini da Maxi.
+
+## 24/12/2026: menos atrito (uso de dezembro)
+
+Uso que decidiu: quase toda pergunta vinha das 4 sugestões, iguais em toda tela; as falhas eram de ferramenta que não existia ou de fato que não estava na base.
+
+- **Ferramentas novas** (`dados.ts`): `vendas_mes_a_mes` (2 a 12 meses numa chamada; antes o modelo chamava `vendas_do_mes` 7 vezes), `melhores_dias` (8 semanas completas; menos de 4 com venda = sem dado) e `clientes_do_mes` (chave = `sales.contact_id`, a mesma do `purchase_count`; venda sem contato vai à parte). `estoque` com produto devolve preço, custo e por que ele aparece ou não no Cardápio digital (`situacaoNoCardapio`, mesma regra da RPC `cardapio_unidade`: mudou a RPC, mudar lá). Provas fora do git: `.tmp/cs-nonna-menu/nonna/conferir.mjs` (contas × SQL e isolamento da conta de teste) e `conferir-cardapio.mjs` (regra × RPC em todas as unidades).
+- **Sugestões por tela e 2 perguntas de continuação**: `src/lib/nonnaSugestoes.js` (puro, `node src/lib/nonnaSugestoes.test.mjs`). Sugestão nova só entra se as ferramentas ou a base respondem. A continuação sai das `ferramentas` que a Edge devolve.
+- **Texto pronto**: a Edge manda em linhas com `> ` e o app mostra num quadro com "Copiar texto". Publicar a função junto com o front (o front antigo mostraria o `>`).
+- **Abrir de outra tela**: `window.dispatchEvent(new CustomEvent("nonna:abrir", { detail: { pergunta } }))`. Com o cartão na tela (`[data-nonna-cartao]`, só na Ajuda) ele responde; senão a gaveta abre e pergunta. `NonnaGaveta semBotao` = só escuta.
+- **Equipe**: `?id=`, `?franchise=` ou `?unidade=` na URL escolhe a unidade, só se for de uma unidade da lista. A Edge marca a pergunta com `[Quem pergunta: equipe Maxi]`.
+- **Base**: fatos novos (robô, alergia, conservação, porção, massa de pastel, mapa, retorno do investimento) tirados do guia/FAQ, da tela e da ficha de produção usada pelo robô vendedor. "Desligar o robô de vez" continua sendo Falar com a Maxi (não há botão nem horário marcado).
+- **Gerar a base numa worktree**: `universidade.md` não vem no git; o gerador agora para se ele faltar (antes saía sem as apostilas, calado).
+- **Rodar sem deploy** (sem Deno nesta máquina): `.tmp/cs-nonna-menu/nonna/servir.mjs` sobe a função do worktree em `localhost:8787`; `rodar-eval.mjs` manda as 25 perguntas de `eval-nonna.json`.
