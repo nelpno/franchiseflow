@@ -30,7 +30,7 @@ function entregaSoNaJanelaLonga(f) {
     if (ini !== null && fim !== null && fim - ini > JANELA_LONGA_MIN && (!maior || fim - ini > maior.dur)) maior = { dur: fim - ini, t };
   }
   return maior &&
-    `A entrega está "Dentro da janela" (das ${horaCurta(maior.t.inicio)} às ${horaCurta(maior.t.fim)}): quando o cliente pergunta em quanto tempo chega, o robô só diz essa janela. Se você entrega em até um tempo depois do pedido, marque "Em até X min" em Como chega.`;
+    `A entrega está "Dentro do horário" (das ${horaCurta(maior.t.inicio)} às ${horaCurta(maior.t.fim)}): quando o cliente pergunta em quanto tempo chega, o robô só diz esse horário. Se você entrega em até um tempo depois do pedido, marque "Em até X min" em Como chega ao cliente.`;
 }
 
 const digitos = (v) => String(v ?? "").replace(/\D/g, "");
@@ -184,7 +184,7 @@ const REGRAS = [
         `O raio (${f.max_delivery_radius_km} km) é menor que a maior faixa de frete (${maior} km): o robô recusaria quem está nessa faixa.`;
     },
   },
-  // Entrega só "Dentro da janela" com janela longa (23/11/2026, 16 unidades): "quando chega?" vira "entre 9h e 18h".
+  // Entrega só "Dentro do horário" com horário longo (23/11/2026, 16 unidades): "quando chega?" vira "entre 9h e 18h".
   // Só aviso: a janela é escolha válida (Bauru 16h–19h não aparece); some quando alguém marca "Em até X min".
   { etapa: 2, bloco: "entrega", soAviso: true, campos: ["_frete_modelo", "delivery_pricing", "delivery_schedule", "avg_prep_time_minutes"], checar: entregaSoNaJanelaLonga },
   { etapa: 2, bloco: "retirada", campos: ["pickup_schedule", "has_custom_pickup_hours", "has_pickup"], checar: (f) => !!f.has_pickup && retiradaInvertida(f.pickup_schedule) },

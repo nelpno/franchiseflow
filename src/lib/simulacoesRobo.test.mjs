@@ -48,7 +48,7 @@ assert.equal(por("Pagamento").resposta,
   "Na entrega aceitamos Pix, crédito, débito e dinheiro. O cartão é na maquininha, na hora da entrega. Na retirada, Pix e dinheiro. Pode buscar sim, com horário combinado aqui pelo WhatsApp, na Rua Nove, 94, Vila Zilda.");
 
 const conf = montarConferencias(GUARUJA);
-assert.ok(conf.some((c) => c.texto === "De segunda a sexta: o prazo em minutos aparece só na imediata; a programada fala só da janela."));
+assert.ok(conf.some((c) => c.texto === "De segunda a sexta: o prazo em minutos aparece só na imediata; a programada fala só o horário."));
 assert.ok(conf.some((c) => c.texto.startsWith("Os bairros com preço próprio valem")));
 assert.ok(conf.some((c) => c.texto === "Sábado e domingo: pedidos até as 13h. Depois disso, fica para o próximo dia de entrega."));
 

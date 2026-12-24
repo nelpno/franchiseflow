@@ -365,14 +365,14 @@ export function montarConferencias(form, { erros = [], avisos = [] } = {}) {
       const comMin = tipos.filter((t) => t.promessa === "minutos" && numero(t.minutos) > 0);
       if (tipos.length > 1 && comMin.length && comMin.length < tipos.length) {
         const semMin = tipos.filter((t) => !comMin.includes(t)).map((t) => `a ${String(t.nome).toLowerCase()}`);
-        out.push({ tipo: "ok", texto: `${diasPorExtenso(g.dias)}: o prazo em minutos aparece só na ${comMin.map((t) => String(t.nome).toLowerCase()).join(" e na ")}; ${juntar(semMin)} fala só da janela.` });
+        out.push({ tipo: "ok", texto: `${diasPorExtenso(g.dias)}: o prazo em minutos aparece só na ${comMin.map((t) => String(t.nome).toLowerCase()).join(" e na ")}; ${juntar(semMin)} fala só o horário.` });
       }
     }
     if (modo === "simples") {
       const t = modelo.grupos.flatMap((g) => g.tipos || []).find((x) => x.promessa === "minutos" && numero(x.minutos) > 0);
-      out.push({ tipo: "ok", texto: t ? `O robô promete a entrega "em até ${numero(t.minutos)} min" depois de confirmado.` : "O robô fala só da janela de entrega, sem prometer hora marcada." });
+      out.push({ tipo: "ok", texto: t ? `O robô promete a entrega "em até ${numero(t.minutos)} min" depois de confirmado.` : "O robô diz só o horário de entrega, sem prometer hora marcada." });
     }
-    if ((modelo.zonas || []).length) out.push({ tipo: "ok", texto: "Os bairros com preço próprio valem em qualquer dia e em qualquer tipo de entrega." });
+    if ((modelo.zonas || []).length) out.push({ tipo: "ok", texto: "Os bairros com preço próprio valem em qualquer tipo de entrega." });
     for (const g of modelo.grupos) {
       const cortes = [...new Set((g.tipos || []).map((t) => t.corte).filter(preenchido))];
       if (cortes.length) out.push({ tipo: "info", texto: `${diasPorExtenso(g.dias)}: pedidos até as ${cortes.map(horaCurta).join(" / ")}. Depois disso, fica para o próximo dia de entrega.` });

@@ -19,7 +19,7 @@ export const HELP_TIPS = {
   horarioCorte: {
     titulo: "Pedidos até",
     texto:
-      "Até que horas o pedido ainda sai no mesmo dia. Depois desse horário o robô continua atendendo: anota o pedido e combina a entrega para o próximo horário de entrega da unidade. Sem horário escolhido, vale até o fim da janela.",
+      "Até que horas o pedido ainda sai no mesmo dia. Depois desse horário o robô continua atendendo: anota o pedido e combina a entrega para o próximo horário de entrega da unidade. Sem horário escolhido, vale até o fim do horário de entrega.",
     exemplo: "Entrega das 18h às 21h, pedidos até 17h: quem pede às 17h30 recebe no próximo dia de entrega.",
   },
   // 06/11/2026: duas unidades tentaram dar frete grátis por condomínio escrevendo em Promoções ativas. Com o frete
@@ -28,21 +28,21 @@ export const HELP_TIPS = {
   // certo é a lista de bairros (motor `cota-frete.js`: casa o nome no endereço que o cliente escreve, sem o prefixo
   // "Condomínio/Residencial/Jardim", e vale em qualquer dia e além do raio).
   bairrosTaxaPropria: {
-    titulo: "Bairro ou condomínio com taxa própria",
+    titulo: "Bairro ou condomínio com preço próprio",
     texto:
-      "Para dar frete grátis ou cobrar outro valor num lugar: toque em \"Adicionar bairros com outra taxa\", escreva o nome, toque em Enter e ponha o valor (R$ 0 é grátis). Vale em todo dia de entrega. Valor diferente num dia? Marque o dia em \"Outro valor em\" e ponha o valor dele (ex.: R$ 10 na semana e R$ 12 no domingo). Atende o bairro só em alguns dias? Marque em \"Só em\". O robô procura esse nome no endereço que o cliente escreve, então cadastre o condomínio do jeito que o cliente fala. Se o cliente costuma mandar só a rua e o bairro, cadastre o bairro também: aí a taxa vale para o bairro inteiro. Depois confira no Teste rápido, em Bairro do cliente.",
+      "Para dar frete grátis ou cobrar outro valor num lugar: toque em \"Adicionar bairro\", escreva o nome, toque em Enter e ponha o valor (R$ 0 é grátis). Vale em todo dia de entrega. Outro preço num dia (ex.: R$ 10 na semana e R$ 12 no domingo)? Toque em \"Um dia com horário ou preço diferente\" e escolha o dia: o preço de cada bairro aparece ali para mudar. Atende o bairro só em alguns dias? Toque em \"Só entrega em alguns dias?\", na linha dele. O robô procura esse nome no endereço que o cliente escreve, então cadastre o condomínio do jeito que o cliente fala. Se o cliente costuma mandar só a rua e o bairro, cadastre o bairro também: aí a taxa vale para o bairro inteiro. Depois confira no Teste rápido, em Bairro do cliente.",
     exemplo: "Villa Verona com R$ 0: quem escreve \"Condomínio Villa Verona\" no endereço recebe sem frete.",
   },
   freteBairroSemCalculado: {
     titulo: "Frete grátis ou taxa diferente num bairro",
     texto:
-      "Taxa por bairro ou condomínio, inclusive grátis, só funciona com o frete calculado ligado na unidade. Fale com o suporte para ligar: aí aparece nesta etapa o quadro Bairros com taxa própria, onde você cadastra o nome e o valor. Não escreva isso em Promoções ativas: ali o robô não confere o frete e pode cobrar errado.",
+      "Taxa por bairro ou condomínio, inclusive grátis, só funciona com o frete calculado ligado na unidade. Fale com o suporte para ligar: aí aparece nesta etapa o quadro Bairros com preço próprio, onde você cadastra o nome e o valor. Não escreva isso em Promoções ativas: ali o robô não confere o frete e pode cobrar errado.",
     exemplo: "Entrega grátis num condomínio: peça ao suporte o frete calculado e cadastre o condomínio com R$ 0.",
   },
   vendedorVaiDizer: {
     titulo: "O vendedor vai dizer",
     texto:
-      "É uma prévia, não um campo para escrever. O app monta essa frase com os dias, a janela, o horário limite e a taxa que você preencheu. Para mudar a frase, mude esses campos: ela muda na hora.",
+      "É uma prévia, não um campo para escrever. O app monta essa frase com os dias, o horário de entrega, o limite para pedir e a taxa que você preencheu. Para mudar a frase, mude esses campos: ela muda na hora.",
     exemplo: "Trocou a taxa para Grátis: a prévia passa a dizer que a entrega é sem taxa.",
   },
   promocoes: {

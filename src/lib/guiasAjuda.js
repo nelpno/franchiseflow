@@ -649,7 +649,7 @@ export const GUIAS = [
     passos: [
       { titulo: "Abra o Meu robô", texto: "Toque em Mais e em Meu robô.", botao: "Meu robô", imagem: "/tutoriais/robo-horarios-1.webp" },
       { titulo: "Vá para a etapa de entrega", texto: "No alto, toque na etapa. Desça até \"Dias, horários e taxas\".", botao: "Entrega e retirada", imagem: "/tutoriais/robo-horarios-2.webp" },
-      { titulo: "Marque os dias e a janela", texto: "Toque nos dias (Seg, Ter, Qua…) e acerte a Janela de entrega, das tantas às tantas.", imagem: "/tutoriais/robo-horarios-3.webp" },
+      { titulo: "Marque os dias e o horário", texto: "Toque nos dias (Seg, Ter, Qua…) e acerte o Horário de entrega, das tantas às tantas.", imagem: "/tutoriais/robo-horarios-3.webp" },
       { titulo: "Horário limite (se quiser)", texto: "Até que horas o pedido ainda sai no mesmo dia.", botao: "Pedidos até", imagem: "/tutoriais/robo-horarios-4.webp" },
       { titulo: "Salve", texto: "O botão Próximo, embaixo, salva o que mudou. Aparece \"Configurações salvas com sucesso!\".", botao: "Próximo", imagem: "/tutoriais/robo-horarios-5.webp" },
     ],
@@ -675,7 +675,7 @@ export const GUIAS = [
       { titulo: "Retirada", texto: "Ligue a retirada e confira o Endereço de retirada e o horário.", botao: "Aceita RETIRADA?", imagem: "/tutoriais/robo-entrega-5.webp" },
       { titulo: "Teste e salve", texto: "Antes de tocar em Próximo, confira o frete no Teste rápido, no fim do bloco de entrega (antes da retirada): o Próximo passa para a etapa seguinte. Depois toque em Próximo. Aparece \"Configurações salvas com sucesso!\".", botao: "Próximo", imagem: "/tutoriais/robo-entrega-6.webp" },
     ],
-    nota: "Frete grátis ou valor diferente num bairro ou condomínio? Se a etapa mostra o quadro Bairros com taxa própria, cadastre ali o nome e o valor (R$ 0 é grátis) e confira no Teste rápido. Valor diferente num dia (ex.: R$ 12 no domingo)? Marque o dia em Outro valor em, na linha do bairro; não use o Só em para isso, ele corta a entrega nos outros dias. Se não mostra, fale com o suporte para ligar o frete calculado. Não escreva frete em Promoções ativas: ali o robô não confere a taxa.",
+    nota: "Frete grátis ou valor diferente num bairro ou condomínio? Se a etapa mostra o quadro Bairros com preço próprio, cadastre ali o nome e o valor (R$ 0 é grátis) e confira no Teste rápido. Outro preço num dia (ex.: R$ 12 no domingo)? Toque em Um dia com horário ou preço diferente, escolha o dia e mude o preço do bairro ali. Se não mostra, fale com o suporte para ligar o frete calculado. Não escreva frete em Promoções ativas: ali o robô não confere a taxa.",
     whatsapp: "Quer mudar o frete, o pedido mínimo ou a retirada? Este guia mostra onde ajustar no Meu robô.",
   },
   {
@@ -1093,12 +1093,12 @@ export const PERGUNTAS_FREQUENTES = [
   },
   {
     pergunta: "Como dou frete grátis para um condomínio ou bairro?",
-    resposta: "Em Meu robô › Entrega e retirada, no quadro Bairros com taxa própria: escreva o nome e ponha R$ 0. Não aparece esse quadro? Fale com o suporte para ligar o frete calculado. Em Promoções não funciona.",
+    resposta: "Em Meu robô › Entrega e retirada, no quadro Bairros com preço próprio: toque em Adicionar bairro, escreva o nome e ponha R$ 0. Não aparece esse quadro? Fale com o suporte para ligar o frete calculado. Em Promoções não funciona.",
     guiaSlug: "robo-entrega",
   },
   {
     pergunta: "Como cobro um frete diferente no domingo num bairro?",
-    resposta: "Em Meu robô › Entrega e retirada, na linha do bairro: o valor da semana no campo R$; em Outro valor em, toque em Dom e ponha o valor do domingo. Não use o Só em: ele corta os outros dias.",
+    resposta: "Em Meu robô › Entrega e retirada, toque em Um dia com horário ou preço diferente e escolha Dom. O domingo ganha um quadro só dele, com o preço de cada bairro: toque em Mudar domingo e ponha o valor.",
     guiaSlug: "robo-entrega",
   },
 ];

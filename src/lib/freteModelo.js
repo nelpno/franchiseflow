@@ -308,7 +308,7 @@ export function problemasDoModelo(modelo, { estruturado = false } = {}) {
       // quem apaga o horário quer, em geral, dizer que não entrega nesse dia (Imirim 16/09): o jeito é remover o grupo
       const fechar = (modelo.grupos || []).length > 1 && (g.tipos || []).length === 1
         ? ' Se não entrega nesse dia, toque em "Remover estes dias".' : "";
-      if (ini === null || fim === null) out.push({ chave: `${k}.janela`, msg: `${rot}: preencha a janela de entrega (das __ às __).${fechar}` });
+      if (ini === null || fim === null) out.push({ chave: `${k}.janela`, msg: `${rot}: preencha o horário de entrega (das __ às __).${fechar}` });
       else if (ini >= fim) out.push({ chave: `${k}.janela`, msg: `${rot}: a entrega termina (${t.fim}) antes de começar (${t.inicio}).` });
       if (corte !== null && fim !== null && corte > fim) {
         out.push({ chave: `${k}.corte`, msg: `${rot}: o limite de pedidos (${t.corte}) passa do fim da entrega (${t.fim}).` });
@@ -331,7 +331,7 @@ export function problemasDoModelo(modelo, { estruturado = false } = {}) {
         const sd = saidasDoTipo(t);
         if (!sd.length) out.push({ chave: `${k}.saidas`, msg: `${rot}: escreva os horários de saída do entregador (ex.: 11:00, 15:00, 18:00).` });
         const fora = ini !== null && fim !== null ? sd.filter((x) => minutosDe(x) < ini || minutosDe(x) > fim) : [];
-        if (fora.length) out.push({ chave: `${k}.saidas`, msg: `${rot}: a saída das ${formatSaidas(fora)} fica fora da janela (${horaCurta(t.inicio)} às ${horaCurta(t.fim)}).` });
+        if (fora.length) out.push({ chave: `${k}.saidas`, msg: `${rot}: a saída das ${formatSaidas(fora)} fica fora do horário de entrega (${horaCurta(t.inicio)} às ${horaCurta(t.fim)}).` });
       }
       if (t.promessa === "minutos" && !(numero(t.minutos) > 0)) {
         out.push({ chave: `${k}.minutos`, msg: `${rot}: diga em até quantos minutos a entrega chega.` });
@@ -345,8 +345,8 @@ export function problemasDoModelo(modelo, { estruturado = false } = {}) {
     const vistos = new Map();
     (modelo?.zonas || []).forEach((z, zi) => {
       const nomes = (z.nomes || []).map((n) => String(n).trim()).filter(Boolean);
-      if (!nomes.length) out.push({ chave: `z${zi}.nomes`, msg: `Bairros com taxa própria, linha ${zi + 1}: falta o nome do bairro.` });
-      if (!z.nao_atende && !z.especial && numero(z.valor) === null) out.push({ chave: `z${zi}.valor`, msg: `Bairros com taxa própria, linha ${zi + 1}: falta o valor.` });
+      if (!nomes.length) out.push({ chave: `z${zi}.nomes`, msg: `Bairros com preço próprio, linha ${zi + 1}: falta o nome do bairro.` });
+      if (!z.nao_atende && !z.especial && numero(z.valor) === null) out.push({ chave: `z${zi}.valor`, msg: `Bairros com preço próprio${nomes.length ? `, ${nomes[0]}` : `, linha ${zi + 1}`}: falta o valor.` });
       const diasEntrega = new Set((modelo?.grupos || []).flatMap((g) => g.dias || []));
       if (diasEntrega.size && !z.nao_atende && (z.dias || []).length && !z.dias.some((d) => diasEntrega.has(d))) {
         out.push({ chave: `z${zi}.dias`, msg: `${nomes[0] || "Bairro"}: só ${rotuloDias(z.dias)}, mas nesse dia não há entrega. Marque um dia de entrega.` });
@@ -359,13 +359,13 @@ export function problemasDoModelo(modelo, { estruturado = false } = {}) {
           const chave = `z${zi}.por_dia.${d}`;
           const grupoDoDia = (modelo?.grupos || []).find((g) => (g.dias || []).includes(d));
           if (numero(z.por_dia[d]) === null) out.push({ chave, msg: `${nomeB}: falta o valor de ${NOME_DIA[d]}.` });
-          else if (!grupoDoDia) out.push({ chave, msg: `${nomeB}: ${NOME_DIA[d]} não tem entrega. Tire esse dia de "Outro valor em".` });
-          else if ((z.dias || []).length && !z.dias.includes(d)) out.push({ chave, msg: `${nomeB}: ${NOME_DIA[d]} não está marcado em "Só em". Marque o dia lá ou tire de "Outro valor em".` });
+          else if (!grupoDoDia) out.push({ chave, msg: `${nomeB} tem preço para ${NOME_DIA[d]}, que não tem entrega. Apague a linha do bairro e cadastre de novo.` });
+          else if ((z.dias || []).length && !z.dias.includes(d)) out.push({ chave, msg: `${nomeB} tem preço para ${NOME_DIA[d]}, mas esse dia não está em "Entrega aqui só em". Marque o dia ali.` });
           else {
             const doGrupo = (grupoDoDia.dias || []).filter((x) => !(z.dias || []).length || z.dias.includes(x));
             // valor efetivo de cada dia (sem valor próprio = o valor do bairro): igual no grupo inteiro = o motor acerta
             const iguais = doGrupo.every((x) => (numero(z.por_dia?.[x]) ?? numero(z.valor)) === numero(z.por_dia[d]));
-            if (!iguais) out.push({ chave, msg: `${nomeB}: ${NOME_DIA[d]} está no mesmo grupo de dias que ${rotuloDias(doGrupo.filter((x) => x !== d))}. Para outro valor só nesse dia, separe ${NOME_DIA[d]} num grupo próprio em "Dias, horários e taxas".` });
+            if (!iguais) out.push({ chave, msg: `${nomeB}: ${NOME_DIA[d]} está no mesmo grupo de dias que ${rotuloDias(doGrupo.filter((x) => x !== d))}. Para outro preço só nesse dia, toque em "Um dia com horário ou preço diferente" e escolha ${NOME_DIA[d]}.` });
           }
         }
       }
@@ -387,7 +387,7 @@ export function problemasDoModelo(modelo, { estruturado = false } = {}) {
       }
       for (const n of nomes) {
         const key = n.toLowerCase();
-        if (vistos.has(key) && vistos.get(key) !== zi) out.push({ chave: `z${zi}.nomes`, msg: `O bairro ${n} está em duas linhas de "Bairros com taxa própria".` });
+        if (vistos.has(key) && vistos.get(key) !== zi) out.push({ chave: `z${zi}.nomes`, msg: `O bairro ${n} está em duas linhas de "Bairros com preço próprio".` });
         vistos.set(key, zi);
       }
     });
