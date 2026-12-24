@@ -3,7 +3,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import HelpTip from "@/components/shared/HelpTip";
 import { WEEKDAYS } from "@/lib/franchiseUtils";
 import { rotuloDias } from "@/lib/configSave";
-import { diasLivres, diasPorExtenso, novoGrupo, novoTipo, fraseDoGrupo, ehGratis, numero, preenchido, limparPricing, dinheiro, horaCurta, PRAZO_MIN, PRAZO_MAX } from "@/lib/freteModelo";
+import { diasPorExtenso, separarDia, novoTipo, fraseDoGrupo, bairrosNosDias, comValorNosDias, moverDiaNosBairros, mesmaTaxa, resumoBairros, textoTaxa, ehGratis, numero, preenchido, limparPricing, dinheiro, horaCurta, PRAZO_MIN, PRAZO_MAX } from "@/lib/freteModelo";
 import { agoraSaoPaulo, somaDias, rotuloCurto } from "@/lib/simulacoesRobo";
 import { cotarFrete } from "@/lib/cotaFrete.gen";
 import { parseSaidas } from "@/lib/saidasEntrega";
@@ -142,7 +142,7 @@ function ComoChega({ promessa, minutos, saidas, onChange, invalido, invalidoSaid
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {/* os minutos e as saídas ficam guardados: voltar para a opção devolve o que estava (só a opção escolhida grava) */}
-        <button type="button" className={pill(naJanela)} onClick={() => !naJanela && onChange({ promessa: "janela" })}>Dentro da janela</button>
+        <button type="button" className={pill(naJanela)} onClick={() => !naJanela && onChange({ promessa: "janela" })}>Dentro do horário</button>
         <button type="button" className={pill(emMin)} onClick={() => !emMin && onChange({ promessa: "minutos", minutos: numero(minutos) || 60 })}>Em até X min</button>
         <button type="button" className={pill(emSaidas)} onClick={() => !emSaidas && onChange({ promessa: "saidas", saidas: saidas || [] })}>Saídas fixas</button>
         {emMin && (
@@ -159,7 +159,7 @@ function ComoChega({ promessa, minutos, saidas, onChange, invalido, invalidoSaid
         {emMin ? `O robô promete a entrega em até esse tempo (de ${PRAZO_MIN} a ${PRAZO_MAX} min), contado do pedido confirmado; o cardápio oferece "o quanto antes" com o mesmo prazo.`
           : emSaidas && saidasNoGrupo ? "Escreva as saídas do entregador em cada grupo de dias, acima: um dia com menos rotas vira um grupo separado. O robô diz em qual saída vai o pedido, sem prometer hora de chegada."
           : emSaidas ? "Hora em que o entregador SAI com os pedidos. O robô diz em qual saída vai o pedido (ex.: pedido às 14h vai na das 15h) e que chega ao longo da rota, sem prometer hora de chegada."
-          : "Dentro da janela: o robô diz só a janela de entrega, sem hora exata, e o cardápio não oferece \"o quanto antes\"."}
+          : "O robô diz só o horário de entrega do dia, sem prometer hora exata."}
       </p>
     </div>
   );
@@ -195,11 +195,61 @@ function EscolhaNoCardapio({ modelo, unico, onChange }) {
   );
 }
 
-function Tipo({ tipo, prefixo, estruturado, temBairros, podeRemover, onChange, onRemove, marcas, erroMsg }) {
+const linkAcao = "text-xs font-semibold text-brand hover:text-brand-dark text-left";
+const mudarNo = (dias) => (dias.length === 1 ? `Mudar ${diasPorExtenso(dias).toLowerCase()}` : "Mudar nestes dias");
+
+// Preço dos bairros NESTES dias (23/12/2026, Santos): ela mudou a taxa da quinta para R$ 12 e Santos seguiu R$ 10, porque a
+// tela só dizia "taxa para bairro fora da lista". Aqui aparece quanto cada bairro cobra no dia, e muda no mesmo lugar
+// (grava por_dia em todos os dias do grupo, que é como o motor cota). `mudou` = ela acabou de mexer na taxa ou separar o dia.
+function BairrosNestesDias({ lista, dias, umGrupoSo, mudou, onValor, onRespondeu, marcas }) {
+  const [aberto, setAberto] = useState(false);
+  if (!lista.length) return null;
+  if (umGrupoSo) return <p className="text-xs text-ink-2">{resumoBairros(lista, 40)} <span className="text-ink-2/60">(muda na lista, lá em cima)</span></p>;
+  const invalido = (zi) => dias.some((d) => marcas.has(`z${zi}.por_dia.${d}`));
+  const editar = aberto || lista.some((b) => invalido(b.zi));
+  const quando = diasPorExtenso(dias).toLowerCase();
+  if (editar) {
+    return (
+      <div className="space-y-2">
+        {lista.map((b) => (
+          <div key={b.zi} className="flex items-center gap-2">
+            <span className="text-xs text-ink-2 flex-1 min-w-0">{b.nomes.join(", ")}</span>
+            <Dinheiro value={b.valor} onChange={(v) => onValor(b.zi, v)} invalido={invalido(b.zi)} ariaLabel={`${b.nomes[0]}: valor ${quando}`} />
+          </div>
+        ))}
+        <button type="button" className={linkAcao} onClick={() => { setAberto(false); onRespondeu(); }}>Pronto</button>
+      </div>
+    );
+  }
+  if (mudou) {
+    return (
+      <div className="rounded-xl bg-warn-soft border border-warn/30 p-3 space-y-2">
+        <p className="text-xs text-warn-ink"><b>{primeiraMaiuscula(quando)} os bairros continuam assim:</b> {resumoBairros(lista, 40)}. Quer mudar também?</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setAberto(true)} className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand-dark">Mudar</button>
+          <button type="button" onClick={onRespondeu} className="px-3 py-1.5 rounded-lg bg-white text-ink-2 text-xs font-bold">Deixar assim</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <p className="text-xs text-ink-2">
+      {resumoBairros(lista, 40)}{" "}
+      <button type="button" className={linkAcao} onClick={() => setAberto(true)}>{mudarNo(dias)}</button>
+    </p>
+  );
+}
+
+// taxaIgual: { dias, taxa } do primeiro grupo com a mesma tabela. A tela mostra uma linha em vez de repetir as faixas (26 das 48
+// unidades com dias separados tinham a mesma tabela digitada em cada grupo, 23/12/2026); quem muda a de lá muda esta junto.
+function Tipo({ tipo, prefixo, estruturado, bairros, perguntando, podeRemover, onChange, onRemove, marcas, erroMsg, dias, comoAqui, taxaIgual, onSeparar, podeIgualar, onIgualar, valeTambem }) {
+  const temBairros = !!bairros;
+  // logo depois de mexer na taxa a pergunta vem embaixo dela (em cima empurrava o campo que ela está digitando)
+  const embaixo = temBairros && perguntando;
   const set = (patch) => onChange({ ...tipo, ...patch });
   return (
     <div className="rounded-xl bg-surface p-3 space-y-3">
-      {estruturado && (
+      {estruturado && (podeRemover || !["", "entrega"].includes(String(tipo.nome ?? "").trim().toLowerCase()) || marcas.has(`${prefixo}.nome`)) && (
         <div className="flex items-center gap-2">
           <input aria-label="Nome do tipo de entrega" className={`${campo} flex-1 min-w-0 font-semibold${marcas.has(`${prefixo}.nome`) ? erroRing : ""}`}
             value={tipo.nome ?? ""} onChange={(e) => set({ nome: e.target.value })} placeholder="Tipo (ex.: Programada)" />
@@ -212,7 +262,7 @@ function Tipo({ tipo, prefixo, estruturado, temBairros, podeRemover, onChange, o
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <span className={rotulo}>Janela de entrega</span>
+          <span className={rotulo}>Horário de entrega</span>
           <div className="flex items-center gap-2">
             <SelectHora value={tipo.inicio} onChange={(v) => set({ inicio: v })} invalido={marcas.has(`${prefixo}.janela`)} ariaLabel="Início da entrega" />
             <span className="text-xs text-ink-2/60">às</span>
@@ -223,20 +273,33 @@ function Tipo({ tipo, prefixo, estruturado, temBairros, podeRemover, onChange, o
           <span className={rotulo}>Pedidos até <HelpTip tip="horarioCorte" /></span>
           <select aria-label="Limite de pedidos" className={`${campo}${marcas.has(`${prefixo}.corte`) ? erroRing : ""}`}
             value={tipo.corte || ""} onChange={(e) => set({ corte: e.target.value })}>
-            <option value="">o fim da janela</option>
+            <option value="">o fim do horário</option>
             {opcoesHora(tipo.corte).map((h) => <option key={h} value={h}>{h}</option>)}
           </select>
           <p className={dica}>
-            {tipo.corte ? `Pedido depois das ${tipo.corte} fica para o próximo dia de entrega.` : "Pedido que chega dentro da janela sai no mesmo dia."}
+            {tipo.corte ? `Pedido depois das ${tipo.corte} fica para o próximo dia de entrega.` : "Pedido que chega dentro do horário sai no mesmo dia."}
           </p>
         </div>
       </div>
       <div>
-        <span className={rotulo}>{temBairros ? "Taxa para bairro fora da lista" : "Taxa"} <HelpTip tip="taxaEntrega" /></span>
-        {temBairros && <p className={`${dica} -mt-1 mb-1.5`}>Os bairros da lista, lá em cima, têm o valor próprio.</p>}
-        <Taxa taxa={tipo.taxa} onChange={(taxa) => set({ taxa })} marcas={marcas} prefixo={prefixo} estruturado={estruturado} temBairros={temBairros} />
+        <span className={rotulo}>{!temBairros ? "Taxa" : embaixo ? "Outros bairros" : "Bairros da sua lista"} {(!temBairros || embaixo) && <HelpTip tip="taxaEntrega" />}</span>
+        {!embaixo && bairros}
+        {temBairros && !embaixo && <span className={`${rotulo} mt-3`}>Outros bairros <HelpTip tip="taxaEntrega" /></span>}
+        {taxaIgual ? (
+          <p className="text-xs text-ink-2">
+            Mesma taxa de {taxaIgual.dias}.{" "}
+            <button type="button" className={linkAcao} onClick={onSeparar}>{mudarNo(dias)}</button>
+          </p>
+        ) : (
+          <>
+            <Taxa taxa={tipo.taxa} onChange={(taxa) => set({ taxa })} marcas={marcas} prefixo={prefixo} estruturado={estruturado} temBairros={temBairros} />
+            {podeIgualar && <button type="button" className={`${linkAcao} mt-2`} onClick={onIgualar}>Usar a mesma taxa de {podeIgualar}</button>}
+            {valeTambem && <p className={dica}>Vale também para {valeTambem}.</p>}
+          </>
+        )}
+        {embaixo && <div className="mt-3">{bairros}</div>}
       </div>
-      {estruturado && (
+      {comoAqui && (
         <div>
           <span className={rotulo}>Como chega ao cliente</span>
           <ComoChega promessa={tipo.promessa} minutos={tipo.minutos} saidas={tipo.saidas} onChange={set} invalido={marcas.has(`${prefixo}.minutos`)} invalidoSaidas={marcas.has(`${prefixo}.saidas`)} />
@@ -247,23 +310,27 @@ function Tipo({ tipo, prefixo, estruturado, temBairros, podeRemover, onChange, o
   );
 }
 
-function Grupo({ grupo, gi, modelo, estruturado, onChange, onRemove, podeRemover, marcas, problemas }) {
+function Grupo({ grupo, gi, modelo, estruturado, onChange, onRemove, podeRemover, marcas, problemas, onDia, onZonas, mudou, onMudou, ligado, onSeparar, onIgualar, comoAqui }) {
   const usadosFora = new Set(modelo.grupos.filter((_, j) => j !== gi).flatMap((g) => g.dias || []));
-  const toggleDia = (d) => {
-    const dias = grupo.dias.includes(d) ? grupo.dias.filter((x) => x !== d) : [...grupo.dias, d];
-    if (!dias.length) return onRemove();
-    onChange({ ...grupo, dias });
+  const setTipo = (ti, t) => {
+    // só pergunta dos bairros quando mudou o PREÇO dos outros (mexer no horário não toca nisso)
+    if (!mesmaTaxa(t.taxa, grupo.tipos[ti].taxa)) onMudou(true);
+    onChange({ ...grupo, tipos: grupo.tipos.map((x, j) => (j === ti ? t : x)) });
   };
-  const setTipo = (ti, t) => onChange({ ...grupo, tipos: grupo.tipos.map((x, j) => (j === ti ? t : x)) });
-  const temBairros = estruturado && (modelo.zonas || []).some((z) => (z.nomes || []).length);
-  const frase = fraseDoGrupo(grupo, { temBairros });
+  const zonas = estruturado ? modelo.zonas || [] : [];
+  const lista = bairrosNosDias(zonas, grupo.dias);
+  const frase = fraseDoGrupo(grupo, { zonas });
+  const bairros = lista.length > 0 && (
+    <BairrosNestesDias lista={lista} dias={grupo.dias} umGrupoSo={modelo.grupos.length < 2} mudou={mudou} marcas={marcas} onRespondeu={() => onMudou(false)}
+      onValor={(zi, v) => onZonas(zonas.map((z, j) => (j === zi ? comValorNosDias(z, grupo.dias, v) : z)))} />
+  );
   return (
     <div className="rounded-xl border border-surface-line/30 bg-white p-3 sm:p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-bold text-ink-2">{rotuloDias(grupo.dias)}</span>
+        <span className="text-xs font-semibold text-ink-2">Dias</span>
         {podeRemover && (
           <button type="button" onClick={onRemove} className="text-xs text-brand hover:underline flex items-center gap-1">
-            <MaterialIcon icon="close" size={14} />Remover estes dias
+            <MaterialIcon icon="close" size={14} />Remover
           </button>
         )}
       </div>
@@ -272,7 +339,7 @@ function Grupo({ grupo, gi, modelo, estruturado, onChange, onRemove, podeRemover
           const marcado = grupo.dias.includes(day.value);
           const emOutro = !marcado && usadosFora.has(day.value);
           return (
-            <button key={day.value} type="button" disabled={emOutro} onClick={() => toggleDia(day.value)}
+            <button key={day.value} type="button" disabled={emOutro} onClick={() => onDia(day.value)}
               className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
                 marcado ? "bg-brand text-white" : emOutro ? "bg-surface-line text-ink-2/30 cursor-not-allowed" : "bg-surface-line text-ink-2 hover:bg-surface-2"}`}>
               {day.label}
@@ -281,11 +348,12 @@ function Grupo({ grupo, gi, modelo, estruturado, onChange, onRemove, podeRemover
         })}
       </div>
       {grupo.tipos.map((t, ti) => (
-        <Tipo key={ti} tipo={t} prefixo={`g${gi}.t${ti}`} estruturado={estruturado} temBairros={temBairros} podeRemover={grupo.tipos.length > 1}
+        <Tipo key={ti} tipo={t} prefixo={`g${gi}.t${ti}`} estruturado={estruturado} bairros={ti === 0 ? bairros : null} perguntando={mudou && modelo.grupos.length > 1} dias={grupo.dias} comoAqui={comoAqui} podeRemover={grupo.tipos.length > 1}
+          {...(grupo.tipos.length === 1 ? { ...ligado, onSeparar, onIgualar } : {})}
           onChange={(nt) => setTipo(ti, nt)} onRemove={() => onChange({ ...grupo, tipos: grupo.tipos.filter((_, j) => j !== ti) })}
           marcas={marcas} erroMsg={problemas.find((p) => p.chave.startsWith(`g${gi}.t${ti}.`))?.msg} />
       ))}
-      {!estruturado && grupo.tipos[0]?.promessa === "saidas" && (
+      {!comoAqui && grupo.tipos[0]?.promessa === "saidas" && (
         <div className="rounded-xl bg-surface p-3">
           <span className={rotulo}>Saídas do entregador nestes dias</span>
           <CampoSaidas saidas={grupo.tipos[0].saidas} invalido={grupo.tipos.some((_, ti) => marcas.has(`g${gi}.t${ti}.saidas`))}
@@ -327,8 +395,8 @@ function NomesBairro({ nomes, onChange, invalido }) {
           </button>
         </span>
       ))}
-      <input aria-label="Nome do bairro ou condomínio" value={texto} placeholder={nomes.length ? "+ bairro ou condomínio" : "Bairro ou condomínio e Enter"}
-        className="flex-1 min-w-[7rem] bg-transparent outline-none text-sm px-1"
+      <input aria-label="Nome do bairro ou condomínio" value={texto} placeholder={nomes.length ? "+ outro" : "Bairro ou condomínio"}
+        className="flex-1 min-w-[4rem] bg-transparent outline-none text-sm px-1"
         onChange={(e) => {
           const partes = e.target.value.split(",");
           if (partes.length > 1) { incluir(partes.slice(0, -1)); setTexto(partes.at(-1)); } else setTexto(e.target.value);
@@ -352,97 +420,99 @@ function detalheDaZona(z) {
   return partes.length ? `${partes.join(" · ")}. Para mudar isso, fale com o suporte.` : "";
 }
 
+// "Não entregamos" sem mais nada (nem dia, nem regra do suporte): cabe todo mundo num campo só. Santos tinha 7 linhas dessas.
+const soNaoAtende = (z) => !!z.nao_atende && !z.especial && !z.fora_da_cidade && !(z.dias || []).length;
+
+// tirar um dia do bairro leva junto o preço daquele dia (senão a tela travaria o salvar por um valor que ninguém vê)
+const comDias = (z, dias) => {
+  const out = { ...z, dias };
+  if (z.por_dia && dias.length) out.por_dia = Object.fromEntries(Object.entries(z.por_dia).filter(([d]) => dias.includes(d)));
+  return out;
+};
+
+function LinhaBairro({ z, i, onChange, onRemove, marcas }) {
+  const erroDia = marcas.has(`z${i}.dias`) || marcas.has(`z${i}.horario`);
+  const [aberto, setAberto] = useState(false);
+  const temRegra = (z.dias || []).length > 0 || preenchido(z.inicio) || preenchido(z.fim);
+  const abre = aberto || erroDia;
+  const regra = [(z.dias || []).length ? `Só ${diasPorExtenso(z.dias).toLowerCase()}` : "", z.inicio && z.fim ? `das ${horaCurta(z.inicio)} às ${horaCurta(z.fim)}` : ""].filter(Boolean).join(", ");
+  const outros = Object.entries(z.por_dia || {}).filter(([, v]) => numero(v) !== null);
+  return (
+    <div className="rounded-xl bg-surface p-2.5 space-y-2">
+      <div className="flex items-start gap-2">
+        <div className="flex-1 min-w-0">
+          <NomesBairro nomes={z.nomes || []} onChange={(nomes) => onChange({ ...z, nomes })} invalido={marcas.has(`z${i}.nomes`)} />
+        </div>
+        {z.nao_atende ? <span className="text-xs text-ink-2/60 px-1">Não entregamos</span> : z.especial ? <span className="text-xs text-ink-2/60 px-1">Regra especial</span> : (
+          <Dinheiro value={z.valor} onChange={(v) => onChange({ ...z, valor: v })} invalido={marcas.has(`z${i}.valor`)} ariaLabel="Taxa do bairro" />
+        )}
+        <button type="button" aria-label="Apagar linha" onClick={onRemove} className="text-ink-2/40 hover:text-err py-2">
+          <MaterialIcon icon="close" size={18} />
+        </button>
+      </div>
+      {!z.nao_atende && !z.especial && !abre && (
+        <p className="text-[11px] text-ink-2/80">
+          {regra && <>{primeiraMaiuscula(regra)}. </>}
+          {outros.length > 0 && <>{outros.map(([d, v]) => `${primeiraMaiuscula(DIA_EXTENSO[d] || d)} ${numero(v) === 0 ? "grátis" : dinheiro(v)}`).join(" · ")} (muda no dia, abaixo). </>}
+          <button type="button" className={`${linkAcao} text-[11px]`} onClick={() => setAberto(true)}>{temRegra ? "Mudar dias" : "Só entrega em alguns dias?"}</button>
+        </p>
+      )}
+      {!z.nao_atende && !z.especial && abre && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-ink-2/70">Entrega aqui só em:</span>
+            {WEEKDAYS.map((day) => {
+              const marcado = (z.dias || []).includes(day.value);
+              return (
+                <button key={day.value} type="button" aria-pressed={marcado}
+                  onClick={() => onChange(comDias(z, marcado ? (z.dias || []).filter((d) => d !== day.value) : [...(z.dias || []), day.value]))}
+                  className={`px-2 py-1 rounded-full text-[11px] font-bold transition-all${marcas.has(`z${i}.dias`) ? erroRing : ""} ${marcado ? "bg-brand text-white" : "bg-white text-ink-2/70 hover:bg-surface-2"}`}>
+                  {day.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-ink-2/70">Das</span>
+            <SelectHora value={z.inicio} onChange={(v) => onChange({ ...z, inicio: v })} invalido={marcas.has(`z${i}.horario`)} ariaLabel="Início da entrega no bairro" />
+            <span className="text-xs text-ink-2/60">às</span>
+            <SelectHora value={z.fim} onChange={(v) => onChange({ ...z, fim: v })} invalido={marcas.has(`z${i}.horario`)} ariaLabel="Fim da entrega no bairro" />
+            <button type="button" className={`${linkAcao} ml-auto`} onClick={() => setAberto(false)}>Pronto</button>
+          </div>
+          <p className={dica}>Sem marcar nada, entrega em todos os seus dias e horários. Isto não muda o preço.</p>
+        </div>
+      )}
+      {detalheDaZona(z) && <p className="text-[11px] text-ink-2/70">{detalheDaZona(z)}</p>}
+    </div>
+  );
+}
+
 function Bairros({ zonas, onChange, marcas, problemas }) {
-  const set = (i, z) => onChange(zonas.map((x, j) => (j === i ? z : x)));
   const erros = problemas.filter((p) => p.chave.startsWith("z"));
+  const sem = zonas.map((z, i) => i).filter((i) => soNaoAtende(zonas[i]));
+  const nomesSem = sem.flatMap((i) => zonas[i].nomes || []);
+  // junta as linhas "não entregamos" numa só ao editar; quem não mexe não muda nada no cadastro
+  const setSem = (nomes) => {
+    const resto = zonas.filter((_, i) => !sem.includes(i));
+    onChange(nomes.length ? [...resto, { nomes, nao_atende: true }] : resto);
+  };
   return (
     <div className="space-y-3 border-b border-surface-line/20 pb-4">
       <div>
-        <p className="text-sm font-bold text-ink-2 flex items-center gap-1.5"><MaterialIcon icon="location_on" size={16} />Bairros com taxa própria <HelpTip tip="bairrosTaxaPropria" /></p>
-        <p className={dica}>Cada bairro ou condomínio com o seu valor (R$ 0 é grátis), mesmo além do raio. Atende só em alguns dias ou horários? Marque em "Só em" e "Horário" (ex.: Jardim X só na quarta, das 10h às 16h). Valor diferente num dia? Marque em "Outro valor em" (ex.: R$ 10 na semana e R$ 12 no domingo). O que não estiver aqui segue a taxa de cada dia, logo abaixo.</p>
+        <p className="text-sm font-bold text-ink-2 flex items-center gap-1.5"><MaterialIcon icon="location_on" size={16} />Bairros com preço próprio <HelpTip tip="bairrosTaxaPropria" /></p>
+        <p className={dica}>Bairro ou condomínio que tem o seu próprio valor (R$ 0 é grátis), mesmo além do raio.</p>
       </div>
-      {zonas.map((z, i) => (
-        <div key={i} className="rounded-xl bg-surface p-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3">
-          <div className="flex-1 min-w-0">
-            <NomesBairro nomes={z.nomes || []} onChange={(nomes) => set(i, { ...z, nomes })} invalido={marcas.has(`z${i}.nomes`)} />
-          </div>
-          <div className="flex items-center gap-3">
-            {z.nao_atende ? <span className="text-xs text-ink-2/60 w-28 px-1">sem entrega</span> : z.especial ? <span className="text-xs text-ink-2/60 w-28 px-1">regra especial</span> : (
-              <Dinheiro value={z.valor} onChange={(v) => set(i, { ...z, valor: v })} invalido={marcas.has(`z${i}.valor`)} ariaLabel="Taxa do bairro" />
-            )}
-            <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer whitespace-nowrap">
-              <input type="checkbox" className="accent-brand" checked={!!z.nao_atende} onChange={(e) => set(i, { ...z, nao_atende: e.target.checked })} />
-              Não entregamos
-            </label>
-            <button type="button" aria-label="Apagar linha" onClick={() => onChange(zonas.filter((_, j) => j !== i))}
-              className="ml-auto text-ink-2/40 hover:text-err">
-              <MaterialIcon icon="close" size={18} />
-            </button>
-          </div>
-          {!z.nao_atende && !z.especial && (
-            <div className="sm:basis-full flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-ink-2/70">Só em:</span>
-              {WEEKDAYS.map((day) => {
-                const marcado = (z.dias || []).includes(day.value);
-                return (
-                  <button key={day.value} type="button" aria-pressed={marcado}
-                    onClick={() => set(i, { ...z, dias: marcado ? (z.dias || []).filter((d) => d !== day.value) : [...(z.dias || []), day.value] })}
-                    className={`px-2 py-1 rounded-full text-[11px] font-bold transition-all${marcas.has(`z${i}.dias`) ? erroRing : ""} ${marcado ? "bg-brand text-white" : "bg-white text-ink-2/70 hover:bg-surface-2"}`}>
-                    {day.label}
-                  </button>
-                );
-              })}
-              <span className="text-[11px] text-ink-2/60">{(z.dias || []).length ? `o robô diz que aqui a entrega é só ${diasPorExtenso(z.dias).toLowerCase()}` : "nenhum marcado = todo dia de entrega"}</span>
-            </div>
-          )}
-          {!z.nao_atende && !z.especial && (
-            <div className="sm:basis-full flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-ink-2/70">Horário:</span>
-              <SelectHora value={z.inicio} onChange={(v) => set(i, { ...z, inicio: v })} invalido={marcas.has(`z${i}.horario`)} ariaLabel="Início da entrega no bairro" />
-              <span className="text-xs text-ink-2/60">às</span>
-              <SelectHora value={z.fim} onChange={(v) => set(i, { ...z, fim: v })} invalido={marcas.has(`z${i}.horario`)} ariaLabel="Fim da entrega no bairro" />
-              <span className="text-[11px] text-ink-2/60">{z.inicio && z.fim ? `aqui a entrega é só das ${horaCurta(z.inicio)} às ${horaCurta(z.fim)}` : "em branco = o horário de entrega do dia"}</span>
-            </div>
-          )}
-          {!z.nao_atende && !z.especial && (
-            <div className="sm:basis-full flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-ink-2/70">Outro valor em:</span>
-              {WEEKDAYS.map((day) => {
-                const pd = z.por_dia || {};
-                const marcado = Object.prototype.hasOwnProperty.call(pd, day.value);
-                return (
-                  <button key={day.value} type="button" aria-pressed={marcado}
-                    onClick={() => {
-                      const novoPd = { ...pd };
-                      if (marcado) delete novoPd[day.value];
-                      else novoPd[day.value] = "";
-                      const novo = { ...z, por_dia: novoPd };
-                      if (!Object.keys(novoPd).length) delete novo.por_dia;
-                      set(i, novo);
-                    }}
-                    className={`px-2 py-1 rounded-full text-[11px] font-bold transition-all${marcas.has(`z${i}.por_dia.${day.value}`) ? erroRing : ""} ${marcado ? "bg-brand text-white" : "bg-white text-ink-2/70 hover:bg-surface-2"}`}>
-                    {day.label}
-                  </button>
-                );
-              })}
-              <span className="text-[11px] text-ink-2/60">{Object.keys(z.por_dia || {}).length ? "nesse dia o bairro cobra o valor abaixo" : "nenhum marcado = o mesmo valor todo dia"}</span>
-            </div>
-          )}
-          {!z.nao_atende && !z.especial && WEEKDAYS.filter((day) => Object.prototype.hasOwnProperty.call(z.por_dia || {}, day.value)).map((day) => (
-            <div key={day.value} className="sm:basis-full flex items-center gap-1.5">
-              <span className="text-xs text-ink-2/70">Valor no {DIA_EXTENSO[day.value] || day.label}:</span>
-              <Dinheiro value={z.por_dia[day.value]} onChange={(v) => set(i, { ...z, por_dia: { ...z.por_dia, [day.value]: v } })}
-                invalido={marcas.has(`z${i}.por_dia.${day.value}`)} ariaLabel={`Taxa do bairro no ${DIA_EXTENSO[day.value] || day.label}`} />
-            </div>
-          ))}
-          {detalheDaZona(z) && <p className="text-[11px] text-ink-2/70 sm:basis-full">{detalheDaZona(z)}</p>}
-        </div>
-      ))}
-      {erros.length > 0 && <p className="text-[11px] text-err">{erros[0].msg}</p>}
-      <button type="button" onClick={() => onChange([...zonas, { nomes: [], valor: "" }])}
-        className="flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-dark">
-        <MaterialIcon icon="add" size={16} />Adicionar bairros com outra taxa
+      {zonas.map((z, i) => (soNaoAtende(z) ? null : (
+        <LinhaBairro key={i} z={z} i={i} marcas={marcas} onChange={(nz) => onChange(zonas.map((x, j) => (j === i ? nz : x)))} onRemove={() => onChange(zonas.filter((_, j) => j !== i))} />
+      )))}
+      <button type="button" onClick={() => onChange([...zonas, { nomes: [], valor: "" }])} className={`flex items-center gap-1 ${linkAcao}`}>
+        <MaterialIcon icon="add" size={16} />Adicionar bairro
       </button>
+      <div>
+        <span className={rotulo}>Não entregamos em</span>
+        <NomesBairro nomes={nomesSem} onChange={setSem} invalido={sem.some((i) => marcas.has(`z${i}.nomes`))} />
+      </div>
+      {erros.length > 0 && <p className="text-[11px] text-err">{erros[0].msg}</p>}
     </div>
   );
 }
@@ -475,7 +545,7 @@ function Resultado({ r, km, raio, mostrarRota }) {
         {dp.opcoes.length ? dp.opcoes.map((o) => (
           <div key={o.tipo} className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-xl font-bold font-mono">{o.taxa === 0 ? "Grátis" : dinheiro(o.taxa)}</span>
-            <span className="text-xs text-ink-2">{o.tipo} · das {o.janela} · {o.prazo}</span>
+            <span className="text-xs text-ink-2">{o.tipo} · das {o.janela} · {String(o.prazo || "").replace("dentro da janela", "dentro do horário")}</span>
           </div>
         )) : (
           <p className="text-sm text-ink-2">{primeiraMaiuscula(dp.observacao)}.{r.proximo_dia_com_entrega ? ` Próximo dia com entrega: ${r.proximo_dia_com_entrega}.` : ""}</p>
@@ -611,12 +681,56 @@ export function QuemEntrega({ value, onChange }) {
   );
 }
 
+const chaveG = (g) => g?.dias?.[0];
+const umTipo = (g) => (g?.tipos || []).length === 1;
+// { [1º dia do grupo]: 1º dia do grupo anterior com a mesma tabela }
+function vinculosDaTaxa(modelo) {
+  const out = {};
+  modelo.grupos.forEach((g, gi) => {
+    if (!umTipo(g) || textoTaxa(g.tipos[0].taxa) === "taxa a definir") return;
+    const dono = modelo.grupos.slice(0, gi).find((x) => umTipo(x) && mesmaTaxa(x.tipos[0].taxa, g.tipos[0].taxa));
+    if (dono) out[chaveG(g)] = chaveG(dono);
+  });
+  return out;
+}
+
 export default function EntregaCard({ modelo, onChange, estruturado, minOrder, onMinOrderChange, quemEntrega, onQuemEntregaChange, periodoUnico, onPeriodoUnicoChange, problemas = [], semHorarioSalvo, onUsarSugestao }) {
   const marcas = useMemo(() => new Set(problemas.map((p) => p.chave)), [problemas]);
-  const setGrupo = (gi, g) => onChange({ ...modelo, grupos: modelo.grupos.map((x, j) => (j === gi ? g : x)) });
-  const removerGrupo = (gi) => onChange({ ...modelo, grupos: modelo.grupos.filter((_, j) => j !== gi) });
-  const livres = diasLivres(modelo);
+  const [separando, setSeparando] = useState(false);
+  // quem usa "a mesma taxa" de quem (pelo 1º dia do grupo). Guardado, e não recalculado a cada tecla: digitando 12, o "1" do
+  // caminho igualaria um grupo de R$ 1 e ele passaria a acompanhar.
+  const [vinculos, setVinculos] = useState(() => vinculosDaTaxa(modelo));
+  const [mudou, setMudou] = useState(null); // grupo (pelo 1º dia) em que a taxa acabou de mudar
+  const [respondidos, setRespondidos] = useState([]); // já respondeu nesses dias: não pergunta de novo a cada tecla
+  const zonas = modelo.zonas || [];
+  const donos = modelo.grupos.map((g) => {
+    const j = modelo.grupos.findIndex((x) => chaveG(x) === vinculos[chaveG(g)]);
+    return j >= 0 && umTipo(g) && umTipo(modelo.grupos[j]) && mesmaTaxa(modelo.grupos[j].tipos[0].taxa, g.tipos[0].taxa) ? j : -1;
+  });
+  // mudou quais dias existem ou quem está em cada grupo: refaz os vínculos pelo que está na tela
+  const trocarDias = (novo) => { onChange(novo); setVinculos(vinculosDaTaxa(novo)); };
+  const setGrupo = (gi, g) => onChange({ ...modelo, grupos: modelo.grupos.map((x, j) => {
+    if (j === gi) return g;
+    // quem usa "a mesma taxa" acompanha
+    if (donos[j] === gi && umTipo(g)) return { ...x, tipos: [{ ...x.tipos[0], taxa: JSON.parse(JSON.stringify(g.tipos[0].taxa)) }] };
+    return x;
+  }) });
+  const removerGrupo = (gi) => trocarDias({ ...modelo, ...(estruturado ? { zonas: modelo.grupos[gi].dias.reduce((zs, d) => moverDiaNosBairros(zs, d, []), zonas) } : {}), grupos: modelo.grupos.filter((_, j) => j !== gi) });
+  const alternarDia = (gi, d) => {
+    const g = modelo.grupos[gi];
+    const sai = g.dias.includes(d);
+    const dias = sai ? g.dias.filter((x) => x !== d) : [...g.dias, d];
+    if (!dias.length) return removerGrupo(gi);
+    trocarDias({ ...modelo, ...(estruturado ? { zonas: moverDiaNosBairros(zonas, d, sai ? [] : dias) } : {}), grupos: modelo.grupos.map((x, j) => (j === gi ? { ...g, dias } : x)) });
+  };
+  const separar = (d) => { trocarDias(separarDia(modelo, d)); setSeparando(false); };
+  const podeSeparar = (d) => { const g = modelo.grupos.find((x) => (x.dias || []).includes(d)); return !g || g.dias.length > 1; };
   const t0 = modelo.grupos[0]?.tipos?.[0];
+  // "Como chega" é um quadro só quando é igual em todos os dias (era repetido em cada grupo no frete calculado)
+  const [comoPorDia, setComoPorDia] = useState(false);
+  const comoIgual = modelo.grupos.every((g) => umTipo(g) && (g.tipos[0].promessa || "janela") === (t0?.promessa || "janela")
+    && (t0?.promessa !== "minutos" || numero(g.tipos[0].minutos) === numero(t0.minutos)));
+  const comoUnico = !estruturado || (comoIgual && !comoPorDia);
   const comoChegaTodos = (p) =>
     onChange({ ...modelo, grupos: modelo.grupos.map((g) => ({ ...g, tipos: g.tipos.map((t) => ({ ...t, ...p })) })) });
 
@@ -627,8 +741,7 @@ export default function EntregaCard({ modelo, onChange, estruturado, minOrder, o
       <div>
         <p className="text-sm font-bold text-ink-2">Dias, horários e taxas</p>
         <p className={dica}>
-          Em cada grupo de dias: a janela de entrega, até que horas aceita pedido e a taxa.
-          {estruturado ? " Pode ter mais de um tipo de entrega no mesmo dia (ex.: programada e imediata)." : ""}
+          Que horas você entrega, até que horas aceita pedido e quanto cobra.
         </p>
       </div>
       {semHorarioSalvo && (
@@ -641,19 +754,43 @@ export default function EntregaCard({ modelo, onChange, estruturado, minOrder, o
       )}
       {modelo.grupos.map((g, gi) => (
         <Grupo key={gi} grupo={g} gi={gi} modelo={modelo} estruturado={estruturado} podeRemover={modelo.grupos.length > 1}
-          onChange={(ng) => setGrupo(gi, ng)} onRemove={() => removerGrupo(gi)} marcas={marcas} problemas={problemas} />
+          onChange={(ng) => setGrupo(gi, ng)} onRemove={() => removerGrupo(gi)} marcas={marcas} problemas={problemas}
+          comoAqui={!comoUnico} onDia={(d) => alternarDia(gi, d)} onZonas={(z) => onChange({ ...modelo, zonas: z })}
+          mudou={mudou === chaveG(g)} onMudou={(v) => { if (!v) { setMudou(null); setRespondidos((r) => [...r, chaveG(g)]); } else if (!respondidos.includes(chaveG(g))) setMudou(chaveG(g)); }}
+          ligado={{
+            taxaIgual: donos[gi] >= 0 ? { dias: rotuloDias(modelo.grupos[donos[gi]].dias) } : null,
+            podeIgualar: gi > 0 && donos[gi] < 0 && umTipo(modelo.grupos[0]) ? rotuloDias(modelo.grupos[0].dias) : "",
+            valeTambem: modelo.grupos.filter((_, j) => donos[j] === gi).map((x) => rotuloDias(x.dias)).join(" e "),
+          }}
+          onSeparar={() => setVinculos((v) => ({ ...v, [chaveG(g)]: undefined }))}
+          onIgualar={() => { setVinculos((v) => ({ ...v, [chaveG(g)]: chaveG(modelo.grupos[0]) }));
+            onChange({ ...modelo, grupos: modelo.grupos.map((x, j) => (j === gi ? { ...x, tipos: [{ ...x.tipos[0], taxa: JSON.parse(JSON.stringify(modelo.grupos[0].tipos[0].taxa)) }] } : x)) }); }} />
       ))}
-      {livres.length > 0 && (
-        <button type="button" onClick={() => onChange({ ...modelo, grupos: [...modelo.grupos, novoGrupo(modelo)] })}
+      {separando ? (
+        <div className="rounded-xl border-2 border-dashed border-brand/30 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-ink-2">Qual dia é diferente?</span>
+            <button type="button" className={linkAcao} onClick={() => setSeparando(false)}>Cancelar</button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {WEEKDAYS.filter((day) => podeSeparar(day.value)).map((day) => (
+              <button key={day.value} type="button" onClick={() => separar(day.value)}
+                className="px-3 py-1.5 rounded-full text-xs font-bold bg-surface-line text-ink-2 hover:bg-surface-2">{day.label}</button>
+            ))}
+          </div>
+        </div>
+      ) : WEEKDAYS.some((day) => podeSeparar(day.value)) && (
+        <button type="button" onClick={() => setSeparando(true)}
           className="w-full py-3 rounded-xl border-2 border-dashed border-surface-line/40 text-sm font-medium text-ink-2 hover:border-brand/30 hover:text-brand transition-colors flex items-center justify-center gap-2">
-          <MaterialIcon icon="add" size={18} />Adicionar dias com horário diferente
+          <MaterialIcon icon="add" size={18} />Um dia com horário ou preço diferente
         </button>
       )}
-      {!estruturado && t0 && (
+      {comoUnico && t0 && (
         <div className="rounded-xl bg-surface p-3">
-          <span className={rotulo}>Como chega ao cliente (vale para todos os dias)</span>
+          <span className={rotulo}>Como chega ao cliente, em todos os dias</span>
           <ComoChega promessa={t0.promessa} minutos={t0.minutos} saidas={t0.saidas} onChange={comoChegaTodos} invalido={[...marcas].some((k) => k.endsWith(".minutos"))}
             invalidoSaidas={[...marcas].some((k) => k.endsWith(".saidas"))} saidasNoGrupo />
+          {estruturado && modelo.grupos.length > 1 && <button type="button" className={`${linkAcao} mt-1`} onClick={() => setComoPorDia(true)}>É diferente em algum dia?</button>}
         </div>
       )}
       {onPeriodoUnicoChange && soPorJanela(modelo) && <EscolhaNoCardapio modelo={modelo} unico={!!periodoUnico} onChange={onPeriodoUnicoChange} />}

@@ -421,29 +421,99 @@ export function textoTaxa(taxa) {
   return "com taxa que a unidade confirma";
 }
 
+/** Valor que o bairro cobra nesses dias (por_dia sobrepõe o padrão; mesma conta do motor, cotaValorZona). */
+export function valorNosDias(zona, dias) {
+  const pd = zona?.por_dia || {};
+  const proprio = (dias || []).map((d) => pd[d]).find((v) => v !== undefined);
+  return proprio === undefined ? zona?.valor : proprio;
+}
+
+/** Bairros com preço que são atendidos nesses dias: [{ zi, nomes, valor, proprio }]. */
+export function bairrosNosDias(zonas, dias) {
+  return (zonas || []).map((z, zi) => ({ z, zi })).filter(({ z }) => !z.nao_atende && !z.especial && (z.nomes || []).length
+    && (!(z.dias || []).length || (dias || []).some((d) => z.dias.includes(d))))
+    .map(({ z, zi }) => ({ zi, nomes: z.nomes, valor: valorNosDias(z, dias), proprio: (dias || []).some((d) => Object.prototype.hasOwnProperty.call(z.por_dia || {}, d)) }));
+}
+
+/** Muda o preço do bairro em TODOS os dias do grupo; igual ao preço da lista = deixa de ter valor próprio. */
+export function comValorNosDias(zona, dias, valor) {
+  const pd = { ...(zona.por_dia || {}) };
+  const igual = preenchido(valor) && numero(valor) === numero(zona.valor);
+  for (const d of dias || []) {
+    if (igual || ((zona.dias || []).length && !zona.dias.includes(d))) delete pd[d];
+    else pd[d] = valor;
+  }
+  const out = { ...zona, por_dia: pd };
+  if (!Object.keys(pd).length) delete out.por_dia;
+  return out;
+}
+
+/** O dia trocou de grupo: o bairro passa a cobrar nele o que cobra nos dias em que ele entrou (o motor cota por grupo). */
+export function moverDiaNosBairros(zonas, dia, diasDestino) {
+  const outros = (diasDestino || []).filter((d) => d !== dia);
+  return (zonas || []).map((z) => {
+    if (!z.por_dia && !outros.length) return z;
+    const semDia = { ...(z.por_dia || {}) };
+    delete semDia[dia];
+    const doGrupo = outros.map((d) => semDia[d]).find((v) => v !== undefined);
+    if (doGrupo !== undefined && (!(z.dias || []).length || z.dias.includes(dia))) semDia[dia] = doGrupo;
+    const out = { ...z, por_dia: semDia };
+    if (!Object.keys(semDia).length) delete out.por_dia;
+    return out;
+  });
+}
+
+/** Mesma tabela de preço (compara o que vai ao banco, não o que está digitado). */
+export function mesmaTaxa(a, b) {
+  return !!a && !!b && JSON.stringify(limparTaxa(a)) === JSON.stringify(limparTaxa(b));
+}
+
+/** "Santos R$ 10 · São Vicente R$ 12": junta quem tem o mesmo preço, do menor para o maior. */
+export function resumoBairros(lista, maximo = 6) {
+  const porValor = new Map();
+  let mostrados = 0, total = 0;
+  const preco = (b) => numero(b.valor) ?? Infinity;
+  for (const b of [...lista].sort((x, y) => preco(x) - preco(y))) {
+    for (const n of b.nomes) {
+      total += 1;
+      if (mostrados >= maximo) continue;
+      mostrados += 1;
+      const k = numero(b.valor) === null ? "sem valor" : numero(b.valor) === 0 ? "grátis" : dinheiro(b.valor);
+      porValor.set(k, [...(porValor.get(k) || []), n]);
+    }
+  }
+  const partes = [...porValor].map(([v, nomes]) => `${nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : nomes[0]} ${v}`);
+  return partes.join(" · ") + (total > mostrados ? ` · e mais ${total - mostrados}` : "");
+}
+
 /**
- * "O vendedor vai dizer": a regra do grupo de dias em uma frase. Com bairros na lista, a taxa do grupo só vale
- * fora dela: sem isso o "por R$ 20" parecia preço fechado (Ubatuba, 24/09).
+ * "O vendedor vai dizer": a regra do grupo de dias em uma frase. Com bairros na lista, diz o preço de cada um NESSES
+ * dias e só depois o dos outros (Santos, 23/12/2026: "bairros da lista, pelo valor de cada um" não mostrava que
+ * Santos seguia R$ 10 na quinta).
  */
-export function fraseDoGrupo(grupo, { temBairros = false } = {}) {
+export function fraseDoGrupo(grupo, { zonas = [] } = {}) {
   const tipos = (grupo?.tipos || []).filter((t) => preenchido(t.inicio) && preenchido(t.fim));
   if (!(grupo?.dias || []).length || !tipos.length) return "";
+  const lista = bairrosNosDias(zonas, grupo.dias);
+  const temBairros = lista.length > 0;
   const rotas = (t) => (saidasDoTipo(t).length ? `, em rotas que saem às ${formatSaidas(saidasDoTipo(t))} (o pedido chega ao longo da rota)` : "");
   const prazo = (t) => (t.promessa === "minutos" && numero(t.minutos) > 0 ? `, que chega em até ${numero(t.minutos)} min` : rotas(t));
   const janela = (t) => `das ${horaCurta(t.inicio)} às ${horaCurta(t.fim)}`;
-  const taxa = (t) => (temBairros ? `fora da lista, ${textoTaxa(t.taxa)}` : textoTaxa(t.taxa));
-  let corpo;
+  const taxa = (t) => (temBairros ? `outros bairros ${textoTaxa(t.taxa)}` : textoTaxa(t.taxa));
+  let corpo, outros = "";
   if (tipos.length === 1) {
     const t = tipos[0];
-    corpo = `entregamos ${janela(t)}${t.promessa === "minutos" && numero(t.minutos) > 0 ? `, em até ${numero(t.minutos)} min depois de confirmado` : rotas(t)}, ${taxa(t)}`;
+    corpo = `entregamos ${janela(t)}${t.promessa === "minutos" && numero(t.minutos) > 0 ? `, em até ${numero(t.minutos)} min depois de confirmado` : rotas(t)}`;
+    if (temBairros) outros = ` ${taxa(t).charAt(0).toUpperCase()}${taxa(t).slice(1)}.`;
+    else corpo += `, ${taxa(t)}`;
   } else {
     const partes = tipos.map((t) => `a ${String(t.nome || "entrega").trim().toLowerCase()}, ${janela(t)}${prazo(t)}, ${taxa(t)}`);
     corpo = `tem ${partes.slice(0, -1).join("; ")} e ${partes.at(-1)}`;
   }
   const cortes = [...new Set(tipos.map((t) => t.corte).filter(preenchido))];
   const corte = cortes.length === 1 ? ` Pedidos até as ${horaCurta(cortes[0])}.` : "";
-  const bairros = temBairros ? " Bairros da lista, pelo valor de cada um." : "";
-  return `${diasPorExtenso(grupo.dias)}, ${corpo}.${bairros}${corte}`;
+  const bairros = temBairros ? ` ${resumoBairros(lista).replaceAll(" · ", ", ")}.` : "";
+  return `${diasPorExtenso(grupo.dias)}, ${corpo}.${bairros}${outros}${corte}`;
 }
 
 // ---------------------------------------------------------------- ajudas da tela
@@ -474,6 +544,21 @@ export function novoGrupo(modelo) {
       taxa: t0?.taxa ? JSON.parse(JSON.stringify(t0.taxa)) : { modo: "faixas", faixas: [{ ate: "", valor: "" }] },
     }],
   };
+}
+
+/**
+ * Separa um dia num grupo próprio. Dia que já tinha entrega leva o horário e o preço de onde estava; dia livre nasce
+ * como em novoGrupo. Antes era preciso desmarcar o dia num grupo para o botão aparecer.
+ */
+export function separarDia(modelo, dia) {
+  const origem = (modelo?.grupos || []).find((g) => (g.dias || []).includes(dia));
+  if (!origem) {
+    const g = novoGrupo(modelo);
+    return g ? { ...modelo, grupos: [...modelo.grupos, { ...g, dias: [dia] }] } : modelo;
+  }
+  if (origem.dias.length < 2) return modelo;
+  const grupos = modelo.grupos.map((g) => (g === origem ? { ...g, dias: g.dias.filter((d) => d !== dia) } : g));
+  return { ...modelo, grupos: [...grupos, { ...JSON.parse(JSON.stringify(origem)), dias: [dia] }] };
 }
 
 /** Modelo inicial de quem ainda não tem horário de entrega salvo. */
