@@ -77,7 +77,6 @@ function
 gif
 group
 groups
-help
 help_outline
 history
 home_work
@@ -141,7 +140,6 @@ portrait
 price_change
 print
 progress_activity
-qr_code
 qr_code_2
 query_stats
 radio
@@ -158,6 +156,7 @@ restaurant_menu
 rocket_launch
 save
 savings
+scanner
 schedule
 school
 script
@@ -209,4 +208,3 @@ warning
 warning_amber
 wb_sunny
 wifi
-workspace_premium

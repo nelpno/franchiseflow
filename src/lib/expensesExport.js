@@ -10,7 +10,7 @@ const ORIGEM = {
   manual: "Lançada à mão",
   purchase_order: "Pedido à fábrica",
   marketing_payment: "Verba de anúncio",
-  external_purchase: "Compra externa",
+  external_purchase: "Compra para revender",
   asaas_subscription: "Mensalidade",
 };
 

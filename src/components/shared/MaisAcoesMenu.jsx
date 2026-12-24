@@ -8,18 +8,21 @@
 //     ]}
 //     rotulo="Mais ações"        // opcional
 //     icone="download"           // opcional: botão só com o ícone (44 px); o rótulo vai no aria-label
+//     comTextoNoPC               // com `icone`: no computador o rótulo aparece ao lado do ícone
+//     ocupado={gerando}          // com `icone`: gira o ícone e trava o botão enquanto o arquivo sai
 //     alinhar="direita"          // "direita" (padrão) | "esquerda": para que lado o menu abre
 //     className=""               // extra no botão (ex.: "w-full sm:w-auto")
 //   />
 //
 // Itens falsos (false/null) e `hidden: true` são ignorados. Com UM item só, não há menu:
 // vira botão secundário com o próprio rótulo do item (C12). Sem itens, não renderiza nada.
+// `detalhe: "…"` põe uma linha menor embaixo do nome do item.
 // `perigo: true` pinta o item de text-err (B7); a confirmação fica com quem chama (AlertDialog).
 import { useEffect, useRef, useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { BTN_SECUNDARIO } from "./adminUi";
 
-export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", icone = null, alinhar = "direita", className = "" }) {
+export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", icone = null, comTextoNoPC = false, ocupado = false, alinhar = "direita", className = "" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const itens = actions.filter((a) => a && !a.hidden);
@@ -48,7 +51,7 @@ export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", i
       <button
         type="button"
         onClick={a.onClick}
-        disabled={a.disabled}
+        disabled={a.disabled || ocupado}
         className={`${BTN_SECUNDARIO} h-11 shrink-0 whitespace-nowrap ${a.perigo ? "text-err" : ""} ${className}`}
       >
         {a.icon && <MaterialIcon icon={a.icon} size={18} aria-hidden="true" />}
@@ -62,13 +65,17 @@ export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", i
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        disabled={ocupado}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={icone ? rotulo : undefined}
         title={icone ? rotulo : undefined}
-        className={`${BTN_SECUNDARIO} h-11 whitespace-nowrap ${icone ? "w-11 px-0" : ""} ${className}`}
+        className={`${BTN_SECUNDARIO} h-11 whitespace-nowrap ${icone ? `w-11 px-0 ${comTextoNoPC ? "md:w-auto md:px-4" : ""}` : ""} ${className}`}
       >
-        {icone ? <MaterialIcon icon={icone} size={20} aria-hidden="true" /> : rotulo}
+        {icone
+          ? <MaterialIcon icon={ocupado ? "progress_activity" : icone} size={20} className={ocupado ? "animate-spin" : ""} aria-hidden="true" />
+          : rotulo}
+        {icone && comTextoNoPC && <span className="hidden md:inline">{rotulo}</span>}
         {!icone && <MaterialIcon icon="expand_more" size={18} aria-hidden="true" />}
       </button>
       {open && (
@@ -86,7 +93,7 @@ export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", i
                 setOpen(false);
                 a.onClick?.();
               }}
-              className={`flex min-h-10 w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`flex min-h-11 w-full touch-manipulation items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium active:bg-surface md:hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50 ${
                 a.perigo ? "text-err" : "text-ink"
               }`}
             >
@@ -98,7 +105,10 @@ export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", i
                   aria-hidden="true"
                 />
               )}
-              {a.label}
+              <span className="min-w-0">
+                {a.label}
+                {a.detalhe && <span className="block text-xs font-normal text-ink-3">{a.detalhe}</span>}
+              </span>
             </button>
           ))}
         </div>

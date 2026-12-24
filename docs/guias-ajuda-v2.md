@@ -308,7 +308,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 **Deu certo quando:** a planilha abre com uma linha por venda: data, cliente, telefone, como pagou, valores, taxa do cartão, se já foi recebida e quando. Embaixo vêm o TOTAL, o já recebido e o que falta receber.
 
-**Dica:** em **Mais › Gestão**, no quadro **Planilha das vendas**, o Excel vem também com o resumo do mês e os gastos, cada um na sua aba. Para mandar ao contador, abra o arquivo e use o compartilhar do celular.
+**Dica:** em **Mais › Gestão**, o botão **Baixar** tem a **Planilha do mês**, com resumo, vendas e gastos, cada um na sua aba. Para mandar ao contador, abra o arquivo e use o compartilhar do celular.
 
 **Erro comum:** a planilha sai faltando vendas porque um filtro ficou ligado (**A receber**, **Recebidas** ou a busca); o título do PDF mostra qual. Deixe **Todas** e a busca vazia antes de baixar.
 
@@ -576,14 +576,14 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Passos**
 1. No celular, toque em **Mais** e em **Gestão**; no computador, em **Gestão** no menu à esquerda. Abre o **Resultado**. (Na Início, o atalho **Resultado do mês** leva ao mesmo lugar.)
    - Imagem: tela **Resultado**. (existe: `resultado-1.webp`)
-2. Escolha o mês com as setas ao lado do nome do mês.
+2. Escolha o mês com as setas ao lado do nome do mês. **Tudo** soma desde o início, e em **Datas** você escolhe o começo e o fim.
    - Imagem: setas do mês. (existe: `resultado-2.webp`)
-3. Leia o número grande **Sobrou em (mês)**. Logo abaixo, as barras **Entrou** e **Saiu**.
+3. Leia o número grande **Sobrou em (mês)**. Logo abaixo, as barras **Entrou** e **Saiu**. Se saiu mais do que entrou, aparece **Faltou**, em vermelho.
    - Imagem: topo do Resultado. (existe: `resultado-3.webp`)
 4. Role até **A conta do mês**: **Entrou**, menos **Saiu**, dá o **Sobrou**. Toque numa linha do Saiu para ver os gastos dela. Em **Dinheiro do dono**, **Colocar ou tirar** registra dinheiro do seu bolso (ou que você tirou), fora do Sobrou. Em **Quanto sobrou por mês**, a barra abre aquele mês. (08/12/2026)
    - Imagem: bloco **A conta do mês**. (existe: `resultado-4.webp`, refeita 08/12/2026)
-5. Para ter o mês numa folha, toque em **Baixar relatório do mês (PDF)** (guia 19).
-   - Imagem: botão do relatório. (existe: `resultado-5.webp`)
+5. Baixe o que precisar: no celular, no botão de baixar ao lado das datas; no computador, em **Baixar**. Tem o relatório do mês em PDF (guia 19), a planilha com vendas e gastos e as listas em PDF.
+   - Imagem: botão **Baixar** aberto. (existe: `resultado-5.webp`)
 
 **Deu certo quando:** você sabe quanto entrou, quanto saiu e quanto sobrou no mês.
 
@@ -603,20 +603,20 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Passos**
 1. No celular, toque em **Mais** e em **Gestão**; no computador, em **Gestão** no menu à esquerda. Abre o **Resultado**.
    - Imagem: lista do Mais. Seta em **Gestão**.
-2. Role até **Gastos do mês** e toque em **Registrar gasto**. Escolha **Um gasto do dia a dia**.
-   - Imagem: janela "Registrar gasto". Seta em **Um gasto do dia a dia**.
-3. Em **Categoria**, escolha o tipo (por exemplo, Embalagem ou Transporte).
-   - Imagem: lista de categorias. Círculo numa categoria.
-4. Escreva a **Descrição**, o **Valor (R$)** e confira a **Data**.
-   - Imagem: formulário. Círculo no valor.
-5. Toque em **Lançar despesa**. O gasto aparece em **Gastos do mês** e o "Sobrou" diminui.
-   - Imagem: fim do formulário. Seta em **Lançar despesa**.
+2. Toque em **Registrar gasto**, no alto da tela.
+   - Imagem: tela Resultado. Contorno em **Registrar gasto**.
+3. Em **O que foi?**, escreva, por exemplo, conta de luz, e ponha o **Valor (R$)**. Em **Você costuma lançar**, um toque já traz o nome e a categoria: falta só o valor.
+   - Imagem: formulário. Contorno em **O que foi?** e **Valor (R$)**.
+4. Confira a **Categoria** e a **Data**. A categoria muda sozinha pelo nome do gasto; se não for a certa, toque nela e escolha outra. A data vem com o dia de hoje.
+   - Imagem: formulário. Contorno em **Categoria**.
+5. Toque em **Salvar**. O gasto entra em **Gastos do mês** e o "Sobrou" diminui. Tem mais contas? **Salvar e lançar outro** deixa a janela aberta para a próxima.
+   - Imagem: fim do formulário. Contorno em **Salvar**.
 
-**Deu certo quando:** aparece "Despesa lançada!", o gasto está em **Gastos do mês** e o "Sobrou" mudou.
+**Deu certo quando:** aparece "Gasto registrado!", o gasto está em **Gastos do mês** e o "Sobrou" mudou.
 
-**Dica:** lance o gasto no dia em que pagou. Comprou produto para revender fora da fábrica? No passo 2, escolha **Produto comprado fora da fábrica**: ele entra no estoque e vira gasto junto.
+**Dica:** lance o gasto no dia em que pagou. Comprou produto para revender fora da fábrica? No alto da janela, toque em **Lance a compra**: ele entra no estoque e vira gasto junto.
 
-**Erro comum:** lançar à mão o pedido à fábrica, a verba do anúncio ou a mensalidade. Esses entram sozinhos; lançar de novo conta em dobro. Para apagar o repetido, toque na lixeira ao lado dele, em **Gastos do mês**, e em **Excluir**.
+**Erro comum:** lançar à mão o pedido à fábrica, a verba do anúncio ou a mensalidade. Esses entram sozinhos; lançar de novo conta em dobro. Para apagar o repetido, toque nele em **Gastos do mês** e em **Excluir**.
 
 **Se não resolver:** Falar com a Maxi (guia 30).
 
@@ -632,8 +632,8 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: lista do Mais. Seta em **Gestão**.
 2. Escolha o mês com as setas.
    - Imagem: setas do mês. Círculo nas setas ◀ ▶.
-3. Toque em **Baixar relatório do mês (PDF)**, logo abaixo das barras Entrou e Saiu. Aparece "Relatório baixado!".
-   - Imagem: botão **Baixar relatório do mês (PDF)**. Seta no botão.
+3. No celular, toque no botão de baixar, ao lado das datas; no computador, em **Baixar**. Escolha **Relatório do mês (PDF)**. Aparece "Relatório baixado!".
+   - Imagem: botão **Baixar** aberto. Contorno em **Relatório do mês (PDF)**.
 4. Abra o PDF pelo aviso de download. No topo, **Entrou**, **Saiu** e **Sobrou** do mês; em seguida, de onde veio o dinheiro (com o que ainda falta receber), como pagaram e quanto veio do robô; depois, 3 meses lado a lado, os mais vendidos e o anúncio (desde 16/12/2026).
    - Imagem: página do PDF (unidade fictícia). Círculo no bloco do mês (de onde veio o dinheiro, como pagaram, quem lançou a venda).
 
@@ -1033,7 +1033,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: botão **Ver todos os produtos**. (existe: `vendas-por-produto-3.webp`)
 4. A janela **Vendas por produto** já está aberta. **Qtd** mostra quantas unidades você vendeu no mês escolhido. **Valor** mostra o total vendido do produto, sem frete e sem tirar descontos. **%** mostra a parte do produto nesse total: 20% são R$ 20 de cada R$ 100. Deslize para cima para ver o resto da lista.
    - Imagem: tabela. (existe: `vendas-por-produto-4.webp`)
-5. Toque em **Excel** para a planilha, ou em **PDF** para consultar ou imprimir. O arquivo baixa com uma linha por produto e uma linha TOTAL no fim. Aparece "Excel exportado com sucesso!" (ou "PDF exportado com sucesso!").
+5. Toque em **Excel** para a planilha, ou em **PDF** para consultar ou imprimir. O arquivo baixa com uma linha por produto e uma linha TOTAL no fim. Aparece "Planilha baixada!" (ou "PDF baixado!").
    - Imagem: botões **Excel** e **PDF**. (existe: `vendas-por-produto-5.webp`)
 
 **Deu certo quando:** a planilha abre com uma linha por produto (produto, quantidade, valor e % do total) e o TOTAL no fim.
@@ -1159,7 +1159,7 @@ Busca feita nos textos dos 31 guias e das perguntas frequentes. No app, a trava 
 | loja | não aparece |
 | Líquido, Ticket Médio, Inventário | não aparecem (sempre "Estoque") |
 | reservar, reserva, separar, guardar | não aparecem |
-| fábrica como sendo a unidade | não aparece; "fábrica" só em "à fábrica" e no rótulo da tela "Produto comprado fora da fábrica" (guia 18, só neste documento; no app o texto diz "comprado fora do pedido à fábrica") |
+| fábrica como sendo a unidade | não aparece; "fábrica" só em "à fábrica" |
 | taxa de marketing / fundo de marketing | só "sem fundo de marketing" |
 | jargão: sincronizar, status, dashboard, CAPI, IA | não aparecem ("Verificar Status" é o rótulo exato do botão da janela do WhatsApp) |
 

@@ -144,3 +144,13 @@ html, body, #root {
     font-feature-settings: "tnum";
   }
 }
+
+/* No iPhone, campo com letra menor que 16 px faz a tela dar zoom sozinho ao tocar, e ela fica torta até a
+   pessoa voltar com os dedos. Vale para todo campo do celular, inclusive os que pedem text-sm (24/12/2026). */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

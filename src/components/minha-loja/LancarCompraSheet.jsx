@@ -1,339 +1,208 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import MaterialIcon from "@/components/ui/MaterialIcon";
-import { safeErrorMessage } from "@/lib/safeErrorMessage";
+// Compra de fora da fábrica para revender: sobe o estoque, acerta o custo médio e entra nos gastos (RPC
+// record_external_purchase). Refeita em 24/12/2026 com o uso real de 200 dias (124 compras, 10 unidades): 96%
+// eram "Produto", então o passo do tipo saiu (embalagem e insumo vão em Registrar gasto); quase metade foi
+// lançada em sequência (13 em 6 minutos num caso), então há "Salvar e lançar outro"; e o gasto leva o nome do
+// produto (antes ficavam 13 linhas iguais, "Compra produto externa").
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { supabase } from "@/api/supabaseClient";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BTN_PRIMARIO, BTN_SECUNDARIO, LINK_ACAO } from "@/components/shared/adminUi";
+import { CAMPO, JANELA_FORM, JaLancados, PAR_DE_CAMPOS, RODAPE_FORM, ROTULO_CAMPO, focoAoAbrir, selecionaTudo } from "@/components/minha-loja/lancamentoUi";
+import { lerValorBR } from "@/lib/donoMovimentos";
+import { formatBRL, nomeProduto } from "@/lib/formatters";
+import { safeErrorMessage } from "@/lib/safeErrorMessage";
+import { registrarEvento } from "@/lib/telemetria";
 
-const TIPOS = [
-  { value: "produto", label: "Produto", icon: "shopping_basket", color: "#b91c1c", help: "Massas, molhos, sobremesas — sobe no estoque" },
-  { value: "embalagem", label: "Embalagem", icon: "inventory_2", color: "#7c2d12", help: "Sacolas, filme, etiquetas — só registra despesa" },
-  { value: "insumo", label: "Insumo", icon: "kitchen", color: "#a16207", help: "Gás, tempero, óleo — só registra despesa" },
-];
+const hojeISO = () => format(new Date(), "yyyy-MM-dd");
+const soNumero = (v) => v.replace(/[^\d.,]/g, "");
+const porNome = (a, b) => (a.product_name || "").localeCompare(b.product_name || "");
+const numero = (n) => Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-export default function LancarCompraSheet({
-  open,
-  onOpenChange,
-  franchiseId,
-  inventoryItems = [],
-  recentSuppliers = [],
-  onSaved,
-}) {
-  const [type, setType] = useState("produto");
-  const [supplier, setSupplier] = useState("");
-  const [inventoryItemId, setInventoryItemId] = useState("");
-  const [qty, setQty] = useState("");
-  const [unitCost, setUnitCost] = useState("");
-  const [expenseDate, setExpenseDate] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [description, setDescription] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Reset on close
-  useEffect(() => {
-    if (!open) {
-      setType("produto");
-      setSupplier("");
-      setInventoryItemId("");
-      setQty("");
-      setUnitCost("");
-      setExpenseDate(format(new Date(), "yyyy-MM-dd"));
-      setDescription("");
-    }
-  }, [open]);
-
-  // Item escolhido (pra mostrar custo médio sugerido)
-  const selectedItem = useMemo(
-    () => inventoryItems.find(i => i.id === inventoryItemId),
-    [inventoryItems, inventoryItemId]
+export default function LancarCompraSheet({ open, onOpenChange, franchiseId, inventoryItems = [], recentSuppliers = [], linkEstoque = true, onSaved }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onInteractOutside={(e) => e.preventDefault()} onOpenAutoFocus={focoAoAbrir} className={JANELA_FORM}>
+        <DialogHeader className="pr-10 text-left">
+          <DialogTitle className="font-plus-jakarta">Compra para revender</DialogTitle>
+          <DialogDescription className="!mt-2 text-sm text-ink-2">Entra no estoque e nos gastos.</DialogDescription>
+        </DialogHeader>
+        {/* Montado só com a janela aberta: cada abertura começa limpa. */}
+        <FormCompra franchiseId={franchiseId} inventoryItems={inventoryItems} recentSuppliers={recentSuppliers}
+          linkEstoque={linkEstoque} onSaved={onSaved} fechar={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
   );
+}
 
-  // Custo médio ponderado sugerido (preview client-side)
-  const sugestaoCustoMedio = useMemo(() => {
-    if (type !== "produto" || !selectedItem || !qty || !unitCost) return null;
-    const qOld = parseFloat(selectedItem.quantity) || 0;
-    const cOld = parseFloat(selectedItem.cost_price) || 0;
-    const qNew = parseFloat(qty) || 0;
-    const cNew = parseFloat(unitCost) || 0;
-    if (qOld + qNew <= 0) return null;
-    if (qOld <= 0 || cOld <= 0) return cNew;
-    return ((qOld * cOld) + (qNew * cNew)) / (qOld + qNew);
-  }, [type, selectedItem, qty, unitCost]);
+function FormCompra({ franchiseId, inventoryItems, recentSuppliers, linkEstoque, onSaved, fechar }) {
+  const [produtoId, setProdutoId] = useState("");
+  const [quantidade, setQuantidade] = useState("");
+  const [custo, setCusto] = useState("");
+  const [fornecedor, setFornecedor] = useState("");
+  const [data, setData] = useState(hojeISO);
+  const [feitos, setFeitos] = useState([]);
+  const [salvando, setSalvando] = useState(false);
+  const salvandoRef = useRef(false);
+  const formRef = useRef(null);
+  const quantidadeRef = useRef(null);
+  const custoRef = useRef(null);
+  const montadoRef = useRef(true);
+  useEffect(() => { montadoRef.current = true; return () => { montadoRef.current = false; }; }, []);
 
-  const totalAmount = useMemo(() => {
-    const q = parseFloat(qty) || 0;
-    const c = parseFloat(unitCost) || 0;
-    return q * c;
-  }, [qty, unitCost]);
+  // Os produtos dela vêm primeiro: compra de fora quase nunca é de produto da fábrica.
+  const [seus, daFabrica] = useMemo(() => {
+    const ativos = inventoryItems.filter((i) => i.active !== false).sort(porNome);
+    return [ativos.filter((i) => i.created_by_franchisee), ativos.filter((i) => !i.created_by_franchisee)];
+  }, [inventoryItems]);
+  const produto = useMemo(() => inventoryItems.find((i) => i.id === produtoId), [inventoryItems, produtoId]);
 
-  const handleSubmit = useCallback(async (e) => {
-    e?.preventDefault?.();
+  const q = lerValorBR(quantidade);
+  const c = lerValorBR(custo);
+  const total = q > 0 && c > 0 ? Math.round(q * c * 100) / 100 : 0;
+  // A mesma conta do banco: custo médio ponderado pelo que já está no estoque.
+  const tinha = Number(produto?.quantity) || 0;
+  const custava = Number(produto?.cost_price) || 0;
+  const medio = produto && total > 0 && tinha > 0 && custava > 0 ? (tinha * custava + q * c) / (tinha + q) : null;
 
-    // Validações
-    const q = parseFloat(qty);
-    const c = parseFloat(unitCost);
-    if (!q || q <= 0) { toast.error("Informe a quantidade."); return; }
-    if (!c || c <= 0) { toast.error("Informe o custo unitário."); return; }
-    if (type === "produto" && !inventoryItemId) {
-      toast.error("Selecione o produto.");
-      return;
-    }
+  const salvar = async (continuar) => {
+    if (salvandoRef.current) return;
+    if (!produto) { toast.error("Escolha o produto."); return; }
+    if (!(q > 0)) { toast.error("Informe a quantidade."); quantidadeRef.current?.focus(); return; }
+    if (!(c > 0)) { toast.error(custo ? "Escreva o custo assim: 14,90" : "Informe o custo de cada um."); custoRef.current?.focus(); return; }
+    if (!data) { toast.error("Informe a data."); return; }
 
-    setIsSubmitting(true);
+    salvandoRef.current = true;
+    setSalvando(true);
+    const nome = nomeProduto(produto.product_name);
     try {
-      const { data, error } = await supabase.rpc("record_external_purchase", {
+      const { error } = await supabase.rpc("record_external_purchase", {
         p_franchise_id: franchiseId,
-        p_type: type,
+        p_type: "produto",
         p_unit_cost: c,
         p_qty: q,
-        p_supplier: supplier.trim() || null,
-        p_expense_date: expenseDate,
-        p_inventory_item_id: type === "produto" ? inventoryItemId : null,
-        p_description: description.trim() || null,
+        p_supplier: fornecedor.trim() || null,
+        p_expense_date: data,
+        p_inventory_item_id: produtoId,
+        p_description: `${numero(q)}x ${produto.product_name}`,
       });
-
       if (error) throw error;
-
-      const msg = type === "produto"
-        ? `Compra registrada! Estoque atualizado: +${q} un · R$ ${(q * c).toFixed(2)}`
-        : `Compra registrada! Despesa de R$ ${(q * c).toFixed(2)} criada.`;
-      toast.success(msg);
-      onSaved?.(data);
-      onOpenChange(false);
+      try { registrarEvento("gasto_registrado", { detalhe: `compra de fora${continuar ? " e outro" : ""}` }); } catch { /* telemetria não derruba */ }
+      onSaved?.();
+      if (!continuar) {
+        toast.success(`${nome}: mais ${numero(q)} no estoque e ${formatBRL(total)} nos gastos.`);
+        fechar();
+      } else if (montadoRef.current) {
+        setFeitos((f) => [...f, { nome: `${numero(q)}x ${nome}`, quanto: total }]);
+        setProdutoId("");
+        setQuantidade("");
+        setCusto("");
+        // Fornecedor e data ficam: a nota costuma ter vários produtos.
+        formRef.current?.closest('[role="dialog"]')?.scrollTo?.({ top: 0 });
+        document.activeElement?.blur?.();
+      }
     } catch (err) {
       console.error("Erro ao lançar compra:", err);
-      toast.error(safeErrorMessage(err, "Erro ao lançar compra. Tente novamente."));
+      toast.error(safeErrorMessage(err, "Não foi possível lançar a compra. Tente de novo."));
     } finally {
-      setIsSubmitting(false);
+      salvandoRef.current = false;
+      if (montadoRef.current) setSalvando(false);
     }
-  }, [type, inventoryItemId, qty, unitCost, supplier, expenseDate, description, franchiseId, onSaved, onOpenChange]);
+  };
 
-  const tipoMeta = TIPOS.find(t => t.value === type) || TIPOS[0];
+  const opcao = (i) => (
+    <SelectItem key={i.id} value={i.id} className="min-h-10">
+      {nomeProduto(i.product_name)} <span className="text-xs text-ink-3">({numero(i.quantity)})</span>
+    </SelectItem>
+  );
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        onInteractOutside={(e) => e.preventDefault()}
-        side="bottom"
-        className="rounded-t-2xl max-h-[92dvh] overflow-y-auto overscroll-contain sm:max-w-2xl sm:mx-auto"
-      >
-        <SheetHeader className="text-left">
-          <SheetTitle className="flex items-center gap-2 font-plus-jakarta">
-            <MaterialIcon icon="add_shopping_cart" size={20} className="text-brand" />
-            Lançar compra externa
-          </SheetTitle>
-          <SheetDescription className="text-xs">
-            Compras de mercado, distribuidora, fornecedor externo. Pedido da Maxi Massas é registrado automático ao receber.
-          </SheetDescription>
-        </SheetHeader>
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); salvar(false); }} className="space-y-4">
+      <JaLancados feitos={feitos} plural="produtos" />
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {/* Tipo */}
-          <div className="space-y-2">
-            <Label className="text-sm font-medium text-ink">Tipo de compra</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {TIPOS.map(t => (
-                <button
-                  key={t.value}
-                  type="button"
-                  onClick={() => setType(t.value)}
-                  className={`flex flex-col items-center gap-1 p-3 rounded-xl border transition-all ${
-                    type === t.value
-                      ? "border-brand bg-brand/5"
-                      : "border-ink-shadow/10 hover:border-ink-shadow/20 bg-white"
-                  }`}
-                >
-                  <MaterialIcon icon={t.icon} size={20} style={{ color: t.color }} />
-                  <span className="text-xs font-medium text-ink">{t.label}</span>
-                </button>
-              ))}
-            </div>
-            <p className="text-[11px] text-ink-2/70">{tipoMeta.help}</p>
-          </div>
-
-          {/* Produto (só se tipo=produto) */}
-          {type === "produto" && (
-            <div className="space-y-2">
-              <Label htmlFor="lc-item" className="text-sm font-medium text-ink">
-                Produto do estoque
-              </Label>
-              <Select value={inventoryItemId} onValueChange={setInventoryItemId}>
-                <SelectTrigger id="lc-item" className="bg-surface-line/50">
-                  <SelectValue placeholder="Selecione o produto..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {inventoryItems
-                    .filter(i => i.active !== false)
-                    .sort((a, b) => (a.product_name || "").localeCompare(b.product_name || ""))
-                    .map(i => (
-                      <SelectItem key={i.id} value={i.id}>
-                        <span className="flex items-center justify-between gap-3 w-full">
-                          <span>{i.product_name}</span>
-                          <span className="text-xs text-ink-2 font-mono-numbers">
-                            estoque {i.quantity} un
-                          </span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              {selectedItem && (
-                <p className="text-[11px] text-ink-2/70">
-                  Custo atual: R$ {parseFloat(selectedItem.cost_price || 0).toFixed(2)} · estoque {selectedItem.quantity} un
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Quantidade + Custo unitário */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="lc-qty" className="text-sm font-medium text-ink">
-                Quantidade
-              </Label>
-              <Input
-                id="lc-qty"
-                type="number"
-                min={0.01}
-                step={0.01}
-                inputMode="decimal"
-                placeholder="0"
-                value={qty}
-                onChange={(e) => setQty(e.target.value)}
-                className="bg-surface-line/50 text-right font-mono-numbers"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lc-unit-cost" className="text-sm font-medium text-ink">
-                Custo unitário (R$)
-              </Label>
-              <Input
-                id="lc-unit-cost"
-                type="number"
-                min={0.01}
-                step={0.01}
-                inputMode="decimal"
-                placeholder="0,00"
-                value={unitCost}
-                onChange={(e) => setUnitCost(e.target.value)}
-                className="bg-surface-line/50 text-right font-mono-numbers"
-              />
-            </div>
-          </div>
-
-          {/* Total + sugestão custo médio */}
-          {totalAmount > 0 && (
-            <div className="rounded-xl bg-surface border border-ink-shadow/5 p-3 space-y-1.5">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-ink-2">Total da compra</span>
-                <span className="font-bold text-ink font-mono-numbers">R$ {totalAmount.toFixed(2)}</span>
-              </div>
-              {sugestaoCustoMedio !== null && selectedItem && (
-                <div className="flex items-center justify-between text-xs pt-1.5 border-t border-ink-shadow/5">
-                  <span className="text-ink-2 flex items-center gap-1">
-                    <MaterialIcon icon="lightbulb" size={12} className="text-brand-gold" />
-                    Novo custo médio do produto
-                  </span>
-                  <span className="font-mono-numbers font-medium text-brand-gold-ink">
-                    R$ {sugestaoCustoMedio.toFixed(2)}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Fornecedor */}
-          <div className="space-y-2">
-            <Label htmlFor="lc-supplier" className="text-sm font-medium text-ink">
-              Fornecedor <span className="text-[11px] text-ink-2/60 font-normal">(opcional)</span>
-            </Label>
-            <Input
-              id="lc-supplier"
-              placeholder="Ex: Mercado X, Distribuidora Y..."
-              value={supplier}
-              onChange={(e) => setSupplier(e.target.value)}
-              className="bg-surface-line/50"
-              autoComplete="off"
-              list="supplier-list"
-            />
-            {recentSuppliers.length > 0 && (
-              <datalist id="supplier-list">
-                {recentSuppliers.map((s) => <option key={s} value={s} />)}
-              </datalist>
+      <div className={ROTULO_CAMPO}>
+        <span id="compra-produto">Produto</span>
+        <Select value={produtoId} onValueChange={setProdutoId}>
+          <SelectTrigger aria-labelledby="compra-produto" className={`${CAMPO} text-left`}>
+            <SelectValue placeholder="Escolha o produto" />
+          </SelectTrigger>
+          <SelectContent>
+            {seus.length > 0 && (
+              <SelectGroup>
+                <SelectLabel className="pl-2 text-xs text-ink-3">Seus produtos</SelectLabel>
+                {seus.map(opcao)}
+              </SelectGroup>
             )}
-          </div>
+            {daFabrica.length > 0 && (
+              <SelectGroup>
+                <SelectLabel className="pl-2 text-xs text-ink-3">Da fábrica</SelectLabel>
+                {daFabrica.map(opcao)}
+              </SelectGroup>
+            )}
+          </SelectContent>
+        </Select>
+        {linkEstoque && !produto && (
+          <span className="text-xs font-normal text-ink-3">
+            Não está na lista? <Link to="/Gestao?tab=estoque" className={`${LINK_ACAO} !min-h-0 !text-xs`}>Cadastre no Estoque</Link>
+          </span>
+        )}
+      </div>
 
-          {/* Descrição opcional */}
-          <div className="space-y-2">
-            <Label htmlFor="lc-description" className="text-sm font-medium text-ink">
-              Descrição <span className="text-[11px] text-ink-2/60 font-normal">(opcional)</span>
-            </Label>
-            <Input
-              id="lc-description"
-              placeholder="Ex: Reposição emergencial Sábado..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="bg-surface-line/50"
-              autoComplete="off"
-            />
-          </div>
+      <div className={PAR_DE_CAMPOS}>
+        <label className={ROTULO_CAMPO}>
+          Quantidade
+          <Input ref={quantidadeRef} value={quantidade} onChange={(e) => setQuantidade(soNumero(e.target.value))}
+            onFocus={selecionaTudo} inputMode="decimal" placeholder="0" autoComplete="off" className={`${CAMPO} tabular-nums`} />
+        </label>
+        <label className={ROTULO_CAMPO}>
+          Custo de cada (R$)
+          <Input ref={custoRef} value={custo} onChange={(e) => setCusto(soNumero(e.target.value))}
+            onFocus={selecionaTudo} inputMode="decimal" placeholder="0,00" autoComplete="off" className={`${CAMPO} tabular-nums`} />
+        </label>
+      </div>
 
-          {/* Data */}
-          <div className="space-y-2">
-            <Label htmlFor="lc-date" className="text-sm font-medium text-ink">Data</Label>
-            <Input
-              id="lc-date"
-              type="date"
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-              className="bg-surface-line/50"
-              max={format(new Date(), "yyyy-MM-dd")}
-            />
-          </div>
+      {total > 0 && (
+        <div className="rounded-xl bg-surface-2 px-3 py-2.5 text-sm text-ink-2">
+          <p className="flex items-baseline justify-between gap-3">
+            Total da compra <strong className="font-plus-jakarta tabular-nums text-ink">{formatBRL(total)}</strong>
+          </p>
+          {medio !== null && (
+            <p className="mt-1 flex items-baseline justify-between gap-3 text-xs text-ink-3">
+              Custo médio, com os {numero(tinha)} que você já tem <span className="tabular-nums">{formatBRL(medio)}</span>
+            </p>
+          )}
+        </div>
+      )}
 
-          <div className="flex gap-3 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
-              className="flex-1"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex-1 bg-brand hover:bg-brand-dark text-white"
-            >
-              {isSubmitting ? (
-                <>
-                  <MaterialIcon icon="progress_activity" size={16} className="animate-spin mr-2" />
-                  Lançando...
-                </>
-              ) : (
-                "Lançar compra"
-              )}
-            </Button>
-          </div>
-        </form>
-      </SheetContent>
-    </Sheet>
+      <div className={PAR_DE_CAMPOS}>
+        <label className={ROTULO_CAMPO}>
+          Fornecedor
+          <Input value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} maxLength={120}
+            placeholder="Opcional" autoComplete="off" list="compra-fornecedores" className={CAMPO} />
+        </label>
+        {recentSuppliers.length > 0 && (
+          <datalist id="compra-fornecedores">
+            {recentSuppliers.map((s) => <option key={s} value={s} />)}
+          </datalist>
+        )}
+        <label className={ROTULO_CAMPO}>
+          Data
+          <Input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} className={`${CAMPO} pr-2`} />
+        </label>
+      </div>
+
+      <div className={RODAPE_FORM}>
+        <button type="button" onClick={() => salvar(true)} disabled={salvando} className={`${BTN_SECUNDARIO} h-12 flex-auto whitespace-nowrap !px-3`}>
+          Salvar e lançar outro
+        </button>
+        <button type="submit" disabled={salvando} className={`${BTN_PRIMARIO} h-12 flex-1`}>
+          {salvando ? "Salvando..." : "Salvar"}
+        </button>
+      </div>
+    </form>
   );
 }

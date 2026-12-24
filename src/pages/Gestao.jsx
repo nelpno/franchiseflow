@@ -20,12 +20,13 @@ const TabResultado = lazy(() => import("@/components/minha-loja/TabResultado"));
 import { listarFranquias } from "@/lib/franchisesCache";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
-import { H1, PAGINA, SUBTITULO } from "@/components/shared/adminUi";
+import PageHeader, { AcaoPrincipal } from "@/components/shared/PageHeader";
 
 // S25 (chave ui_v2): um cabeçalho só. "Gestão" no menu = Resultado; "Estoque" no menu = abas
 // Estoque e Reposição. Mesmas rotas de sempre (/Gestao?tab=resultado|estoque|reposicao).
+// Resultado: a ação da tela é registrar gasto e fica ao lado do título (24/12/2026; antes, 4 telas abaixo).
 const CABECALHO_V2 = {
-  resultado: { titulo: "Resultado", subtitulo: "Quanto entrou, quanto saiu e quanto sobrou no mês." },
+  resultado: { titulo: "Resultado" },
   estoque: { titulo: "Estoque", subtitulo: "O que você tem, quanto vende e o que pedir." },
   reposicao: { titulo: "Estoque", subtitulo: "O que você tem, quanto vende e o que pedir." },
 };
@@ -56,6 +57,7 @@ export default function Gestao() {
   // fase 2: estoque/itens/contatos so carregam depois de saber qual unidade e
   const [loadingUnidade, setLoadingUnidade] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [abrirGasto, setAbrirGasto] = useState(0); // cada toque em "Registrar gasto" soma 1
   const mountedRef = useRef(true);
   const abortControllerRef = useRef(null);
   const franchiseIdRef = useRef(null); // o polling le daqui, nao do render atual
@@ -267,12 +269,16 @@ export default function Gestao() {
 
   return (
     <div className="bg-surface">
-      <div className={uiV2 ? `${PAGINA} pb-24 md:pb-6` : "p-4 md:p-8 space-y-6"}>
+      <div className={uiV2 ? "mx-auto max-w-6xl space-y-3 px-4 pb-6 pt-4 sm:px-6 md:space-y-4 md:pt-6 lg:px-8" : "p-4 md:p-8 space-y-6"}>
         {uiV2 ? (
-          <header>
-            <h1 className={H1}>{cabecalhoV2.titulo}</h1>
-            <p className={SUBTITULO}>{cabecalhoV2.subtitulo}</p>
-          </header>
+          <PageHeader
+            titulo={cabecalhoV2.titulo}
+            subtitulo={cabecalhoV2.subtitulo}
+            acaoNaLinha={activeTab === "resultado"}
+            acao={activeTab === "resultado" && (
+              <AcaoPrincipal icone="add" rotulo="Registrar gasto" onClick={() => setAbrirGasto((n) => n + 1)} sempreComTexto />
+            )}
+          />
         ) : (
         <div className="flex items-center gap-3">
           <div className="p-2 bg-brand-gold-ink/10 rounded-xl">
@@ -323,13 +329,14 @@ export default function Gestao() {
           </TabsList>
           )}
 
-          <TabsContent value="resultado" className="mt-4">
+          <TabsContent value="resultado" className={uiV2 ? "mt-0" : "mt-4"}>
             <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
               <TabResultado
                 franchiseId={franchiseId}
                 currentUser={currentUser}
                 contacts={franchiseContacts}
                 nomeUnidade={nomeDaUnidade(primaryFranchise)}
+                abrirGasto={abrirGasto}
               />
             </Suspense>
           </TabsContent>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { BTN_PRIMARIO, BTN_SECUNDARIO } from "@/components/shared/adminUi";
+import { CAMPO, ROTULO_CAMPO } from "@/components/minha-loja/lancamentoUi";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { format, differenceInDays, subDays } from "date-fns";
 import { parseDateOnly } from "@/lib/dateOnly";
@@ -78,60 +80,53 @@ export default function CustomDateRangeSheet({ open, onOpenChange, currentRange,
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:rounded-t-2xl sm:bottom-8 sm:rounded-2xl"
+        className="max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl p-4 sm:bottom-8 sm:left-1/2 sm:right-auto sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:rounded-2xl sm:p-6"
       >
-        <SheetHeader className="mb-4">
-          <SheetTitle className="text-lg font-semibold flex items-center gap-2">
-            <MaterialIcon icon="event" className="text-brand" />
-            Período personalizado
-          </SheetTitle>
-          <SheetDescription className="text-sm text-gray-600">
+        <SheetHeader className="mb-4 pr-10 text-left">
+          <SheetTitle className="font-plus-jakarta text-lg font-semibold">Escolha as datas</SheetTitle>
+          <SheetDescription className="text-sm text-ink-2">
             {descricao || (maxDays ? `Escolha o intervalo (máximo ${maxDays} dias).` : "Escolha o intervalo.")}
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-ink-2">Início</span>
-              <input
+            <label className={ROTULO_CAMPO}>
+              De
+              <Input
                 type="date"
                 value={startStr}
                 onChange={(e) => setStartStr(e.target.value)}
                 min={minStartStr}
                 max={todayStr}
-                className="border border-ink-shadow/15 rounded-lg px-3 py-2 text-sm font-mono-numbers tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/30"
+                className={`${CAMPO} pr-2`}
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-ink-2">Fim</span>
-              <input
+            <label className={ROTULO_CAMPO}>
+              Até
+              <Input
                 type="date"
                 value={endStr}
                 onChange={(e) => setEndStr(e.target.value)}
                 min={startStr || minStartStr}
                 max={todayStr}
-                className="border border-ink-shadow/15 rounded-lg px-3 py-2 text-sm font-mono-numbers tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/30"
+                className={`${CAMPO} pr-2`}
               />
             </label>
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-              <MaterialIcon icon="error" style={{ fontSize: 18 }} />
-              <span>{error}</span>
-            </div>
+            <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-soft px-3 py-2.5 text-sm text-brand-dark">
+              <MaterialIcon icon="error" size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+              {error}
+            </p>
           )}
 
-          <div className="flex gap-2 pt-2">
-            <Button onClick={handleApply} className="flex-1 bg-brand hover:bg-brand text-white min-h-[44px]">
-              Aplicar
-            </Button>
+          <div className="flex gap-2">
             {hasRange && (
-              <Button onClick={handleClear} variant="outline" className="min-h-[44px]">
-                Limpar
-              </Button>
+              <button type="button" onClick={handleClear} className={`${BTN_SECUNDARIO} h-12`}>Limpar</button>
             )}
+            <button type="button" onClick={handleApply} className={`${BTN_PRIMARIO} h-12 flex-1`}>Aplicar</button>
           </div>
         </div>
       </SheetContent>

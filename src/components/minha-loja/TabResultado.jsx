@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -73,9 +74,14 @@ import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
 import ResultadoV2 from "@/components/minha-loja/resultado/ResultadoV2";
 import CustomDateRangeSheet from "@/components/dashboard/CustomDateRangeSheet";
+import { JANELA_FORM, focoAoAbrir } from "@/components/minha-loja/lancamentoUi";
+import { BTN_PRIMARIO, BTN_SECUNDARIO } from "@/components/shared/adminUi";
 import { parseDateOnly } from "@/lib/dateOnly";
 
 import { registrarEvento } from "@/lib/telemetria";
+const COLUNAS_ESTOQUE = "id, product_name, quantity, cost_price, sale_price, min_stock, active, created_by_franchisee";
+const COLUNAS_HISTORICO = "id, action, details, created_at, user_name, entity_type";
+
 // --------------------------------------------------------------- helpers
 // formatBRL vem de @/lib/formatters. formatBRLCompact AQUI é formatBRLCompactResultado (S8-P3,
 // 28/09/2026) — a versão que preserva o número exato de sempre nesta tela (2 casas entre
@@ -812,7 +818,8 @@ function mesInicial(initialMonth) {
   return Number.isNaN(d.getTime()) ? new Date() : d;
 }
 
-export default function TabResultado({ franchiseId, currentUser, contacts = [], hideFranchiseeLinks = false, initialMonth = null, nomeUnidade = "" }) {
+// `abrirGasto`: contador do botão "Registrar gasto" do cabeçalho (Gestão); cada toque soma 1 e abre o formulário.
+export default function TabResultado({ franchiseId, currentUser, contacts = [], hideFranchiseeLinks = false, initialMonth = null, nomeUnidade = "", abrirGasto = 0 }) {
   const navigate = useNavigate();
   const [selectedMonth, setSelectedMonth] = useState(() => mesInicial(initialMonth));
   // Período da tela nova (13/10/2026, pedido do Alex): { modo: "mes" } | { modo: "total" } |
@@ -831,6 +838,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+  const excluindoRef = useRef(false);
   const [showAuditLogs, setShowAuditLogs] = useState(false);
   const [lancarCompraOpen, setLancarCompraOpen] = useState(false);
   const [gerandoRelatorio, setGerandoRelatorio] = useState(false);
@@ -911,10 +919,9 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           { franchise_id: franchiseId },
           null,
           null,
-          { columns: 'id, product_name, quantity, cost_price, sale_price, min_stock, active', fetchAll: true }
+          { columns: COLUNAS_ESTOQUE, fetchAll: true }
         ),
-        AuditLog.filter({ franchise_id: franchiseId }, "-created_at", 20,
-          { columns: 'id, action, details, created_at, user_name, entity_type' }),
+        AuditLog.filter({ franchise_id: franchiseId }, "-created_at", 20, { columns: COLUNAS_HISTORICO }),
       ]);
 
       const get = (r) => r.status === "fulfilled" ? r.value : [];
@@ -974,6 +981,36 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   // (loadData decide sozinho se precisa buscar de novo, olhando loadedRangeRef; a identidade
   // do callback já muda exatamente nesses dois casos, por causa do useCallback acima).
   useEffect(() => { loadData(); }, [loadData]);
+
+  // Salvou ou apagou um gasto: relê só os gastos e o histórico, com a tela parada no lugar. Antes a tela
+  // inteira virava esqueleto e rebuscava 13 meses de venda a cada gasto (68% são lançados em sequência).
+  const naTelaRef = useRef({});
+  naTelaRef.current = { franchiseId, janela: janelaNaTela };
+  const recargaRef = useRef(0);
+  const recarregarGastos = async ({ estoque = false } = {}) => {
+    const janela = janelaNaTela;
+    if (!janela) { loadData({ force: true }); return; }
+    const vez = ++recargaRef.current;
+    const aindaVale = () => naTelaRef.current.franchiseId === franchiseId && naTelaRef.current.janela === janela && recargaRef.current === vez;
+    try {
+      const [gastos, historico, itens] = await Promise.all([
+        Expense.filter({ franchise_id: franchiseId }, null, null, {
+          fetchAll: true,
+          gte: { expense_date: janela.start },
+          lte: { expense_date: janela.end },
+        }),
+        AuditLog.filter({ franchise_id: franchiseId }, "-created_at", 20, { columns: COLUNAS_HISTORICO }).catch(() => null),
+        estoque ? InventoryItem.filter({ franchise_id: franchiseId }, null, null, { columns: COLUNAS_ESTOQUE, fetchAll: true }).catch(() => null) : null,
+      ]);
+      if (!aindaVale()) return;
+      setExpenses(gastos);
+      if (historico) setAuditLogs(historico);
+      if (itens) setInventoryItems(itens);
+    } catch (e) {
+      console.warn("Recarga dos gastos falhou:", e);
+      if (aindaVale()) loadData({ force: true });
+    }
+  };
 
   const buscarPedidos = useCallback(
     (signal) => PurchaseOrder.filter({ franchise_id: franchiseId }, null, null, {
@@ -1237,23 +1274,57 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   };
   const handleLancarDespesa = () => { setEditingExpense(null); setExpenseDialogOpen(true); };
   const handleEditExpense = (exp) => { setEditingExpense(exp); setExpenseDialogOpen(true); };
-  const handleExpenseSaved = () => { setExpenseDialogOpen(false); setEditingExpense(null); loadData({ force: true }); setPedidosVersao((v) => v + 1); };
+  // "Salvar e lançar outro" mantém a janela aberta; a tela atrás já se atualiza.
+  const handleExpenseSaved = ({ continuar = false } = {}) => {
+    if (!continuar) setExpenseDialogOpen(false);
+    recarregarGastos();
+    setPedidosVersao((v) => v + 1);
+  };
+  const handleExcluirDoForm = (exp) => { setExpenseDialogOpen(false); setDeleteConfirmId(exp.id); };
   const handleDeleteExpense = async (id) => {
+    if (excluindoRef.current) return;
+    excluindoRef.current = true;
+    const gasto = expenses.find((e) => e.id === id);
     try {
       await Expense.delete(id);
-      toast.success("Despesa excluída!");
+      // Fica no "Histórico de ações": antes o gasto sumia sem deixar rastro.
+      try {
+        await AuditLog.create({
+          user_id: currentUser?.id || null,
+          user_name: currentUser?.full_name || currentUser?.email || "Desconhecido",
+          franchise_id: franchiseId,
+          action: "delete",
+          entity_type: "expense",
+          entity_id: id,
+          details: gasto ? { description: gasto.description, amount: gasto.amount, expense_date: gasto.expense_date, category: gasto.category, supplier: gasto.supplier } : {},
+        });
+      } catch (auditErr) {
+        console.warn("Audit log failed:", auditErr);
+      }
+      toast.success("Gasto excluído!");
       setDeleteConfirmId(null);
-      loadData({ force: true });
+      recarregarGastos();
+      setPedidosVersao((v) => v + 1);
     } catch (e) {
       console.error(e);
-      toast.error("Erro ao excluir despesa.");
+      toast.error(safeErrorMessage(e, "Não foi possível excluir o gasto. Tente de novo."));
+    } finally {
+      excluindoRef.current = false;
     }
   };
+  const abrirGastoVisto = useRef(abrirGasto);
+  useEffect(() => {
+    if (abrirGasto === abrirGastoVisto.current) return;
+    abrirGastoVisto.current = abrirGasto;
+    setEditingExpense(null);
+    setExpenseDialogOpen(true);
+  }, [abrirGasto]);
   // No admin (FinanceiroPorUnidade), /Gestao e /Vendas redirecionam pro Dashboard — não são
   // dele. hideFranchiseeLinks tira os dois links; o resto da tela é igual à do franqueado.
   const handleClickEstoque = hideFranchiseeLinks ? null : () => navigate("/Gestao?tab=estoque");
   const handleLancarCompra = () => setLancarCompraOpen(true);
   const handleVerVendas = hideFranchiseeLinks ? null : () => navigate("/Vendas");
+  const handleNovaVenda = hideFranchiseeLinks ? null : () => navigate("/Vendas?action=nova-venda");
 
   // Relatório do mês em PDF: os mesmos dados que a tela já carregou (nenhuma consulta nova
   // de venda/despesa) + o retorno do anúncio, buscado só no clique — 1 chamada leve por mês.
@@ -1341,24 +1412,26 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   const resumoPeriodoExport = useMemo(() => (modeloPeriodo ? buildResumoExportRows(modeloPeriodo.mes) : []), [modeloPeriodo]);
 
   const hasData = monthSales.length > 0 || monthExpenses.length > 0;
+  const gastoAExcluir = deleteConfirmId ? expenses.find((e) => e.id === deleteConfirmId) : null;
 
   // Diálogos (gasto, compra fora da fábrica, excluir) — os mesmos nas duas telas.
   const dialogos = (
     <>
     {/* Expense form dialog */}
     <Dialog open={expenseDialogOpen} onOpenChange={setExpenseDialogOpen}>
-      <DialogContent onInteractOutside={(e) => e.preventDefault()} className="w-[calc(100vw-1rem)] sm:w-full sm:max-w-md p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle className="font-plus-jakarta">
-            {editingExpense ? (uiV2 ? "Editar gasto" : "Editar despesa") : (uiV2 ? "Registrar gasto" : "Lançar despesa")}
-          </DialogTitle>
+      <DialogContent onInteractOutside={(e) => e.preventDefault()} onOpenAutoFocus={focoAoAbrir} className={JANELA_FORM}>
+        <DialogHeader className="pr-10 text-left">
+          <DialogTitle className="font-plus-jakarta">{editingExpense ? "Editar gasto" : "Registrar gasto"}</DialogTitle>
         </DialogHeader>
         <ExpenseForm
+          key={editingExpense?.id || "novo"}
           expense={editingExpense}
           franchiseId={franchiseId}
           currentUser={currentUser}
+          gastos={expenses}
           onSave={handleExpenseSaved}
-          onCancel={() => setExpenseDialogOpen(false)}
+          onExcluir={handleExcluirDoForm}
+          onCompra={() => { setExpenseDialogOpen(false); setLancarCompraOpen(true); }}
         />
       </DialogContent>
     </Dialog>
@@ -1370,21 +1443,23 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
       franchiseId={franchiseId}
       inventoryItems={inventoryItems}
       recentSuppliers={recentSuppliers}
-      onSaved={() => loadData({ force: true })}
+      linkEstoque={!hideFranchiseeLinks}
+      onSaved={() => recarregarGastos({ estoque: true })}
     />
 
     {/* Delete confirmation */}
     <Dialog open={!!deleteConfirmId} onOpenChange={() => setDeleteConfirmId(null)}>
       <DialogContent className="w-[calc(100vw-1rem)] sm:w-full sm:max-w-sm p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle className="font-plus-jakarta">Excluir despesa?</DialogTitle>
+        <DialogHeader className="pr-10 text-left">
+          <DialogTitle className="font-plus-jakarta">Excluir este gasto?</DialogTitle>
+          <DialogDescription className="!mt-2 text-sm text-ink-2">
+            {gastoAExcluir ? `${gastoAExcluir.description}, ${formatBRL(gastoAExcluir.amount)}. ` : ""}Não dá para desfazer.
+            {gastoAExcluir?.source === "external_purchase" && " O estoque não volta sozinho: acerte a quantidade em Estoque."}
+          </DialogDescription>
         </DialogHeader>
-        <p className="text-sm text-ink-2">Esta ação não pode ser desfeita.</p>
-        <div className="flex gap-3 mt-4">
-          <Button variant="outline" className="flex-1" onClick={() => setDeleteConfirmId(null)}>Cancelar</Button>
-          <Button className="flex-1 bg-brand hover:bg-brand-dark text-white" onClick={() => handleDeleteExpense(deleteConfirmId)}>
-            Excluir
-          </Button>
+        <div className="mt-2 flex gap-3">
+          <button type="button" className={`${BTN_SECUNDARIO} h-11 flex-1`} onClick={() => setDeleteConfirmId(null)}>Cancelar</button>
+          <button type="button" className={`${BTN_PRIMARIO} h-11 flex-1`} onClick={() => handleDeleteExpense(deleteConfirmId)}>Excluir</button>
         </div>
       </DialogContent>
     </Dialog>
@@ -1404,7 +1479,8 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
     </div>
   );
 
-  if (loading) return esqueleto;
+  // O formulário aberto continua aberto enquanto a tela carrega atrás (mesma posição na árvore da tela nova).
+  if (loading) return <>{esqueleto}{dialogos}</>;
 
   if (erroDeCarga) {
     const erro = (
@@ -1445,7 +1521,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
 
   // Trocou de modo ou de mês e a carga ainda não começou (o efeito roda depois deste render):
   // os dados na memória não cobrem o período, então nada de quadro com número parcial.
-  if (janelaPendente) return esqueleto;
+  if (janelaPendente) return <>{esqueleto}{dialogos}</>;
 
   const folhaDatas = (
     <CustomDateRangeSheet
@@ -1456,7 +1532,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
       onClear={() => setPeriodo({ modo: MODO_MES })}
       maxDays={null}
       minDate={INICIO_SEM_LIMITE}
-      descricao="De tal a tal data. A data final vai até hoje."
+      descricao="O Resultado passa a somar só esses dias."
     />
   );
 
@@ -1479,8 +1555,9 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
         <ResultadoV2
           modelo={modeloPeriodo}
           hasData={modeloPeriodo.temDado}
+          mes={selectedMonth}
           monthLabel={modeloPeriodo.periodo.rotulo}
-          isCurrentMonth
+          isCurrentMonth={isCurrentMonth}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
           onBaixarRelatorio={null}
@@ -1490,9 +1567,8 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           onClickEstoque={handleClickEstoque}
           despesas={periodoDespesasOrdenadas}
           onEditarDespesa={handleEditExpense}
-          onExcluirDespesa={setDeleteConfirmId}
           onRegistrarGasto={handleLancarDespesa}
-          onLancarCompra={handleLancarCompra}
+          onNovaVenda={handleNovaVenda}
           exportDespesas={{
             data: periodoExportDespesas,
             columns: EXPENSES_EXPORT_COLUMNS,
@@ -1519,7 +1595,6 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           mostrarDicaClientes={!hideFranchiseeLinks}
           pedidosNaoConferidos={false}
           onEscolherModo={handleEscolherModo}
-          onAbrirPersonalizado={() => setDatasAbertas(true)}
           onIrParaMes={handleIrParaMes}
           dono={dono}
           nomeUnidade={nomeUnidade}
@@ -1536,6 +1611,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
         <ResultadoV2
           modelo={modeloV2}
           hasData={hasData}
+          mes={selectedMonth}
           monthLabel={monthLabel}
           isCurrentMonth={isCurrentMonth}
           onPrevMonth={handlePrevMonth}
@@ -1547,9 +1623,8 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           onClickEstoque={handleClickEstoque}
           despesas={monthExpensesSorted}
           onEditarDespesa={handleEditExpense}
-          onExcluirDespesa={setDeleteConfirmId}
           onRegistrarGasto={handleLancarDespesa}
-          onLancarCompra={handleLancarCompra}
+          onNovaVenda={handleNovaVenda}
           exportDespesas={{
             data: expensesExportData,
             columns: EXPENSES_EXPORT_COLUMNS,

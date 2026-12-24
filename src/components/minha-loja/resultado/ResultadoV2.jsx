@@ -2,28 +2,36 @@
 // Com a chave desligada o TabResultado renderiza a tela de sempre e este arquivo nem roda.
 // Os números vêm prontos de montarResultadoMes (src/lib/monthlyReport.js) — o MESMO modelo
 // do PDF. Contrato do dinheiro: docs/claude/sobrou-no-mes.md (caixa puro, "a receber" entra).
+// 24/12/2026 (revisão com o uso real): uma linha só para mês, período e baixar (como em Vendas); a conta e os
+// gastos na mesma coluna, os produtos na outra; linha de gasto e de dinheiro do dono abre ao toque.
 import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import AvisoLinha from "@/components/shared/AvisoLinha";
 import ExportButtons from "@/components/shared/ExportButtons";
+import MaisAcoesMenu from "@/components/shared/MaisAcoesMenu";
+import { useExportar } from "@/components/shared/useExportar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatBRL, formatBRLCompactResultado } from "@/lib/formatters";
+import { formatBRL, nomeProduto } from "@/lib/formatters";
 import { getCategoryMeta, ehEstoqueInicial } from "@/lib/expenseCategories";
 import { textoComparacaoSobrou, blocosDoResultado, fraseDeCada100, chaveDoGrupoDeGasto } from "@/lib/resultadoTela";
 import { buildProductsExportRows, productsExportColumns, produtosComPercentual } from "@/lib/productsExport";
 import { nomeArquivo } from "@/lib/exportSheet";
 import { limitesDoMes, validarPeriodo, rotuloPeriodo } from "@/lib/periodoProdutos";
-import { CARTAO, H2, TOM_ATENCAO, BTN_SECUNDARIO, BTN_PRIMARIO } from "@/components/shared/adminUi";
+import { CARTAO, H2, H3_CARTAO, LISTA, BTN_SECUNDARIO, BTN_PRIMARIO, LINK_ACAO } from "@/components/shared/adminUi";
 import DinheiroDoDono from "@/components/minha-loja/resultado/DinheiroDoDono";
 import { registrarEvento } from "@/lib/telemetria";
 
 const LBL = "text-xs font-bold uppercase tracking-wide text-ink-3";
 const CAP = "text-xs text-ink-3";
 const VAL = "font-plus-jakarta font-bold tabular-nums text-ink";
-const LISTA = "divide-y divide-surface-line rounded-2xl border border-surface-line bg-white";
+const LINHAS = `${LISTA} divide-y divide-surface-line`;
 const LINHA = "flex items-center gap-3 px-4 py-3";
+// Linha que abre ao toque (gasto, "ver todos").
+const LINHA_TOQUE = "flex w-full touch-manipulation items-center gap-3 px-4 text-left transition-colors active:bg-surface md:hover:bg-surface";
 
 // "neste mês" × "neste período" (Desde o início / Personalizado).
 const noRecorte = (modelo) => (modelo.periodo ? "neste período" : "neste mês");
@@ -36,110 +44,111 @@ function Barra({ pct, cor }) {
   );
 }
 
-
-// --------------------------------------------------------------- escolha do período
-// Pedido do Alex (13/10/2026): "período total ou de tal a tal data", como no dashboard antigo.
-const MODOS = [
-  { modo: "mes", rotulo: "Mês" },
-  { modo: "total", rotulo: "Desde o início" },
-  { modo: "personalizado", rotulo: "Personalizado" },
-];
-
-function EscolhaPeriodo({ modo, onEscolherModo }) {
+// --------------------------------------------------------------- mês, período e baixar
+// Período total ou de data a data: pedido do Alex (13/10/2026). Em 24/12/2026 virou uma caixa só, igual à de
+// Vendas: antes eram duas fileiras no celular e, no computador, as setas ficavam a 1.000 px uma da outra.
+function BarraDoPeriodo({ modo, mes, isCurrentMonth, onPrevMonth, onNextMonth, onEscolherModo, baixar }) {
+  const noMes = modo === "mes";
+  const tom = (ativo) => (ativo ? "bg-brand-soft font-semibold text-brand-dark" : "font-medium text-ink-2 md:hover:bg-surface");
+  // Fora do mês, a seta volta para o mês e já anda.
+  const andar = (fn) => () => { if (!noMes) onEscolherModo?.("mes"); fn(); };
+  const seta = "flex w-10 shrink-0 items-center justify-center rounded-[9px] transition-opacity active:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30 md:hover:bg-black/5";
+  const opcao = "shrink-0 touch-manipulation whitespace-nowrap rounded-[9px] px-3 text-sm transition-colors lg:px-4";
   return (
-    <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="group" aria-label="Período">
-      {MODOS.map((m) => {
-        const ativo = m.modo === modo;
-        return (
-          <button
-            key={m.modo}
-            type="button"
-            onClick={() => onEscolherModo(m.modo)}
-            aria-pressed={ativo}
-            className={`min-h-[44px] rounded-lg px-1.5 text-sm leading-tight ${ativo ? "bg-white font-semibold text-ink shadow-sm" : "font-medium text-ink-2 hover:text-ink"}`}
-          >
-            {m.rotulo}
+    <div className="flex items-center gap-2 md:justify-between">
+      <div role="group" aria-label="Período" className="flex h-12 min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto rounded-xl border border-surface-line bg-white p-[3px] [scrollbar-width:none] md:h-11 md:flex-none">
+        <div className={`flex flex-1 items-stretch rounded-[9px] transition-colors md:flex-none ${tom(noMes)}`}>
+          <button type="button" onClick={andar(onPrevMonth)} aria-label="Mês anterior" title="Mês anterior" className={seta}>
+            <MaterialIcon icon="chevron_left" size={20} aria-hidden="true" />
           </button>
-        );
-      })}
+          <button type="button" onClick={() => onEscolherModo?.("mes")} aria-pressed={noMes}
+            className="flex-1 whitespace-nowrap px-1 text-center text-sm font-semibold tabular-nums md:min-w-[118px] lg:min-w-[128px]">
+            <span className="md:hidden">{format(mes, "MMM/yy", { locale: ptBR }).replace(".", "")}</span>
+            <span className="hidden first-letter:uppercase md:inline-block">{format(mes, "MMMM yyyy", { locale: ptBR })}</span>
+          </button>
+          <button type="button" onClick={andar(onNextMonth)} disabled={isCurrentMonth} aria-label="Próximo mês" title="Próximo mês" className={seta}>
+            <MaterialIcon icon="chevron_right" size={20} aria-hidden="true" />
+          </button>
+        </div>
+        {onEscolherModo && (
+          <>
+            <button type="button" onClick={() => onEscolherModo("total")} aria-pressed={modo === "total"} aria-label="Desde o início" title="Desde o início" className={`${opcao} ${tom(modo === "total")}`}>
+              Tudo
+            </button>
+            <button type="button" onClick={() => onEscolherModo("personalizado")} aria-pressed={modo === "personalizado"} aria-label="Escolher as datas" title="De tal a tal data" className={`${opcao} ${tom(modo === "personalizado")}`}>
+              Datas
+            </button>
+          </>
+        )}
+      </div>
+      {baixar}
     </div>
   );
 }
 
+// Tudo o que se baixa desta tela, num botão só (antes: relatório no alto, gastos no meio, vendas no fim).
+function Baixar({ onRelatorio, gerandoRelatorio, vendas, gastos, emPeriodo }) {
+  const v = useExportar(vendas || {});
+  const g = useExportar(gastos || {});
+  const temVendas = (vendas?.count || 0) > 0;
+  const temGastos = (gastos?.data?.length || 0) > 0;
+  return (
+    <MaisAcoesMenu
+      rotulo="Baixar"
+      icone="download"
+      comTextoNoPC
+      ocupado={gerandoRelatorio || v.ocupado || g.ocupado}
+      actions={[
+        onRelatorio && { label: "Relatório do mês (PDF)", icon: "picture_as_pdf", detalhe: "A conta, os mais vendidos e o anúncio", onClick: onRelatorio },
+        (temVendas || temGastos) && { label: `Planilha do ${emPeriodo ? "período" : "mês"} (Excel)`, icon: "download", detalhe: "Resumo, vendas e gastos", onClick: v.excel },
+        temVendas && { label: "Vendas (PDF)", icon: "picture_as_pdf", onClick: v.pdf },
+        temGastos && { label: "Gastos (PDF)", icon: "picture_as_pdf", onClick: g.pdf },
+      ]}
+    />
+  );
+}
+
 // --------------------------------------------------------------- topo: Sobrou, Entrou × Saiu
-function Topo({ modelo, monthLabel, isCurrentMonth, onPrevMonth, onNextMonth, onBaixarRelatorio, gerandoRelatorio, onEscolherModo, onAbrirPersonalizado }) {
+function Topo({ modelo }) {
   const { sobrou, entrou, saiu, nomeMes, comparacao, diaCorte, periodo, estoqueInicial } = modelo;
   const maior = Math.max(entrou, saiu, 1);
   const positivo = sobrou >= 0;
-  const modo = periodo?.modo || "mes";
+  const linhas = [
+    { rotulo: "Entrou", valor: entrou, cor: "bg-ok" },
+    { rotulo: "Saiu", valor: saiu, cor: "bg-brand" },
+  ];
   return (
     <section className={`${CARTAO} space-y-4`} aria-label={periodo ? "Sobrou no período" : "Sobrou no mês"}>
-      {onEscolherModo && <EscolhaPeriodo modo={modo} onEscolherModo={onEscolherModo} />}
-
-      {!periodo ? (
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={onPrevMonth} aria-label="Mês anterior" title="Mês anterior"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-2 hover:bg-surface">
-            <MaterialIcon icon="chevron_left" size={22} aria-hidden="true" />
-          </button>
-          <h2 className="font-plus-jakarta text-base font-bold capitalize text-ink" aria-live="polite">{monthLabel}</h2>
-          <button type="button" onClick={onNextMonth} disabled={isCurrentMonth} aria-label="Próximo mês" title="Próximo mês"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-2 hover:bg-surface disabled:opacity-40">
-            <MaterialIcon icon="chevron_right" size={22} aria-hidden="true" />
-          </button>
-        </div>
-      ) : (
-        <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
-          <h2 className="font-plus-jakarta text-base font-bold text-ink" aria-live="polite">{periodo.rotulo}</h2>
-          {modo === "personalizado" && onAbrirPersonalizado && (
-            <button type="button" onClick={onAbrirPersonalizado}
-              className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-brand-dark hover:bg-surface">
-              <MaterialIcon icon="event" size={18} aria-hidden="true" />
-              Trocar datas
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-center lg:gap-10">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-center lg:gap-10">
         <div className="flex flex-col gap-1">
-          <span className={LBL}>{periodo ? "Sobrou no período" : `Sobrou em ${nomeMes}`}</span>
+          <span className={LBL} aria-live="polite">{positivo ? "Sobrou" : "Faltou"} {periodo ? `· ${periodo.rotulo}` : `em ${nomeMes}`}</span>
           <span className={`font-plus-jakarta text-4xl font-extrabold tabular-nums leading-tight lg:text-5xl ${positivo ? "text-ok-ink" : "text-err"}`}>
-            {formatBRL(sobrou)}
+            {formatBRL(Math.abs(sobrou))}
           </span>
-          {comparacao && <span className="text-sm text-ink-2">{textoComparacaoSobrou(comparacao, diaCorte)}</span>}
+          {comparacao && <span className="text-sm text-ink-2">{textoComparacaoSobrou(comparacao, diaCorte, sobrou)}</span>}
         </div>
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3">
-            <span className="text-sm text-ink-2">Entrou</span>
-            <Barra pct={(entrou / maior) * 100} cor="bg-ok" />
-            <span className={`${VAL} text-sm`}>{formatBRL(entrou)}</span>
+        <div className="space-y-3">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+            {linhas.map((l) => (
+              <React.Fragment key={l.rotulo}>
+                <span className="text-sm text-ink-2">{l.rotulo}</span>
+                <Barra pct={(l.valor / maior) * 100} cor={l.cor} />
+                <span className={`${VAL} text-right text-sm`}>{formatBRL(l.valor)}</span>
+              </React.Fragment>
+            ))}
           </div>
-          <div className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3">
-            <span className="text-sm text-ink-2">Saiu</span>
-            <Barra pct={(saiu / maior) * 100} cor="bg-brand" />
-            <span className={`${VAL} text-sm`}>{formatBRL(saiu)}</span>
-          </div>
-          <span className="text-sm text-ink-2">{fraseDeCada100({ entrou, sobrou }) || `O que entrou menos o que saiu ${periodo ? "no período" : "no mês"}.`}</span>
+          <p className="text-sm text-ink-2">{fraseDeCada100({ entrou, sobrou }) || `O que entrou menos o que saiu ${periodo ? "no período" : "no mês"}.`}</p>
         </div>
       </div>
 
       {estoqueInicial > 0 && (
-        <p className="flex items-start gap-2 rounded-xl bg-surface px-3 py-2.5 text-sm text-ink-2" role="note">
+        <p className="flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-sm text-ink-2" role="note">
           <MaterialIcon icon="storefront" size={18} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
           <span className="min-w-0">
             <strong className="font-semibold text-ink">Estoque inicial: {formatBRL(estoqueInicial)}</strong> (pedido de abertura, com o frete).
             Foi pago com o investimento inicial, então fica fora do Sobrou.
           </span>
         </p>
-      )}
-
-      {periodo && <p className={CAP}>O relatório em PDF sai por mês: escolha Mês para baixar.</p>}
-      {!periodo && onBaixarRelatorio && (
-        <button type="button" onClick={onBaixarRelatorio} disabled={gerandoRelatorio} className={`${BTN_SECUNDARIO} min-h-[44px] w-full md:w-auto`}>
-          <MaterialIcon icon="picture_as_pdf" size={18} aria-hidden="true" />
-          {gerandoRelatorio ? "Gerando relatório..." : "Baixar relatório do mês (PDF)"}
-        </button>
       )}
     </section>
   );
@@ -155,25 +164,27 @@ function AvisoFabrica({ aviso, naoConferido }) {
       </p>
     );
   }
-  if (!aviso) return null;
+  if (!aviso || (!aviso.aCaminho.n && !aviso.semGasto.n)) return null;
   const { aCaminho, semGasto } = aviso;
+  const um = aCaminho.n === 1;
   return (
-    <div className={`${TOM_ATENCAO} flex items-start gap-3`} role="status">
-      <MaterialIcon icon="local_shipping" size={22} className="mt-0.5 shrink-0 text-warn-ink" aria-hidden="true" />
-      <div className="space-y-1 text-sm text-ink">
-        {aCaminho.n > 0 && (
-          <p>
-            <strong>{aCaminho.n === 1 ? "1 pedido à fábrica" : `${aCaminho.n} pedidos à fábrica`} ainda não {aCaminho.n === 1 ? "entrou" : "entraram"} como gasto</strong>{" "}
-            ({formatBRL(aCaminho.valor)}). {aCaminho.n === 1 ? "Ele entra" : "Eles entram"} sozinho{aCaminho.n === 1 ? "" : "s"} quando chegar{aCaminho.n === 1 ? "" : "em"}, e o Sobrou vai baixar.
-          </p>
-        )}
-        {semGasto.n > 0 && (
-          <p>
-            <strong>{semGasto.n === 1 ? "1 pedido entregue" : `${semGasto.n} pedidos entregues`} neste mês sem o gasto lançado</strong>{" "}
-            ({formatBRL(semGasto.valor)}). Confira em Gastos do mês e, se não estiver lá, fale com a Maxi.
-          </p>
-        )}
-      </div>
+    <div className={LINHAS} role="status">
+      {aCaminho.n > 0 && (
+        <AvisoLinha
+          tom="atencao"
+          icone="local_shipping"
+          titulo={`${um ? "1 pedido à fábrica" : `${aCaminho.n} pedidos à fábrica`} a caminho: ${formatBRL(aCaminho.valor)}`}
+          detalhe={um ? "Quando chegar, ele entra sozinho nos gastos e o Sobrou baixa." : "Quando chegarem, eles entram sozinhos nos gastos e o Sobrou baixa."}
+        />
+      )}
+      {semGasto.n > 0 && (
+        <AvisoLinha
+          tom="atencao"
+          icone="receipt_long"
+          titulo={`${semGasto.n === 1 ? "1 pedido entregue" : `${semGasto.n} pedidos entregues`} sem o gasto lançado: ${formatBRL(semGasto.valor)}`}
+          detalhe="Confira em Gastos do mês. Se não estiver lá, fale com a Maxi."
+        />
+      )}
     </div>
   );
 }
@@ -197,7 +208,7 @@ function LinhaConta({ rotulo, detalhe, valor, negativo = false, forte = false })
   );
 }
 
-function GrupoSaiu({ grupo, entrou, itens }) {
+function GrupoSaiu({ grupo, entrou, itens, onEditar }) {
   const [aberto, setAberto] = useState(false);
   const pct = entrou > 0 ? Math.round((grupo.valor / entrou) * 100) : null;
   const detalhe = [
@@ -228,7 +239,7 @@ function GrupoSaiu({ grupo, entrou, itens }) {
             setAberto((v) => !v);
           }}
           aria-expanded={aberto}
-          className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-baseline gap-3 rounded-lg px-2 py-1.5 hover:bg-surface">
+          className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] touch-manipulation items-baseline gap-3 rounded-lg px-2 py-1.5 transition-colors active:bg-surface md:hover:bg-surface">
           {cabeca}
         </button>
       ) : (
@@ -237,10 +248,13 @@ function GrupoSaiu({ grupo, entrou, itens }) {
       {aberto && (
         <ul className="mb-1.5 ml-1 border-l-2 border-surface-line pl-3">
           {itens.map((e) => (
-            <li key={e.id} className="flex items-baseline gap-2 py-1 text-xs text-ink-2">
-              <span className="w-11 shrink-0 tabular-nums">{e.expense_date ? format(parseISO(e.expense_date), "dd/MM") : "—"}</span>
-              <span className="min-w-0 flex-1 truncate">{e.description || getCategoryMeta(e.category).label}</span>
-              <span className="shrink-0 tabular-nums">{formatBRL(e.amount)}</span>
+            <li key={e.id}>
+              <button type="button" onClick={() => onEditar(e)} title="Abrir este gasto"
+                className="flex min-h-10 w-full touch-manipulation items-center gap-2 rounded-lg px-1 text-left text-xs text-ink-2 active:bg-surface md:hover:bg-surface">
+                <span className="w-9 shrink-0 tabular-nums">{e.expense_date ? format(parseISO(e.expense_date), "dd/MM") : "—"}</span>
+                <span className="min-w-0 flex-1 truncate">{e.description || getCategoryMeta(e.category).label}</span>
+                <span className="shrink-0 tabular-nums">{formatBRL(e.amount)}</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -249,7 +263,22 @@ function GrupoSaiu({ grupo, entrou, itens }) {
   );
 }
 
-function ContaDoMes({ modelo, despesas }) {
+// Uma quebra do Entrou por linha, com nome: antes robô, você, Pix e dinheiro vinham na mesma fileira e
+// pareciam uma soma só.
+function Quebra({ rotulo, itens }) {
+  return (
+    <p className="text-xs leading-relaxed text-ink-3">
+      {rotulo}:{" "}
+      {itens.map(([nome, valor], i) => (
+        <React.Fragment key={nome}>
+          <span className="whitespace-nowrap tabular-nums">{nome} {formatBRL(valor)}{i < itens.length - 1 && " ·"}</span>{" "}
+        </React.Fragment>
+      ))}
+    </p>
+  );
+}
+
+function ContaDoMes({ modelo, despesas, onEditar }) {
   const { entrou, saiu, sobrou, deOndeVeio, paraOndeFoi, mes } = modelo;
   const positivo = sobrou >= 0;
   const temRobo = mes.porOrigem.robo.n > 0;
@@ -280,7 +309,7 @@ function ContaDoMes({ modelo, despesas }) {
                 rotulo={{ descontos: "Descontos que você deu", frete: "Frete cobrado do cliente" }[l.chave] || l.rotulo}
                 detalhe={
                   l.chave === "vendas"
-                    ? `${l.n} venda${l.n === 1 ? "" : "s"}${l.n > 0 ? ` · cada uma em média ${formatBRL(mes.valorMedio)}` : ""}`
+                    ? `${l.n} venda${l.n === 1 ? "" : "s"}${l.n > 0 ? `, média de ${formatBRL(mes.valorMedio)}` : ""}`
                     : l.chave === "frete" ? `${l.n} entrega${l.n === 1 ? "" : "s"}` : null
                 }
                 valor={l.valor}
@@ -289,12 +318,9 @@ function ContaDoMes({ modelo, despesas }) {
             ))}
           </div>
           {mes.vendas > 0 && (
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 pb-1 text-xs text-ink-3">
-              {temRobo && <span className="tabular-nums">Robô {formatBRL(mes.porOrigem.robo.valor)}</span>}
-              {temRobo && <span className="tabular-nums">Você lançou {formatBRL(mes.porOrigem.manual.valor)}</span>}
-              {mes.porPagamento.slice(0, 4).map((p) => (
-                <span key={p.rotulo} className="tabular-nums">{p.rotulo} {formatBRL(p.valor)}</span>
-              ))}
+            <div className="mt-1.5 space-y-0.5 pb-1.5">
+              {temRobo && <Quebra rotulo="Quem vendeu" itens={[["robô", mes.porOrigem.robo.valor], ["você", mes.porOrigem.manual.valor]]} />}
+              <Quebra rotulo="Como pagaram" itens={mes.porPagamento.slice(0, 4).map((p) => [p.rotulo === "PIX" ? "Pix" : p.rotulo, p.valor])} />
             </div>
           )}
         </div>
@@ -311,7 +337,7 @@ function ContaDoMes({ modelo, despesas }) {
           <div className="mt-1 divide-y divide-surface-line/70">
             {paraOndeFoi.length === 0 && <p className="py-1.5 text-sm text-ink-3">Nenhum gasto {noRecorte(modelo)}.</p>}
             {paraOndeFoi.map((g) => (
-              <GrupoSaiu key={g.chave} grupo={g} entrou={entrou} itens={itensPorGrupo[g.chave] || []} />
+              <GrupoSaiu key={g.chave} grupo={g} entrou={entrou} itens={itensPorGrupo[g.chave] || []} onEditar={onEditar} />
             ))}
           </div>
         </div>
@@ -343,19 +369,19 @@ function MaisVendidos({ modelo, monthLabel, carregarProdutosDoPeriodo, nomeUnida
         <h2 className={H2}>Mais vendidos</h2>
         <span className={CAP}>em unidades</span>
       </div>
-      <div className={LISTA}>
+      <div className={LINHAS}>
         {top.length === 0 && <p className="px-4 py-3 text-sm text-ink-3">Sem vendas {noRecorte(modelo)}.</p>}
         {top.map((p, i) => (
           <div key={p.name} className={LINHA}>
             <span className="w-5 font-plus-jakarta font-extrabold tabular-nums text-ink-3">{i + 1}</span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{p.name}</span>
+            <span className="min-w-0 flex-1 text-sm font-semibold leading-snug text-ink">{nomeProduto(p.name)}</span>
             <span className={`${VAL} text-sm`}>{p.quantity.toLocaleString("pt-BR")}</span>
           </div>
         ))}
         {(modelo.produtos.length > 0 || carregarProdutosDoPeriodo) && (
-          <button type="button" onClick={() => setTodos(true)} className="flex min-h-[44px] w-full items-center justify-between px-4 text-sm font-semibold text-brand-dark hover:bg-surface">
+          <button type="button" onClick={() => setTodos(true)} className={`${LINHA_TOQUE} min-h-12 justify-between text-sm font-semibold text-brand-dark`}>
             {modelo.produtos.length > 0 ? `Ver todos os produtos (${modelo.produtos.length})` : "Ver outro período"}
-            <MaterialIcon icon="arrow_forward" size={16} aria-hidden="true" />
+            <MaterialIcon icon="chevron_right" size={20} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -487,7 +513,7 @@ function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthL
             <tbody className="divide-y divide-surface-line">
               {lista.map((p) => (
                 <tr key={p.name}>
-                  <td className="px-1 py-2 text-ink">{p.name}</td>
+                  <td className="px-1 py-2 text-ink">{nomeProduto(p.name)}</td>
                   <td className="px-1 py-2 text-right tabular-nums text-ink">{p.quantity.toLocaleString("pt-BR")}</td>
                   <td className="whitespace-nowrap px-1 py-2 text-right tabular-nums text-ink">{formatBRL(p.revenue)}</td>
                   <td className="px-1 py-2 text-right tabular-nums text-ink-3">{p.pct.toFixed(0)}%</td>
@@ -502,31 +528,37 @@ function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthL
 }
 
 // --------------------------------------------------------------- O que mudou
-function OQueMudou({ modelo, mostrarDica }) {
+function OQueMudou({ modelo, comLink }) {
   const { oQueMudou, comparacao } = modelo;
   if (!comparacao || oQueMudou.length === 0) return null;
   const caiu = oQueMudou.some((p) => p.agora < p.antes);
   return (
-    <section className={`${CARTAO} grid gap-3 xl:grid-cols-[240px_repeat(3,minmax(0,1fr))] xl:items-center xl:gap-6`} aria-label="O que mudou">
+    <section className={`${CARTAO} space-y-3`} aria-label="O que mudou">
       <div>
-        <h2 className="font-plus-jakarta text-base font-bold text-ink">O que mudou</h2>
+        <h2 className={H3_CARTAO}>O que mudou</h2>
         <p className={CAP}>
-          em relação a {comparacao.mesAnterior}{comparacao.mesmoTrecho ? `, até o dia ${modelo.diaCorte}` : ""}, em unidades
+          Unidades, de {comparacao.mesAnterior} para {modelo.nomeMes}{comparacao.mesmoTrecho ? `, até o dia ${modelo.diaCorte}` : ""}
         </p>
       </div>
-      {oQueMudou.map((p) => {
-        const subiu = p.agora > p.antes;
-        return (
-          <div key={p.nome} className="flex items-center justify-between gap-2 xl:flex-col xl:items-start xl:gap-0.5">
-            <span className="min-w-0 truncate text-sm font-semibold text-ink">{p.nome}</span>
-            <span className={`${VAL} text-sm ${subiu ? "!text-ok-ink" : "!text-brand-dark"}`}>
-              {p.antes.toLocaleString("pt-BR")} → {p.agora.toLocaleString("pt-BR")} {subiu ? "↑" : "↓"}
-            </span>
-          </div>
-        );
-      })}
-      {caiu && mostrarDica && (
-        <p className={`${CAP} xl:col-span-4`}>Caiu? Chame quem comprava esse produto em Meus clientes.</p>
+      <ul className="space-y-2.5">
+        {oQueMudou.map((p) => {
+          const subiu = p.agora > p.antes;
+          return (
+            <li key={p.nome} className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 text-sm font-semibold leading-snug text-ink">{nomeProduto(p.nome)}</span>
+              <span className={`${VAL} inline-flex shrink-0 items-center gap-0.5 text-sm ${subiu ? "!text-ok-ink" : "!text-brand-dark"}`}>
+                {p.antes.toLocaleString("pt-BR")} → {p.agora.toLocaleString("pt-BR")}
+                <MaterialIcon icon={subiu ? "arrow_upward" : "arrow_downward"} size={16} aria-label={subiu ? "subiu" : "caiu"} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {caiu && comLink && (
+        <Link to="/MyContacts?aba=hoje" className={`${LINK_ACAO} -mb-2`}>
+          Ver quem chamar hoje
+          <MaterialIcon icon="chevron_right" size={20} aria-hidden="true" />
+        </Link>
       )}
     </section>
   );
@@ -534,33 +566,25 @@ function OQueMudou({ modelo, mostrarDica }) {
 
 // --------------------------------------------------------------- Estoque
 function Estoque({ estoque, paradosCount, onClickEstoque }) {
-  const conteudo = (
-    <>
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
-        <MaterialIcon icon="inventory_2" size={22} aria-hidden="true" />
-      </div>
-      <div className="min-w-0 flex-1 text-left">
-        <div className="text-sm font-semibold text-ink">{formatBRL(estoque.vendaPotencial)} em estoque</div>
-        <div className={CAP}>
-          a preço de venda · custou {formatBRL(estoque.custoTotal)}
-          {Number.isFinite(estoque.markupMedioPct) && estoque.custoTotal > 0 ? ` · markup médio ${estoque.markupMedioPct >= 0 ? "+" : ""}${estoque.markupMedioPct}%` : ""}
-          {estoque.qtdProdutosAtivos > 0 ? ` · ${estoque.qtdProdutosAtivos} produtos ativos` : ""}
-          {paradosCount > 0 ? ` · ${paradosCount} parado${paradosCount > 1 ? "s" : ""} há 28+ dias` : ""}
-        </div>
-      </div>
-      {onClickEstoque && <span className="shrink-0 text-sm font-bold text-brand">Estoque ›</span>}
-    </>
-  );
-  return onClickEstoque ? (
-    <button type="button" onClick={onClickEstoque} className={`${CARTAO} flex w-full items-center gap-3.5 hover:bg-surface`}>
-      {conteudo}
-    </button>
-  ) : (
-    <div className={`${CARTAO} flex items-center gap-3.5`}>{conteudo}</div>
+  const partes = [`custou ${formatBRL(estoque.custoTotal)}`];
+  if (paradosCount > 0) partes.push(`${paradosCount} parado${paradosCount > 1 ? "s" : ""} há mais de 28 dias`);
+  return (
+    <section className={LISTA} aria-label="Estoque">
+      <AvisoLinha
+        tom="neutro"
+        icone="inventory_2"
+        titulo={`${formatBRL(estoque.vendaPotencial)} em estoque`}
+        detalhe={`A preço de venda (${partes[0]})${partes[1] ? ` · ${partes[1]}` : ""}`}
+        onClick={onClickEstoque || undefined}
+      />
+    </section>
   );
 }
 
 // --------------------------------------------------------------- Quanto sobrou por mês
+// Em reais inteiros ("7.870"), não "R$ 7,87k": quem não é de planilha lê direto.
+const reaisInteiros = (v) => Math.round(v).toLocaleString("pt-BR");
+
 function SobrouPorMes({ modelo, onIrParaMes }) {
   const { porMes, ano, periodo } = modelo;
   const comDado = porMes.filter((m) => m.temDado);
@@ -570,99 +594,108 @@ function SobrouPorMes({ modelo, onIrParaMes }) {
   // cima da barra só aparece no computador (no celular não cabe).
   const muitas = porMes.length > 6;
   const cortado = periodo && periodo.mesesNoPeriodo > periodo.mesesNoGrafico;
+  const total = ano.mesesComDado >= 2
+    ? `${periodo ? "No período" : "No ano"} ${ano.total >= 0 ? "sobraram" : "faltaram"} ${formatBRL(Math.abs(ano.total))}, média de ${formatBRL(ano.media)} por mês.`
+    : null;
   return (
     <section className="flex flex-col gap-2.5" aria-label="Quanto sobrou por mês">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex min-h-11 items-center justify-between gap-2">
         <h2 className={H2}>Quanto sobrou por mês</h2>
-        <span className={CAP}>{periodo ? (cortado ? `últimos ${periodo.mesesNoGrafico} meses` : "no período") : ano.ano}</span>
+        <span className={`${CAP} shrink-0`}>{periodo ? (cortado ? `últimos ${periodo.mesesNoGrafico} meses` : "no período") : ano.ano}, em R$</span>
       </div>
-      <div
-        className={`${CARTAO} grid h-[210px] items-end md:h-[250px] ${muitas ? "gap-1 md:gap-2" : "gap-2.5 md:gap-4"}`}
-        style={{ gridTemplateColumns: `repeat(${porMes.length}, minmax(0, 1fr))` }}
-      >
-        {porMes.map((m) => {
-          const altura = m.temDado ? Math.max(4, (Math.abs(m.sobrou) / maior) * 130) : 4;
-          const cor = !m.temDado ? "bg-surface-line" : m.sobrou < 0 ? "bg-err/70" : m.atual ? "bg-ok" : "bg-brand-soft";
-          return (
-            <button
-              key={m.chave}
-              type="button"
-              disabled={!onIrParaMes || !m.temDado || (m.atual && !periodo)}
-              onClick={() => onIrParaMes(m.chave)}
-              aria-label={`Ver ${m.rotulo}`}
-              title={m.temDado && !(m.atual && !periodo) ? `Ver ${m.rotulo}` : undefined}
-              className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg enabled:hover:bg-surface disabled:cursor-default"
-            >
-              <span className={`truncate text-[11px] tabular-nums ${muitas ? "hidden md:block" : ""} ${m.atual ? "font-extrabold text-ok-ink" : "text-ink-3"} ${m.sobrou < 0 ? "!text-err" : ""}`}>
-                {m.temDado ? formatBRLCompactResultado(m.sobrou) : "—"}
-              </span>
-              <i className={`block w-full rounded-md ${cor}`} style={{ height: `${altura}px` }} aria-hidden="true" />
-              <span className={`text-xs ${m.atual ? "font-bold text-ink" : "text-ink-3"}`}>{m.rotulo}</span>
-            </button>
-          );
-        })}
+      <div className={`${CARTAO} space-y-3`}>
+        <div
+          className={`grid h-[178px] items-end ${muitas ? "gap-1 md:gap-2" : "gap-2 md:gap-4"}`}
+          style={{ gridTemplateColumns: `repeat(${porMes.length}, minmax(0, 1fr))` }}
+        >
+          {porMes.map((m) => {
+            const altura = m.temDado ? Math.max(4, (Math.abs(m.sobrou) / maior) * 130) : 4;
+            // Verde = sobrou, vermelho = faltou; o mês em tela é o verde cheio.
+            const cor = !m.temDado ? "bg-surface-line" : m.sobrou < 0 ? "bg-err/70" : m.atual ? "bg-ok" : "bg-ok/25";
+            const abre = onIrParaMes && m.temDado && !(m.atual && !periodo);
+            return (
+              <button
+                key={m.chave}
+                type="button"
+                disabled={!abre}
+                onClick={() => onIrParaMes(m.chave)}
+                aria-label={`${abre ? "Ver " : ""}${m.rotulo}: ${m.temDado ? `R$ ${reaisInteiros(m.sobrou)}` : "sem lançamento"}`}
+                title={abre ? `Ver ${m.rotulo}` : undefined}
+                className="flex h-full min-w-0 touch-manipulation flex-col items-center justify-end gap-1.5 rounded-lg enabled:active:bg-surface enabled:md:hover:bg-surface disabled:cursor-default"
+              >
+                <span className={`whitespace-nowrap text-xs tabular-nums ${muitas ? "hidden md:block" : ""} ${m.atual ? "font-bold text-ok-ink" : "text-ink-2"} ${m.sobrou < 0 ? "!text-err" : ""}`}>
+                  {m.temDado ? reaisInteiros(m.sobrou) : "—"}
+                </span>
+                <i className={`block w-full rounded-md ${cor}`} style={{ height: `${altura}px` }} aria-hidden="true" />
+                <span className={`text-xs ${m.atual ? "font-bold text-ink" : "text-ink-3"}`}>{m.rotulo}</span>
+              </button>
+            );
+          })}
+        </div>
+        {total && (
+          <p className="border-t border-surface-line pt-3 text-sm text-ink-2">
+            {total}
+            {!periodo && ano.melhorMes
+              ? ` ${modelo.nomeMes.charAt(0).toUpperCase()}${modelo.nomeMes.slice(1)} é o seu melhor mês até agora.`
+              : ano.melhor ? ` Melhor mês: ${ano.melhor.rotulo} (${formatBRL(ano.melhor.valor)}).` : ""}
+            {ano.mesesAzul < ano.mesesComDado ? ` ${ano.mesesAzul} de ${ano.mesesComDado} meses no azul.` : ""}
+            {periodo?.modo === "personalizado" ? " O mês da ponta conta só os dias escolhidos." : ""}
+          </p>
+        )}
       </div>
-      {periodo && ano.mesesComDado >= 2 && (
-        <span className={CAP}>
-          No período: {formatBRL(ano.total)} {ano.total >= 0 ? "sobraram" : "de diferença"}.
-          {ano.melhor ? ` Melhor mês: ${ano.melhor.rotulo} (${formatBRL(ano.melhor.valor)}).` : ""}
-          {` ${ano.mesesAzul} de ${ano.mesesComDado} meses no azul · média de ${formatBRL(ano.media)} por mês.`}
-          {periodo.modo === "personalizado" ? " Mês da ponta conta só os dias do período." : ""}
-        </span>
-      )}
-      {!periodo && ano.mesesComDado >= 2 && (
-        <span className={CAP}>
-          No ano: {formatBRL(ano.total)} {ano.total >= 0 ? "sobraram" : "de diferença"}.
-          {ano.melhorMes ? ` ${modelo.nomeMes.charAt(0).toUpperCase() + modelo.nomeMes.slice(1)} é o seu melhor mês até agora.` : ""}
-          {!ano.melhorMes && ano.melhor ? ` Melhor mês: ${ano.melhor.rotulo} (${formatBRL(ano.melhor.valor)}).` : ""}
-          {` ${ano.mesesAzul} de ${ano.mesesComDado} meses no azul · média de ${formatBRL(ano.media)} por mês.`}
-        </span>
-      )}
     </section>
   );
 }
 
 // --------------------------------------------------------------- Gastos do mês
-function GastosDoMes({ despesas, onEditar, onExcluir, onRegistrarGasto, exportDespesas, emPeriodo = false }) {
+// Metade das unidades tem até 4 gastos no mês; a que mais lança passa de 50 (medido em 24/12/2026).
+const GASTOS_A_VISTA = 6;
+
+function GastosDoMes({ despesas, onEditar, onRegistrarGasto, emPeriodo = false }) {
+  const [todos, setTodos] = useState(false);
   const titulo = emPeriodo ? "Gastos do período" : "Gastos do mês";
+  const corta = !todos && despesas.length > GASTOS_A_VISTA + 1;
+  const visiveis = corta ? despesas.slice(0, GASTOS_A_VISTA) : despesas;
   return (
     <section className="flex flex-col gap-2.5" aria-label={titulo}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h2 className={H2}>{titulo}</h2>
-        <div className="flex items-center gap-2">
-          {despesas.length > 0 && <ExportButtons {...exportDespesas} />}
-          <button type="button" onClick={onRegistrarGasto} className={`${BTN_PRIMARIO} min-h-[44px]`}>
-            <MaterialIcon icon="add" size={18} aria-hidden="true" />
-            Registrar gasto
-          </button>
-        </div>
+        <button type="button" onClick={onRegistrarGasto} className={`${BTN_SECUNDARIO} h-11 shrink-0`}>
+          <MaterialIcon icon="add" size={18} aria-hidden="true" />
+          Registrar gasto
+        </button>
       </div>
-      <div className={LISTA}>
-        {despesas.length === 0 && <p className="px-4 py-4 text-sm text-ink-3">Nenhum gasto {emPeriodo ? "neste período" : "neste mês"}.</p>}
-        {despesas.map((exp) => {
+      <div className={LINHAS}>
+        {despesas.length === 0 && (
+          <p className="px-4 py-4 text-sm text-ink-2">
+            Nenhum gasto {emPeriodo ? "neste período" : "neste mês"}. Sacola, gás, entregador, aluguel: lançando tudo, o Sobrou fica certo.
+          </p>
+        )}
+        {visiveis.map((exp) => {
           const meta = getCategoryMeta(exp.category);
           const auto = exp.source && exp.source !== "manual";
           const inicial = ehEstoqueInicial(exp);
+          const quando = exp.expense_date ? format(parseISO(exp.expense_date), emPeriodo ? "dd/MM/yy" : "dd/MM") : "—";
           return (
-            <div key={exp.id} className="flex items-center gap-2 px-4 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-ink">{exp.description || meta.label}</div>
-                <div className={CAP}>
-                  {exp.expense_date ? format(parseISO(exp.expense_date), emPeriodo ? "dd/MM/yy" : "dd/MM") : "—"}<span className="hidden md:inline"> · {meta.label}</span> · {inicial ? "investimento, fora do Sobrou" : auto ? "entra sozinho" : "você lançou"}
-                </div>
-              </div>
+            <button key={exp.id} type="button" onClick={() => onEditar(exp)} title="Abrir este gasto" className={`${LINHA_TOQUE} min-h-14 py-2.5`}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-ink">{exp.description || meta.label}</span>
+                <span className={`${CAP} block`}>
+                  {quando} · {inicial ? "investimento, fora do Sobrou" : auto
+                    ? <><span className="hidden md:inline">{meta.label} · </span>entrou sozinho</>
+                    : meta.label}
+                </span>
+              </span>
               <span className={`${VAL} shrink-0 text-sm`}>{formatBRL(exp.amount)}</span>
-              <button type="button" onClick={() => onEditar(exp)} aria-label="Editar gasto" title="Editar"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-surface md:h-9 md:w-9">
-                <MaterialIcon icon="edit" size={18} aria-hidden="true" />
-              </button>
-              <button type="button" onClick={() => onExcluir(exp.id)} aria-label="Excluir gasto" title="Excluir"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-surface hover:text-brand md:h-9 md:w-9">
-                <MaterialIcon icon="delete" size={18} aria-hidden="true" />
-              </button>
-            </div>
+              <MaterialIcon icon="chevron_right" size={20} className="-mr-1 shrink-0 text-ink-3" aria-hidden="true" />
+            </button>
           );
         })}
+        {corta && (
+          <button type="button" onClick={() => setTodos(true)} className={`${LINHA_TOQUE} min-h-12 justify-center text-sm font-semibold text-brand-dark`}>
+            Ver todos os gastos ({despesas.length})
+          </button>
+        )}
       </div>
     </section>
   );
@@ -674,7 +707,7 @@ function Historico({ auditLogs }) {
   if (!auditLogs?.length) return null;
   return (
     <section className={CARTAO}>
-      <button type="button" onClick={() => setAberto((v) => !v)} className="flex min-h-[44px] w-full items-center justify-between">
+      <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} className="flex min-h-11 w-full touch-manipulation items-center justify-between">
         <span className="font-plus-jakarta text-base font-bold text-ink">Histórico de ações</span>
         <MaterialIcon icon={aberto ? "expand_less" : "expand_more"} size={20} className="text-ink-2" aria-hidden="true" />
       </button>
@@ -699,41 +732,11 @@ function Historico({ auditLogs }) {
   );
 }
 
-// --------------------------------------------------------------- "+ Registrar gasto" (um botão só)
-function EscolherGasto({ open, onOpenChange, onGasto, onCompra }) {
-  const opcao = "flex w-full items-start gap-3 rounded-xl border border-surface-line bg-white p-4 text-left hover:bg-surface min-h-[64px]";
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1rem)] p-4 sm:w-full sm:max-w-md sm:p-6">
-        <DialogHeader>
-          <DialogTitle className="font-plus-jakarta">Registrar gasto</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-2.5">
-          <button type="button" className={opcao} onClick={onGasto}>
-            <MaterialIcon icon="receipt_long" size={22} className="mt-0.5 text-brand" aria-hidden="true" />
-            <span>
-              <span className="block text-sm font-semibold text-ink">Um gasto do dia a dia</span>
-              <span className={CAP}>Embalagem, gás, entrega, aluguel, imposto...</span>
-            </span>
-          </button>
-          <button type="button" className={opcao} onClick={onCompra}>
-            <MaterialIcon icon="add_shopping_cart" size={22} className="mt-0.5 text-brand" aria-hidden="true" />
-            <span>
-              <span className="block text-sm font-semibold text-ink">Produto comprado fora da fábrica</span>
-              <span className={CAP}>Para revender: entra no estoque e vira gasto junto.</span>
-            </span>
-          </button>
-          <p className={CAP}>Pedido à fábrica não precisa: ele entra sozinho quando chega.</p>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // --------------------------------------------------------------- tela
 export default function ResultadoV2({
   modelo,
   hasData,
+  mes,
   monthLabel,
   isCurrentMonth,
   onPrevMonth,
@@ -745,9 +748,8 @@ export default function ResultadoV2({
   onClickEstoque,
   despesas,
   onEditarDespesa,
-  onExcluirDespesa,
   onRegistrarGasto,
-  onLancarCompra,
+  onNovaVenda,
   exportDespesas,
   exportVendas,
   auditLogs,
@@ -755,108 +757,76 @@ export default function ResultadoV2({
   pedidosNaoConferidos = false,
   carregarProdutosDoPeriodo,
   onEscolherModo,
-  onAbrirPersonalizado,
   onIrParaMes,
   dono,
   nomeUnidade = "",
 }) {
-  const [escolhendo, setEscolhendo] = useState(false);
   const emPeriodo = !!modelo.periodo;
-  const abrirEscolha = () => setEscolhendo(true);
-  const topo = (
-    <Topo
-      modelo={modelo}
-      monthLabel={monthLabel}
-      isCurrentMonth={isCurrentMonth}
-      onPrevMonth={onPrevMonth}
-      onNextMonth={onNextMonth}
-      onBaixarRelatorio={onBaixarRelatorio}
-      gerandoRelatorio={gerandoRelatorio}
-      onEscolherModo={onEscolherModo}
-      onAbrirPersonalizado={onAbrirPersonalizado}
-    />
-  );
-  const escolha = (
-    <EscolherGasto
-      open={escolhendo}
-      onOpenChange={setEscolhendo}
-      onGasto={() => { setEscolhendo(false); onRegistrarGasto(); }}
-      onCompra={() => { setEscolhendo(false); onLancarCompra(); }}
-    />
-  );
-
   // P3 S17 (item 4): mês vazio troca SÓ os blocos do mês; o resto continua (resultadoTela.js).
   const blocos = blocosDoResultado({ hasData });
   const tem = (b) => blocos.includes(b);
-  const estoqueCard = <Estoque estoque={estoque} paradosCount={paradosCount} onClickEstoque={onClickEstoque} />;
 
   return (
-    <div className="space-y-6" data-resultado="v2">
-      {topo}
+    <div className="space-y-4 md:space-y-5" data-resultado="v2">
+      <BarraDoPeriodo
+        modo={modelo.periodo?.modo || "mes"}
+        mes={mes}
+        isCurrentMonth={isCurrentMonth}
+        onPrevMonth={onPrevMonth}
+        onNextMonth={onNextMonth}
+        onEscolherModo={onEscolherModo}
+        baixar={(
+          <Baixar
+            onRelatorio={emPeriodo ? null : onBaixarRelatorio}
+            gerandoRelatorio={gerandoRelatorio}
+            vendas={exportVendas}
+            gastos={exportDespesas}
+            emPeriodo={emPeriodo}
+          />
+        )}
+      />
+      <Topo modelo={modelo} />
       <AvisoFabrica aviso={modelo.avisoFabrica} naoConferido={pedidosNaoConferidos} />
 
-      {tem("doMes") && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5 [&>*]:min-w-0">
-          <ContaDoMes modelo={modelo} despesas={despesas} />
-          <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} nomeUnidade={nomeUnidade} />
-        </div>
-      )}
       {tem("vazio") && (
         <div className={`${CARTAO} text-center`} data-bloco="vazio">
           <p className="text-base font-semibold text-ink">Nada lançado {emPeriodo ? "neste período" : "neste mês"}</p>
-          <p className="mb-4 mt-1 text-sm text-ink-2">
-            {emPeriodo ? "Escolha outras datas, lance uma venda ou registre um gasto." : "Lance a primeira venda do mês ou registre um gasto para ver quanto sobrou."}
+          <p className="mt-1 text-sm text-ink-2">
+            {emPeriodo ? "Escolha outras datas, lance uma venda ou registre um gasto." : "Lance a primeira venda ou um gasto para ver quanto sobrou."}
           </p>
-          <button type="button" onClick={abrirEscolha} className={`${BTN_PRIMARIO} min-h-[44px]`}>
-            <MaterialIcon icon="add" size={18} aria-hidden="true" />
-            Registrar gasto
-          </button>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {onNovaVenda && (
+              <button type="button" onClick={onNovaVenda} className={`${BTN_PRIMARIO} h-11`}>
+                <MaterialIcon icon="add" size={18} aria-hidden="true" />
+                Nova venda
+              </button>
+            )}
+            <button type="button" onClick={onRegistrarGasto} className={`${onNovaVenda ? BTN_SECUNDARIO : BTN_PRIMARIO} h-11`}>Registrar gasto</button>
+          </div>
         </div>
       )}
 
-      {tem("oQueMudou") && <OQueMudou modelo={modelo} mostrarDica={mostrarDicaClientes} />}
+      {/* Dinheiro de um lado (a conta e os gastos dela), produtos do outro. No celular, um embaixo do outro. */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start xl:gap-5 [&>*]:min-w-0">
+        <div className="space-y-6">
+          {tem("doMes") && <ContaDoMes modelo={modelo} despesas={despesas} onEditar={onEditarDespesa} />}
+          {tem("gastos") && (
+            <GastosDoMes despesas={despesas} onEditar={onEditarDespesa} onRegistrarGasto={onRegistrarGasto} emPeriodo={emPeriodo} />
+          )}
+        </div>
+        <div className="space-y-4">
+          {tem("doMes") && <MaisVendidos modelo={modelo} monthLabel={monthLabel} carregarProdutosDoPeriodo={carregarProdutosDoPeriodo} nomeUnidade={nomeUnidade} />}
+          {tem("oQueMudou") && <OQueMudou modelo={modelo} comLink={mostrarDicaClientes} />}
+          {tem("estoque") && <Estoque estoque={estoque} paradosCount={paradosCount} onClickEstoque={onClickEstoque} />}
+        </div>
+      </div>
 
-      {tem("estoque") && estoqueCard}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-5 [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-6 pt-1 lg:grid-cols-2 lg:gap-5 [&>*]:min-w-0">
         {tem("porMes") && <SobrouPorMes modelo={modelo} onIrParaMes={onIrParaMes} />}
         {dono && <DinheiroDoDono {...dono} emPeriodo={emPeriodo} />}
       </div>
 
-      <div className="[&>*]:min-w-0">
-        {tem("gastos") && (
-          <GastosDoMes
-            despesas={despesas}
-            onEditar={onEditarDespesa}
-            onExcluir={onExcluirDespesa}
-            onRegistrarGasto={abrirEscolha}
-            exportDespesas={exportDespesas}
-            emPeriodo={emPeriodo}
-          />
-        )}
-      </div>
-
-      {tem("planilhaVendas") && exportVendas && exportVendas.count > 0 && (
-        <section className={`${CARTAO} flex flex-wrap items-center justify-between gap-3`} aria-label="Planilha das vendas">
-          <div>
-            <h2 className="font-plus-jakarta text-base font-bold text-ink">Planilha das vendas</h2>
-            <p className={CAP}>{exportVendas.count} venda{exportVendas.count !== 1 ? "s" : ""} {emPeriodo ? "no período" : `em ${monthLabel}`}</p>
-            {exportVendas.abas && <p className={CAP}>No Excel vão também o resumo e os gastos.</p>}
-          </div>
-          <ExportButtons
-            data={exportVendas.data}
-            columns={exportVendas.columns}
-            filename={exportVendas.filename}
-            title={exportVendas.title}
-            evento={exportVendas.evento}
-            nomeAba="Vendas"
-            abas={exportVendas.abas}
-          />
-        </section>
-      )}
-
       {tem("historico") && <Historico auditLogs={auditLogs} />}
-      {escolha}
     </div>
   );
 }
