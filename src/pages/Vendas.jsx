@@ -3,13 +3,14 @@ import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { Franchise, Sale, InventoryItem, Contact, FranchiseConfiguration } from "@/entities/all";
 import { normalizarInstagram, instagramValido } from "@/lib/horarioEspecial";
 import { useAuth } from "@/lib/AuthContext";
-import { getAvailableFranchises, resolveActiveFranchise, nomeDaUnidade } from "@/lib/franchiseUtils";
+import { getAvailableFranchises, resolveActiveFranchise } from "@/lib/franchiseUtils";
 import { resolveUnitWhatsApp } from "@/lib/receiptUtils";
 import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import FranchisePicker from "@/components/shared/FranchisePicker";
+import PageHeader, { AcaoPrincipal } from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 import { format, subMonths } from "date-fns";
 import TabLancar from "@/components/minha-loja/TabLancar";
@@ -43,7 +44,9 @@ export default function Vendas() {
   // Encomendas (17/11/2026): aba dentro de Vendas (?aba=encomendas, link do cartão da Início).
   // "Nova venda" (?action=nova-venda, FAB) sempre cai na aba de vendas.
   const aba = !actionParam && searchParams.get("aba") === "encomendas" ? "encomendas" : "vendas";
+  const [novaEncomenda, setNovaEncomenda] = useState(0); // cada toque no botão do título abre o formulário
   const trocarAba = (valor) => {
+    setNovaEncomenda(0); // senão voltar para Encomendas reabria o formulário sozinho
     const next = new URLSearchParams(searchParams);
     if (valor === "encomendas") next.set("aba", "encomendas"); else next.delete("aba");
     setSearchParams(next, { replace: true });
@@ -293,26 +296,24 @@ export default function Vendas() {
 
   return (
     <div className="bg-surface">
-      <div className="p-4 md:p-8 space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-brand/10 rounded-xl">
-            <MaterialIcon icon="point_of_sale" size={24} className="text-brand" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-ink font-plus-jakarta">Vendas</h1>
-            <p className="text-sm text-ink-2">
-              {nomeDaUnidade(primaryFranchise)}
-            </p>
-          </div>
-        </div>
+      <div className="mx-auto max-w-6xl space-y-3 px-4 pb-6 pt-4 sm:px-6 md:space-y-4 md:pt-6 lg:px-8">
+        {/* O nome da unidade está no alto da tela (Layout). No celular a ação fica ao lado do título;
+            no computador, na barra da lista (TabLancar), onde sempre esteve. */}
+        <PageHeader
+          titulo="Vendas"
+          acaoNaLinha
+          acao={aba === "vendas"
+            ? <AcaoPrincipal icone="add" rotulo="Nova venda" to="/Vendas?action=nova-venda" sempreComTexto className="md:hidden" />
+            : <AcaoPrincipal icone="add" rotulo="Nova encomenda" onClick={() => setNovaEncomenda((n) => n + 1)} sempreComTexto className="md:hidden" />}
+        />
 
         <Tabs value={aba} onValueChange={trocarAba}>
-          <TabsList className="mb-3">
+          <TabsList className="mb-4">
             <TabsTrigger value="vendas">Vendas</TabsTrigger>
             <TabsTrigger value="encomendas">
               Encomendas
               {encomendasAtivas > 0 && (
-                <span className="rounded-full bg-[#f59e0b]/20 px-1.5 py-0.5 text-[11px] font-bold text-[#92400e]">
+                <span className="min-w-5 rounded-full bg-warn-soft px-1.5 py-0.5 text-center font-mono-numbers text-xs font-bold leading-4 text-warn-ink">
                   {encomendasAtivas}
                 </span>
               )}
@@ -349,6 +350,7 @@ export default function Vendas() {
               contacts={franchiseContacts}
               inventoryItems={franchiseInventory}
               onRefreshSales={handleRefreshSales}
+              pedirNova={novaEncomenda}
             />
           </TabsContent>
         </Tabs>

@@ -151,7 +151,7 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
   return (
     <div className="relative" ref={ref}>
       <div
-        className="flex items-center bg-white border border-input rounded-md cursor-text"
+        className="flex h-11 cursor-text items-center rounded-md border border-input bg-white shadow-sm md:h-9"
         onClick={() => { setOpen(true); setAposBip(false); }}
       >
         <Input
@@ -190,7 +190,7 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
             }
           }}
           placeholder={(open && selectedProduct?.product_name) || placeholder}
-          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+          className="h-full border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:h-full"
         />
         <MaterialIcon icon="search" size={18} className="text-ink-2/50 mr-2 shrink-0" />
       </div>
@@ -398,6 +398,8 @@ function ContactAutocomplete({
     </div>
   );
 }
+
+const ROTULO_ITEM = "mb-1 text-xs font-normal leading-4 text-ink-3";
 
 // ---------------------------------------------------------------------------
 // SaleForm
@@ -1600,25 +1602,26 @@ export default function SaleForm({
   }, []);
 
   const MobileSection = useCallback(({ id, label, icon, summary, children }) => (
-    <div className="space-y-2">
+    <div className="px-3 md:space-y-2 md:px-0">
       <button
         type="button"
         onClick={() => toggleSection(id)}
-        className="md:hidden flex items-center justify-between w-full text-left"
+        aria-expanded={!!expandedSections[id]}
+        className="flex min-h-12 w-full items-center justify-between gap-3 text-left md:hidden"
       >
-        <Label className="text-sm font-medium text-ink flex items-center gap-1.5 pointer-events-none">
-          <MaterialIcon icon={icon} size={16} className="text-ink-3" />
+        <Label className="text-sm font-medium text-ink flex items-center gap-2.5 pointer-events-none">
+          <MaterialIcon icon={icon} size={18} className="text-ink-3" />
           {label}
         </Label>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           {!expandedSections[id] && summary && (
-            <span className="text-xs text-ink-3 max-w-[140px] truncate">{summary}</span>
+            <span className="min-w-0 truncate text-sm text-ink-2">{summary}</span>
           )}
           <MaterialIcon icon={expandedSections[id] ? "expand_less" : "expand_more"} size={18} className="text-ink-3" />
         </div>
       </button>
       <Label className="hidden md:block text-sm font-medium text-ink">{label}</Label>
-      <div className={`${expandedSections[id] ? "" : "hidden md:block"}`}>
+      <div className={`${expandedSections[id] ? "pb-3 md:pb-0" : "hidden md:block"}`}>
         {children}
       </div>
     </div>
@@ -1673,9 +1676,11 @@ export default function SaleForm({
           customerAddress.trim() ? "" : " · sem endereço"
         }`
       : "Retirada";
+  const temConta = descontoManual > 0 || creditoUsado > 0 || cardFeeAmount > 0
+    || (deliveryMethod === "delivery" && effectiveDeliveryFee > 0) || dividido;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-5 md:space-y-6">
       {/* Contact */}
       <div className="space-y-2">
         <Label htmlFor="contact" className="text-sm font-medium text-ink">
@@ -1688,7 +1693,7 @@ export default function SaleForm({
           onSelect={handleContactSelect}
           onCreateNew={handleOpenInlineCreate}
           franchiseId={franchiseId}
-          className="bg-surface-line/50"
+          className="bg-white"
         />
         {!isEditing && !contactId && !showInlineCreate && !pedirTelefone && (
           <p className="text-xs text-ink-3">
@@ -1827,7 +1832,7 @@ export default function SaleForm({
               : "flex flex-col md:flex-row gap-2"}>
             {/* Product search */}
             <div className={`flex-1 min-w-0 sm:min-w-[160px]${uiV2 ? " col-span-3" : ""}`}>
-              {uiV2 && <span className="hidden md:block text-xs text-ink-3 mb-1">Produto</span>}
+              {uiV2 && <span className={`${ROTULO_ITEM} hidden md:block`}>Produto</span>}
               <ProductSearch
                 products={availableProducts(item.inventory_item_id)}
                 selectedId={item.inventory_item_id}
@@ -1839,7 +1844,7 @@ export default function SaleForm({
 
             {/* Quantity */}
             <div className="w-full md:w-24">
-              {uiV2 && <Label htmlFor={`qtd-${index}`} className="block text-xs text-ink-3 mb-1 font-normal">Qtd.</Label>}
+              {uiV2 && <Label htmlFor={`qtd-${index}`} className={`${ROTULO_ITEM} block`}>Qtd.</Label>}
               <Input
                 id={uiV2 ? `qtd-${index}` : undefined}
                 data-qty-input
@@ -1870,7 +1875,7 @@ export default function SaleForm({
 
             {/* Unit price */}
             <div className="w-full md:w-28">
-              {uiV2 && <Label htmlFor={`preco-${index}`} className="block text-xs text-ink-3 mb-1 font-normal">Preço</Label>}
+              {uiV2 && <Label htmlFor={`preco-${index}`} className={`${ROTULO_ITEM} block`}>Preço</Label>}
               <Input
                 id={uiV2 ? `preco-${index}` : undefined}
                 type="number"
@@ -1888,8 +1893,8 @@ export default function SaleForm({
 
             {/* Line total — calculado automaticamente, NÃO é input */}
             <div className={uiV2 ? "md:w-32" : "flex items-center justify-between md:w-28"}>
-              {uiV2 && <span className="block text-xs text-ink-3 mb-1 text-right md:text-left">Subtotal</span>}
-              <div className={uiV2 ? "flex items-center justify-end h-11 md:h-10" : "contents"}>
+              {uiV2 && <span className={`${ROTULO_ITEM} block text-right`}>Subtotal</span>}
+              <div className={uiV2 ? "flex items-center justify-end h-11 md:h-9" : "contents"}>
               <span
                 className="text-sm font-medium text-ink-2 font-mono-numbers md:text-right md:w-full px-2 py-1.5 bg-surface-2 rounded-md cursor-default select-none"
                 title="Subtotal (quantidade × preço unitário)"
@@ -1922,12 +1927,13 @@ export default function SaleForm({
           );
         })}
 
+        <div className="flex gap-2 [&>button]:flex-1 md:[&>button]:flex-none">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={handleAddItem}
-          className="gap-1.5 text-brand border-brand/30 hover:bg-brand/5"
+          className="gap-1.5 rounded-xl border-brand/30 bg-white text-sm font-semibold text-brand shadow-none hover:bg-brand/5 hover:text-brand"
         >
           <MaterialIcon icon="add" size={16} />
           Adicionar produto
@@ -1938,13 +1944,14 @@ export default function SaleForm({
             variant="outline"
             size="sm"
             onClick={abrirKit}
-            className="ml-2 gap-1.5 text-brand border-brand/30 hover:bg-brand/5"
+            className="gap-1.5 rounded-xl border-brand/30 bg-white text-sm font-semibold text-brand shadow-none hover:bg-brand/5 hover:text-brand"
             data-kit-botao
           >
             <MaterialIcon icon="shopping_basket" size={16} />
             Kit da promoção
           </Button>
         )}
+        </div>
         <KitNaVendaDialog
           open={kitAberto}
           onOpenChange={setKitAberto}
@@ -1956,6 +1963,9 @@ export default function SaleForm({
         />
       </div>
 
+      {/* No celular, Desconto, Pagamento, Ainda vou receber, Entrega e Data são UMA lista de linhas de 48 px
+          (antes, cada título tinha 24 px de altura de toque). No computador, tudo aberto como sempre. */}
+      <div className="divide-y divide-surface-line overflow-hidden rounded-xl border border-surface-line bg-white md:space-y-6 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent">
       {/* Discount */}
       <MobileSection id="discount" label="Desconto" icon="sell" summary={discountSummary}>
         <div className="flex items-center gap-2">
@@ -2045,7 +2055,7 @@ export default function SaleForm({
 
       {/* Payment method */}
       <MobileSection id="payment" label="Pagamento" icon="payments" summary={paymentSummary}>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           {PAYMENT_METHODS.map((pm) => (
             <button
               key={pm.value}
@@ -2208,23 +2218,25 @@ export default function SaleForm({
       {/* "Ainda vou receber" fora da seção Pagamento: no celular ela nasce fechada e a
           escolha ficava escondida (S12.1). */}
       {uiV2 && !isEditing && (
-        <div className="p-3 bg-surface rounded-xl border border-ink-shadow/5 flex items-start justify-between gap-3">
-          <div className="flex flex-col">
-            <Label className="text-sm text-ink-2 cursor-pointer" htmlFor="ainda-vou-receber-toggle">
-              Ainda vou receber
-            </Label>
-            <span className="text-xs text-ink-3 mt-0.5">
-              {aindaVouReceber
-                ? "A venda fica em \"a receber\". Toque em Recebi na lista quando o dinheiro entrar."
-                : "Sem marcar, a venda já entra como recebida hoje."}
+        // O cartão inteiro liga e desliga (23/12/2026: 5 pessoas tocavam no texto em 14 dias e nada acontecia)
+        <label htmlFor="ainda-vou-receber-toggle" className="flex cursor-pointer items-center justify-between gap-3 p-3 md:rounded-xl md:border md:border-surface-line md:bg-white">
+          <span className="flex min-w-0 items-start gap-2.5">
+            <MaterialIcon icon="hourglass_empty" size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3 md:hidden" />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-medium text-ink">Ainda vou receber</span>
+              <span className="mt-0.5 text-xs text-ink-3">
+                {aindaVouReceber
+                  ? "Fica em \"A receber\". Toque em Recebi quando o dinheiro entrar."
+                  : "Sem marcar, a venda já entra como recebida."}
+              </span>
             </span>
-          </div>
+          </span>
           <Switch
             id="ainda-vou-receber-toggle"
             checked={aindaVouReceber}
             onCheckedChange={handleAindaVouReceber}
           />
-        </div>
+        </label>
       )}
 
       {/* Delivery method */}
@@ -2338,34 +2350,38 @@ export default function SaleForm({
       </MobileSection>
 
       {/* Sale date */}
-      <div className="flex items-center gap-3 p-3 bg-surface rounded-xl border border-ink-shadow/5">
-        <MaterialIcon icon="calendar_today" size={18} className="text-ink-3" />
-        <Label className="text-sm text-ink-2 whitespace-nowrap">Data da venda</Label>
+      <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-3 py-1 md:justify-start md:rounded-xl md:border md:border-surface-line md:bg-white md:py-3">
+        <span className="flex items-center gap-2.5 whitespace-nowrap text-sm font-medium text-ink">
+          <MaterialIcon icon="calendar_today" size={18} className="text-ink-3" />
+          Data da venda
+        </span>
         <Input
           type="date"
           value={saleDate}
           onChange={(e) => setSaleDate(e.target.value)}
-          className="w-40 bg-white text-sm"
+          className="w-auto border-0 bg-white px-0 text-right text-sm shadow-none md:w-40 md:border md:px-3 md:text-left"
         />
+      </label>
       </div>
 
       {/* Observações */}
-      <div className="p-3 bg-surface rounded-xl border border-ink-shadow/5">
-        <div className="flex items-center gap-2 mb-2">
-          <MaterialIcon icon="notes" size={18} className="text-ink-3" />
-          <Label className="text-sm text-ink-2">Observações</Label>
-        </div>
+      <label className="block">
+        <span className="mb-2 flex items-center gap-2.5 text-sm font-medium text-ink">
+          <MaterialIcon icon="notes" size={18} className="text-ink-3 md:hidden" />
+          Observações
+        </span>
         <textarea
           value={observacoes}
           onChange={(e) => setObservacoes(e.target.value)}
           placeholder="Ex: Entregar sábado até às 12h, deixar na portaria..."
           rows={2}
-          className="w-full text-sm rounded-lg border border-ink-shadow/10 bg-white px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand/30"
+          className="w-full resize-none rounded-xl border border-surface-line bg-white px-3 py-2.5 text-base focus:border-brand/30 focus:outline-none focus:ring-2 focus:ring-brand/20 md:text-sm"
         />
-      </div>
+      </label>
 
-      {/* Summary */}
-      <div className="p-4 bg-surface rounded-xl border border-ink-shadow/5 space-y-2">
+      {/* Summary: só quando há conta a mostrar. Sem desconto, frete nem taxa, repetia o total do rodapé. */}
+      {(!uiV2 || temConta) && (
+      <div className="space-y-2 rounded-xl border border-surface-line bg-white p-4">
         <div className="flex justify-between text-sm">
           <span className="text-ink-2">Subtotal</span>
           <span className="font-medium text-ink font-mono-numbers">
@@ -2427,6 +2443,7 @@ export default function SaleForm({
           </p>
         )}
       </div>
+      )}
 
       {/* Actions — chave ligada: rodapé fixo com o total sempre à vista (S12.4). O -bottom-6/
           -mx-6 cobrem o respiro (p-6) do DialogContent, que é quem rola. */}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   filtrarVendas, resumoVendas, paginar, gruposVisiveis, agruparPorDia, vendasAReceber,
   formatRecebidoEm, rotuloRecebimento, telefoneDaVenda, dataEmBrasilia, PAGINA_VENDAS,
-  horaEmBrasilia, diaMes,
+  horaEmBrasilia, diaMes, clienteDaVendaAberta,
 } from "./vendasLista.js";
 import { getSaleNetValue } from "./financialCalcs.js";
 
@@ -110,6 +110,25 @@ test("hora do lançamento em Brasília e dia/mês da venda", () => {
   assert.equal(horaEmBrasilia(null), "");
   assert.equal(diaMes("2026-09-07"), "07/09");
   assert.equal(diaMes(""), "");
+});
+
+test("venda aberta: na entrega vale o endereço DA VENDA; sem ele, o do cadastro", () => {
+  const mapa = { c1: { nome: "Ana", telefone: "19900001000", endereco: "Rua A, 1", bairro: "Centro" } };
+  const entrega = { contact_id: "c1", delivery_method: "delivery", customer_address: "Rua B, 22", customer_neighborhood: "Jardim" };
+  const a = clienteDaVendaAberta(entrega, mapa);
+  assert.equal(a.entrega, true);
+  assert.match(a.endereco, /Rua B, 22/);
+  assert.doesNotMatch(a.endereco, /Rua A/);
+  const retirada = clienteDaVendaAberta({ contact_id: "c1", delivery_method: "pickup" }, mapa);
+  assert.deepEqual([retirada.temCadastro, retirada.entrega, retirada.endereco], [true, false, "Rua A, 1 - Centro"]);
+});
+
+test("venda aberta sem cadastro: telefone da própria venda e endereço vazio (nunca 'undefined')", () => {
+  const a = clienteDaVendaAberta({ contact_id: null, contact_phone: "19911112222", delivery_method: "pickup" }, {});
+  assert.equal(a.temCadastro, false);
+  assert.match(String(a.telefone), /19911112222/);
+  assert.equal(a.endereco, null);
+  assert.doesNotThrow(() => clienteDaVendaAberta({ contact_id: "sumiu" }, {}));
 });
 
 console.log(`\n${passed} testes ok`);

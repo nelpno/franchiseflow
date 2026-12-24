@@ -1,14 +1,13 @@
 // Aba "Encomendas" dentro de Vendas (17/11/2026, pedido do Renato/Ribeirão).
-// Registra a encomenda com data de entrega; NÃO mexe em estoque nem faturamento. No dia, "Virou venda"
+// Registra a encomenda com data de entrega; NÃO mexe em estoque nem faturamento. No dia, "Já entreguei"
 // abre o formulário de venda normal já preenchido; só aí o estoque baixa (trigger de sale_items).
-// 14/12/2026: "Já entreguei" sem venda também abre a venda (7 de 24 entregues ficavam sem venda); só marcar
-// entregue virou o link "Já lancei esta venda por fora". Entregue sem venda ganha "Lançar venda".
+// Só marcar entregue é o link "Já lancei esta venda por fora" (14/12/2026: 7 de 24 entregues ficavam sem
+// venda). Entregue sem venda ganha "Lançar venda". 24/12/2026: saiu o botão "Virou venda" (fazia o mesmo).
 // Regras puras: lib/encomendas.js · SQL: supabase/2026-11-17-encomendas.sql
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Encomenda } from "@/entities/all";
 import { useEncomendas } from "@/hooks/useEncomendas";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { LISTA } from "@/components/shared/adminUi";
 import SaleForm from "./SaleForm";
 import { formatDateOnly } from "@/lib/dateOnly";
 import { formatPhone, getWhatsAppLink, normalizePhone } from "@/lib/whatsappUtils";
@@ -40,15 +40,9 @@ const FILTROS = [
   { value: "cancelada", label: "Canceladas" },
 ];
 
-const COR_STATUS = {
-  aberta: "border-l-[#f59e0b]",
-  pedida: "border-l-brand-gold",
-  entregue: "border-l-ok",
-  cancelada: "border-l-ink-4",
-};
-
 const ITEM_VAZIO = { inventory_item_id: "", nome: "", qtd: "" };
 const hojeStr = () => format(new Date(), "yyyy-MM-dd");
+const primeiraMaiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function TabEncomendas({
   franchiseId,
@@ -56,6 +50,7 @@ export default function TabEncomendas({
   contacts = [],
   inventoryItems = [],
   onRefreshSales,
+  pedirNova = 0, // o botão ao lado do título (celular) soma 1 a cada toque
 }) {
   const { encomendas, isLoading, isError, refetch, invalidar } = useEncomendas(franchiseId, { escopo: "historico" });
   const [filtro, setFiltro] = useState("ativas");
@@ -76,6 +71,7 @@ export default function TabEncomendas({
   const semVenda = useMemo(() => encomendas.filter(precisaLancarVenda).length, [encomendas]);
   const abertas = useMemo(() => abertasParaPedido(encomendas), [encomendas]);
   const resumo = useMemo(() => somaPorProduto(abertas), [abertas]);
+  const totalResumo = resumo.reduce((n, r) => n + r.qtd, 0);
   const visiveis = useMemo(() => {
     if (filtro === "ativas") return ativas;
     return encomendas
@@ -84,6 +80,7 @@ export default function TabEncomendas({
   }, [encomendas, ativas, filtro]);
 
   const abrirNova = () => { formKeyRef.current += 1; setEditando(null); setFormAberto(true); };
+  useEffect(() => { if (pedirNova) abrirNova(); }, [pedirNova]);
   const abrirEdicao = (enc) => { formKeyRef.current += 1; setEditando(enc); setFormAberto(true); };
   const abrirVenda = (enc) => { vendaKeyRef.current += 1; setVendaDe(enc); };
 
@@ -103,7 +100,7 @@ export default function TabEncomendas({
   };
 
   // Marca como entregue (e guarda o sale_id da venda, quando há). Uma nova tentativa automática: a venda
-  // já está gravada, e encomenda sem sale_id nem status voltaria a oferecer "Virou venda" (venda em dobro).
+  // já está gravada, e encomenda sem sale_id nem status voltaria a oferecer a venda (em dobro).
   const marcarEntregue = async (enc, saleId) => {
     // Já entregue ("Lançar venda"): só liga a venda; o dia em que foi entregue fica.
     const patch = enc.status === "entregue"
@@ -126,7 +123,7 @@ export default function TabEncomendas({
       toast.success("Encomenda entregue e lançada como venda.");
     } catch (err) {
       console.error("Erro ao marcar encomenda como entregue:", err);
-      // Última chance: grava só o vínculo com a venda (some o "Virou venda") e deixa o botão de tentar de novo.
+      // Última chance: grava só o vínculo com a venda ("Já entreguei" passa a só mudar o status) e deixa o botão de tentar de novo.
       Encomenda.update(enc.id, { sale_id: saleId || null }).catch(() => {});
       toast.error("A venda foi registrada, mas não consegui marcar a encomenda como entregue.", {
         duration: 15000,
@@ -176,77 +173,185 @@ export default function TabEncomendas({
     }
   };
 
+  // Uma encomenda. Tocar em qualquer lugar dela (nome, produto, observação) abre para editar: em 21 dias
+  // foram 60 toques sem resposta aqui, quase todos no nome do produto, que vinha cortado (24/12/2026).
+  const renderEncomenda = (enc) => {
+    const ativa = STATUS_ATIVOS.includes(enc.status);
+    const tel = enc.telefone || null;
+    return (
+      <article key={enc.id} className="px-4 py-3">
+        <div className="flex items-start gap-3">
+          <div
+            className={`min-w-0 flex-1 space-y-1.5 ${ativa ? "cursor-pointer" : ""}`}
+            onClick={ativa ? () => abrirEdicao(enc) : undefined}
+          >
+            <div>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="min-w-0 break-words font-medium leading-snug text-ink">{enc.cliente_nome}</span>
+                {enc.status === "pedida" && (
+                  <span className="rounded-full bg-brand-gold-soft px-2 py-0.5 text-xs font-semibold text-brand-gold-ink">{ROTULO_STATUS.pedida}</span>
+                )}
+              </p>
+              {tel && <p className="font-mono-numbers text-xs text-ink-2">{formatPhone(tel)}</p>}
+            </div>
+            <ul className="space-y-0.5 text-sm text-ink">
+              {itensValidos(enc.itens).map((it, i) => (
+                <li key={`${it.inventory_item_id || it.nome}-${i}`} className="flex gap-2">
+                  <span className="min-w-6 shrink-0 font-mono-numbers font-bold">{it.qtd}×</span>
+                  <span className="min-w-0 break-words">{it.nome || "Produto"}</span>
+                </li>
+              ))}
+            </ul>
+            {enc.obs?.trim() && (
+              <p className="w-fit max-w-full whitespace-pre-wrap break-words rounded-md bg-warn-soft/50 px-2 py-1 text-xs text-warn-ink">
+                {enc.obs.trim()}
+              </p>
+            )}
+          </div>
+          {tel && (
+            <a
+              href={getWhatsAppLink(tel)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`WhatsApp de ${enc.cliente_nome}`}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ok-soft text-ok-ink transition-colors active:bg-ok/20 md:hover:bg-ok/20"
+            >
+              <MaterialIcon icon="chat" size={20} />
+            </a>
+          )}
+        </div>
+
+        {ativa && (
+          <div className="mt-3 flex items-center gap-2">
+            {/* "Já entreguei" e "Virou venda" abriam a mesma tela: ficou um botão só (24/12/2026) */}
+            <Button
+              variant="outline"
+              onClick={() => (enc.sale_id ? setEntregando(enc) : abrirVenda(enc))}
+              className="h-11 flex-1 gap-1.5 rounded-xl border-brand/30 bg-white font-semibold text-brand-dark shadow-none hover:bg-brand-soft hover:text-brand-dark md:flex-none md:px-5"
+            >
+              <MaterialIcon icon="check_circle" size={18} />
+              Já entreguei
+            </Button>
+            <Button variant="outline" onClick={() => abrirEdicao(enc)} className="h-11 gap-1.5 rounded-xl border-surface-line bg-white px-3.5 text-ink-2 shadow-none">
+              <MaterialIcon icon="edit" size={16} />
+              Editar
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setCancelando(enc)}
+              aria-label={`Cancelar a encomenda de ${enc.cliente_nome}`}
+              className="h-11 w-11 rounded-xl border-surface-line bg-white px-0 text-ink-2 shadow-none md:ml-auto"
+            >
+              <MaterialIcon icon="delete" size={18} />
+            </Button>
+          </div>
+        )}
+        {ativa && enc.sale_id && (
+          <p className="mt-2 flex items-center gap-1 text-xs text-ok-ink">
+            <MaterialIcon icon="check_circle" size={16} />
+            Venda já registrada
+          </p>
+        )}
+
+        {precisaLancarVenda(enc) && (
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-warn-ink">
+              <MaterialIcon icon="error" size={18} />
+              Venda não lançada
+            </span>
+            <Button
+              variant="outline"
+              onClick={() => abrirVenda(enc)}
+              className="h-11 gap-1.5 rounded-xl border-brand/30 bg-white font-semibold text-brand-dark shadow-none hover:bg-brand-soft hover:text-brand-dark"
+            >
+              <MaterialIcon icon="point_of_sale" size={18} />
+              Lançar venda
+            </Button>
+          </div>
+        )}
+      </article>
+    );
+  };
+
   const hoje = hojeStr();
+  // Um bloco por dia de entrega, como a lista de vendas: o que separar hoje fica junto, com o total de unidades.
+  const porDia = useMemo(() => {
+    const dias = new Map();
+    for (const enc of visiveis) dias.set(enc.entregar_em, [...(dias.get(enc.entregar_em) || []), enc]);
+    return [...dias.entries()];
+  }, [visiveis]);
+  const contagem = { ativas: ativas.length, entregue: semVenda, cancelada: 0 };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <Button onClick={abrirNova} className="bg-brand hover:bg-brand-dark text-white gap-1.5 shrink-0">
+        {/* No celular a ação fica ao lado do título da tela (pages/Vendas) */}
+        <Button
+          onClick={abrirNova}
+          className="hidden shrink-0 gap-1.5 rounded-xl bg-brand px-4 font-semibold text-white hover:bg-brand-dark md:inline-flex md:h-11"
+        >
           <MaterialIcon icon="add_circle" size={18} />
           Nova encomenda
         </Button>
-        <div className="flex gap-1 bg-white rounded-xl border border-ink-shadow/5 p-1 overflow-x-auto [scrollbar-width:none]">
-          {FILTROS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => setFiltro(f.value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors min-h-[40px] ${
-                filtro === f.value ? "bg-brand text-white" : "text-ink-2 hover:bg-surface"
-              }`}
-            >
-              {f.label}
-              {f.value === "ativas" && ativas.length > 0 && (
-                <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${filtro === "ativas" ? "bg-white/25" : "bg-[#f59e0b]/20 text-[#92400e]"}`}>
-                  {ativas.length}
-                </span>
-              )}
-              {f.value === "entregue" && semVenda > 0 && (
-                <span
-                  title="Entregues sem venda lançada"
-                  className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${filtro === "entregue" ? "bg-white/25" : "bg-brand/10 text-brand-dark"}`}
-                >
-                  {semVenda}
-                </span>
-              )}
-            </button>
-          ))}
+        <div role="group" aria-label="Situação" className="grid h-12 grid-cols-3 gap-0.5 rounded-xl border border-surface-line bg-white p-[3px] md:h-11 md:w-[26rem]">
+          {FILTROS.map((f) => {
+            const ativo = filtro === f.value;
+            return (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={ativo}
+                onClick={() => setFiltro(f.value)}
+                className={`min-w-0 whitespace-nowrap rounded-[9px] px-1 text-sm transition-colors ${
+                  ativo ? "bg-brand-soft font-semibold text-brand-dark" : "font-medium text-ink-2 active:bg-surface md:hover:bg-surface"
+                }`}
+              >
+                {f.label}
+                {contagem[f.value] > 0 && (
+                  <span
+                    title={f.value === "entregue" ? "Entregues sem venda lançada" : undefined}
+                    className="ml-1.5 inline-block min-w-5 rounded-full bg-warn-soft px-1.5 py-0.5 font-mono-numbers text-xs font-bold leading-4 text-warn-ink"
+                  >
+                    {contagem[f.value]}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+        <p className="text-xs text-ink-2 md:ml-auto md:max-w-xs md:text-right">
+          Só baixa o estoque e entra no faturamento quando você toca em <strong className="font-semibold">Já entreguei</strong>.
+        </p>
       </div>
-
-      <p className="text-xs text-ink-2">
-        A encomenda guarda o pedido do cliente para a data combinada. Ela não baixa o estoque nem entra no
-        faturamento: isso só acontece quando você toca em <strong>Virou venda</strong>.
-      </p>
 
       {/* Resumo para montar o pedido à fábrica */}
       {filtro === "ativas" && resumo.length > 0 && (
-        <div className="bg-white rounded-2xl border border-brand-gold/40 overflow-hidden">
+        <div className="overflow-hidden rounded-2xl border border-brand-gold-line bg-white">
           <button
             type="button"
             onClick={() => setResumoAberto((v) => !v)}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 bg-[#fffbeb] text-left min-h-[44px]"
+            className="flex min-h-12 w-full items-center justify-between gap-3 bg-brand-gold-soft px-4 py-2.5 text-left"
             aria-expanded={resumoAberto}
           >
             <span className="font-plus-jakarta font-bold text-ink">
-              Para montar o pedido · <span className="font-mono-numbers">{abertas.length}</span> encomenda{abertas.length !== 1 ? "s" : ""} aberta{abertas.length !== 1 ? "s" : ""}
+              Pedir à fábrica · <span className="font-mono-numbers">{totalResumo}</span> unidade{totalResumo !== 1 ? "s" : ""}
             </span>
-            <MaterialIcon icon={resumoAberto ? "expand_less" : "expand_more"} size={20} className="text-ink-2 shrink-0" />
+            <MaterialIcon icon={resumoAberto ? "expand_less" : "expand_more"} size={20} className="shrink-0 text-brand-gold-ink" />
           </button>
           {resumoAberto && (
-            <div className="px-4 py-3 space-y-2">
+            <div className="space-y-2 border-t border-brand-gold-line px-4 py-3">
               <ul className="space-y-1">
                 {resumo.map((r) => (
-                  <li key={r.inventory_item_id || r.nome} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-ink truncate">{r.nome}</span>
-                    <span className="font-bold text-ink font-mono-numbers shrink-0">{r.qtd}</span>
+                  <li key={r.inventory_item_id || r.nome} className="flex gap-2 text-sm text-ink">
+                    <span className="min-w-6 shrink-0 font-mono-numbers font-bold">{r.qtd}×</span>
+                    <span className="min-w-0 break-words">{r.nome}</span>
                   </li>
                 ))}
               </ul>
               <p className="text-xs text-ink-2">
-                Soma das encomendas ainda não pedidas à fábrica. Na hora de pedir, o bloco de encomendas na{" "}
+                Soma de {abertas.length === 1 ? "1 encomenda ainda não pedida" : `${abertas.length} encomendas ainda não pedidas`}. Na{" "}
                 <Link to="/Gestao?tab=reposicao" className="font-semibold text-brand-dark underline underline-offset-2">Reposição</Link>{" "}
-                soma isso ao pedido para você.
+                um toque soma isso ao seu pedido.
               </p>
             </div>
           )}
@@ -277,7 +382,7 @@ export default function TabEncomendas({
               <p className="text-sm text-ink-2 max-w-sm">
                 Cliente pediu para uma data combinada? Registre aqui e o app lembra você na hora de pedir à fábrica.
               </p>
-              <Button onClick={abrirNova} className="mt-4 bg-brand hover:bg-brand-dark text-white gap-1.5">
+              <Button onClick={abrirNova} className="mt-4 h-11 gap-1.5 rounded-xl bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
                 <MaterialIcon icon="add_circle" size={18} />
                 Nova encomenda
               </Button>
@@ -285,107 +390,23 @@ export default function TabEncomendas({
           )}
         </div>
       ) : (
-        <div className="space-y-3">
-          {visiveis.map((enc) => {
-            const dias = diasAte(enc.entregar_em, hoje);
-            const ativa = STATUS_ATIVOS.includes(enc.status);
-            const atrasada = ativa && dias !== null && dias < 0;
-            const tel = enc.telefone || null;
+        <div className="space-y-4">
+          {porDia.map(([dia, encs]) => {
+            const dias = diasAte(dia, hoje);
+            const prazo = filtro === "ativas" ? rotuloPrazo(dias) : "";
+            const atrasada = filtro === "ativas" && dias !== null && dias < 0;
+            const unidades = encs.reduce((n, e) => n + totalUnidades(e), 0);
             return (
-              <Card key={enc.id} className={`bg-white rounded-2xl shadow-sm border border-ink-shadow/5 overflow-hidden border-l-[3px] ${COR_STATUS[enc.status] || ""}`}>
-                <CardContent className="p-4 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="font-semibold text-ink truncate">{enc.cliente_nome}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                          enc.status === "entregue" ? "bg-ok/10 text-ok-ink"
-                            : enc.status === "cancelada" ? "bg-surface-2 text-ink-2"
-                            : enc.status === "pedida" ? "bg-brand-gold-ink/10 text-brand-gold-ink"
-                            : "bg-[#fef3c7] text-[#92400e]"
-                        }`}>
-                          {ROTULO_STATUS[enc.status] || enc.status}
-                        </span>
-                      </div>
-                      <p className={`mt-0.5 text-sm ${atrasada ? "text-err font-semibold" : "text-ink-2"}`}>
-                        <MaterialIcon icon="event" size={14} className="mr-1 align-[-2px]" />
-                        Entrega {formatDateOnly(enc.entregar_em, "EEEE, dd/MM")}
-                        {ativa && dias !== null ? ` · ${rotuloPrazo(dias)}` : ""}
-                      </p>
-                    </div>
-                    {tel && (
-                      <a
-                        href={getWhatsAppLink(tel)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`WhatsApp de ${enc.cliente_nome}`}
-                        className="flex items-center justify-center w-10 h-10 rounded-xl bg-ok/10 text-ok-ink hover:bg-ok/20 transition-colors shrink-0"
-                      >
-                        <MaterialIcon icon="chat" size={20} />
-                      </a>
-                    )}
-                  </div>
-
-                  <ul className="space-y-0.5">
-                    {itensValidos(enc.itens).map((it, i) => (
-                      <li key={`${it.inventory_item_id || it.nome}-${i}`} className="flex items-center justify-between gap-3 text-sm">
-                        <span className="text-ink truncate">{it.nome || "Produto"}</span>
-                        <span className="font-mono-numbers text-ink-2 shrink-0">× {it.qtd}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-xs text-ink-2">
-                    {totalUnidades(enc)} unidade{totalUnidades(enc) !== 1 ? "s" : ""}
-                    {tel ? ` · ${formatPhone(tel)}` : ""}
-                  </p>
-                  {enc.obs?.trim() && (
-                    <p className="w-fit max-w-full text-xs text-[#92400e] bg-[#fef3c7]/50 rounded-md px-2 py-1 whitespace-pre-wrap break-words">
-                      {enc.obs.trim()}
-                    </p>
-                  )}
-
-                  {ativa && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-ink-shadow/5 pt-3">
-                      {enc.sale_id ? (
-                        <span className="flex items-center gap-1 text-xs text-ok-ink">
-                          <MaterialIcon icon="check_circle" size={16} />
-                          Venda já registrada
-                        </span>
-                      ) : (
-                        <Button size="sm" onClick={() => abrirVenda(enc)} className="gap-1.5 h-10 bg-brand hover:bg-brand-dark text-white">
-                          <MaterialIcon icon="point_of_sale" size={16} />
-                          Virou venda
-                        </Button>
-                      )}
-                      <Button size="sm" variant="outline" onClick={() => (enc.sale_id ? setEntregando(enc) : abrirVenda(enc))} className="gap-1.5 h-10 text-ink-2">
-                        <MaterialIcon icon="check_circle" size={16} />
-                        Já entreguei
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => abrirEdicao(enc)} className="gap-1.5 h-10 text-ink-2">
-                        <MaterialIcon icon="edit" size={16} />
-                        Editar
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setCancelando(enc)} className="gap-1.5 h-10 ml-auto text-brand hover:bg-brand/5">
-                        <MaterialIcon icon="close" size={16} />
-                        Cancelar
-                      </Button>
-                    </div>
-                  )}
-
-                  {precisaLancarVenda(enc) && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-ink-shadow/5 pt-3">
-                      <span className="flex items-center gap-1 text-xs text-brand-dark font-semibold">
-                        <MaterialIcon icon="error" size={16} />
-                        Venda não lançada
-                      </span>
-                      <Button size="sm" onClick={() => abrirVenda(enc)} className="gap-1.5 h-10 ml-auto bg-brand hover:bg-brand-dark text-white">
-                        <MaterialIcon icon="point_of_sale" size={16} />
-                        Lançar venda
-                      </Button>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+              <section key={dia || "sem-data"}>
+                <h3 className="flex items-baseline justify-between gap-3 px-1 pb-2 text-sm text-ink-2">
+                  <span>
+                    <span className={`font-bold ${atrasada ? "text-err" : "text-ink"}`}>{prazo ? primeiraMaiuscula(prazo) : primeiraMaiuscula(formatDateOnly(dia, "EEEE, dd/MM"))}</span>
+                    {prazo ? ` · ${formatDateOnly(dia, "EEEE, dd/MM")}` : ""}
+                  </span>
+                  <span className="shrink-0"><span className="font-mono-numbers font-semibold">{unidades}</span> unidade{unidades !== 1 ? "s" : ""}</span>
+                </h3>
+                <div className={`${LISTA} divide-y divide-surface-line`}>{encs.map((enc) => renderEncomenda(enc))}</div>
+              </section>
             );
           })}
         </div>
@@ -405,11 +426,11 @@ export default function TabEncomendas({
         />
       )}
 
-      {/* Virou venda: o formulário de venda de sempre, pré-preenchido */}
+      {/* "Já entreguei": o formulário de venda de sempre, pré-preenchido */}
       <Dialog open={!!vendaDe} onOpenChange={(open) => { if (!open) fecharVenda(); }}>
         <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-2xl w-[95vw] max-h-[85dvh] overflow-y-auto overscroll-contain">
           <DialogHeader>
-            <DialogTitle className="font-plus-jakarta">{vendaDe?.status === "entregue" ? "Lançar venda" : "Virou venda"}</DialogTitle>
+            <DialogTitle className="font-plus-jakarta">Lançar a venda</DialogTitle>
             <DialogDescription className="text-ink-2">
               {vendaDe?.status === "entregue"
                 ? "Confira os produtos, o pagamento e a data da venda. Ao registrar, o estoque baixa."
@@ -564,7 +585,7 @@ function FormEncomenda({ onFechar, encomenda, franchiseId, currentUser, contacts
     }
 
     const tel = normalizePhone(telefone) || null;
-    // Telefone igual ao de um cliente cadastrado: liga a encomenda a ele (o "Virou venda" já vem com o cliente).
+    // Telefone igual ao de um cliente cadastrado: liga a encomenda a ele (a venda já vem com o cliente).
     let contato = contactId;
     if (!contato && tel) {
       const achado = contacts.find((c) => normalizePhone(c.telefone) === tel);

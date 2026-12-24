@@ -1,6 +1,6 @@
 // Encomendas (17/11/2026, pedido do Renato/Ribeirão): cliente encomenda para uma data futura.
 // Regras puras, testadas em encomendas.test.mjs. A encomenda NÃO mexe em estoque nem em faturamento:
-// só vira venda pelo formulário de venda normal ("Virou venda" ou "Já entreguei", desde 14/12/2026 os dois abrem a venda),
+// só vira venda pelo formulário de venda normal ("Já entreguei" abre a venda preenchida; até 24/12/2026 havia também "Virou venda"),
 // que baixa o estoque pelo trigger de sale_items. Entregue sem venda ganha "Lançar venda".
 // Proposta: cs-celso/planos/2026-11-17-proposta-encomendas.md · SQL: supabase/2026-11-17-encomendas.sql
 
@@ -93,7 +93,7 @@ export function daSemana(encomendas, hojeStr, dias = JANELA_SEMANA_DIAS) {
   });
 }
 
-/** O que preenche o formulário de venda em "Virou venda". */
+/** O que preenche o formulário de venda em "Já entreguei". */
 export function prefillDaVenda(encomenda) {
   const obs = String(encomenda?.obs || "").trim();
   return {

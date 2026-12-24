@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import MaisAcoesMenu from "./MaisAcoesMenu";
 import { toast } from "sonner";
 import { buildExportWorkbook, COLUNA_NUMERICA, montarTabelaPdf, textoPdf } from "@/lib/exportSheet";
 
@@ -17,13 +18,16 @@ import { registrarEvento as gravarEvento } from "@/lib/telemetria";
  *   nomeAba   – (opcional) nome da aba do Excel ("Vendas", "Despesas"...); sem ele, "Dados"
  *   abas      – (opcional) só o Excel: [{ nome, data, columns, titulo?, filtro? }] no lugar de data/columns
  *               (o Resultado sai com Resumo, Vendas e Despesas; o PDF continua sendo o de data/columns)
+ *   compacto  – (opcional) celular: um botão só com o ícone de baixar, que abre Excel e PDF
  */
+const BOTAO = "h-10 gap-1.5 rounded-xl border-surface-line bg-white px-3.5 text-sm font-medium text-ink-2 shadow-none md:h-10";
+
 function registrarEvento(evento, formato) {
   if (!evento) return;
   try { gravarEvento(`${evento}_${formato}`); } catch { /* telemetria não pode derrubar o download */ }
 }
 
-export default function ExportButtons({ data, columns, filename, title, evento, nomeAba = "Dados", abas = null, prepararDados = null }) {
+export default function ExportButtons({ data, columns, filename, title, evento, nomeAba = "Dados", abas = null, prepararDados = null, compacto = false }) {
   // prepararDados (opcional): async () => ({ data?, abas? }) na hora do clique, para o que a tela não
   // carrega (ex.: os produtos de cada venda em Vendas). Falhou = sai com o que a tela já tem.
   const dadosDoClique = async () => {
@@ -135,6 +139,20 @@ export default function ExportButtons({ data, columns, filename, title, evento, 
 
   if (!data || data.length === 0) return null;
 
+  if (compacto) {
+    return (
+      <MaisAcoesMenu
+        rotulo="Baixar a lista"
+        icone={ocupado ? "progress_activity" : "download"}
+        className={ocupado ? "[&_span]:animate-spin" : ""}
+        actions={[
+          { label: "Excel", icon: "download", onClick: handleExcel, disabled: ocupado },
+          { label: "PDF", icon: "picture_as_pdf", onClick: handlePdf, disabled: ocupado },
+        ]}
+      />
+    );
+  }
+
   return (
     <div className="flex gap-2">
       <Button
@@ -142,7 +160,7 @@ export default function ExportButtons({ data, columns, filename, title, evento, 
         size="sm"
         onClick={handleExcel}
         disabled={ocupado}
-        className="gap-1.5 text-ink-2 hover:text-ok-ink hover:border-ok/30 rounded-xl text-xs"
+        className={BOTAO}
       >
         <MaterialIcon icon="download" size={16} />
         Excel
@@ -152,7 +170,7 @@ export default function ExportButtons({ data, columns, filename, title, evento, 
         size="sm"
         onClick={handlePdf}
         disabled={ocupado}
-        className="gap-1.5 text-ink-2 hover:text-brand hover:border-brand/30 rounded-xl text-xs"
+        className={BOTAO}
       >
         <MaterialIcon icon="picture_as_pdf" size={16} />
         PDF

@@ -486,6 +486,8 @@ export default function Layout({ children, currentPageName }) {
   const { value: cardapioDigitalOn } = useFeatureFlagState(FEATURE_KEYS.CARDAPIO_DIGITAL);
   const uiV2 = uiV2Value && !isAdmin && !isCS;
   const uiV2Pending = uiV2Loading && !isAdmin && !isCS;
+  // Topo do computador mais baixo e sem repetir o nome da tela: só na casa nova do franqueado.
+  const topoBaixo = uiV2;
   // "?" de ajuda no topo (S10.2, 28/09/2026): mapa PURO rota → guia (ajudaRotaGuia.js,
   // testado). Só franqueado, só atrás de ui_v2, só quando a tela tem guia mapeado —
   // com a chave desligada, `uiV2` já é false e o botão nem aparece.
@@ -754,11 +756,14 @@ export default function Layout({ children, currentPageName }) {
         <main className="flex-1 flex flex-col min-w-0">
           {/* Top bar — desktop (hidden na Hoje do admin/CS: o cabeçalho da AdminHoje substitui) */}
           {!((isAdmin || isCS) && isHomePath) && (
-            <header className="hidden md:flex fixed top-0 right-0 z-40 h-20 items-center justify-between px-8 bg-surface/80 backdrop-blur-md" style={{ width: "calc(100% - 16rem)" }}>
+            <header className={`hidden md:flex fixed top-0 right-0 z-40 ${topoBaixo ? "h-16" : "h-20"} items-center justify-between px-8 bg-surface/80 backdrop-blur-md`} style={{ width: "calc(100% - 16rem)" }}>
               <div className="flex items-center gap-4">
-                <h1 className="text-lg font-semibold tracking-tight text-ink">
-                  {currentPageTitle}
-                </h1>
+                {/* franqueado: cada tela já abre com o título dela; aqui ele aparecia repetido logo acima */}
+                {!topoBaixo && (
+                  <h1 className="text-lg font-semibold tracking-tight text-ink">
+                    {currentPageTitle}
+                  </h1>
+                )}
               </div>
               <div className="flex items-center gap-3">
                 {!isAdmin && availableFranchises.length > 0 && (
@@ -782,7 +787,9 @@ export default function Layout({ children, currentPageName }) {
               {!uiV2 && (
                 <SidebarTrigger className="p-2 rounded-xl text-ink-2 hover:bg-white/50 transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center" />
               )}
-              {!isAdmin && availableFranchises.length > 1 ? (
+              {/* Menu novo: o alto da tela diz a UNIDADE (com 1 ou com várias); o nome da tela já é o título dela,
+                  logo abaixo (repetia "Vendas" duas vezes para quem tem uma unidade só). */}
+              {!isAdmin && availableFranchises.length > (uiV2 ? 0 : 1) ? (
                 <FranchiseSelector franchises={availableFranchises} encolher={uiV2} />
               ) : (
                 <h1 className={uiV2 ? "min-w-0 truncate text-lg font-semibold text-ink" : "text-lg font-semibold text-ink"}>
@@ -799,7 +806,7 @@ export default function Layout({ children, currentPageName }) {
                 <div className="relative group">
                   <button
                     onClick={() => setShowMobileMenu(!showMobileMenu)}
-                    className="w-9 h-9 rounded-full bg-[#f2e7e7] flex items-center justify-center text-ink-2 font-bold text-xs overflow-hidden"
+                    className="w-10 h-10 rounded-full bg-[#f2e7e7] flex items-center justify-center text-ink-2 font-bold text-xs overflow-hidden"
                   >
                     {currentUser.full_name?.charAt(0).toUpperCase()}
                   </button>
@@ -830,7 +837,7 @@ export default function Layout({ children, currentPageName }) {
           {/* pb-20 cobre a altura do menu de baixo (h-16); a area segura do iPhone
               (home indicator) soma por cima, senao o fim da tela fica atras do menu. */}
           <div className={`flex-1 min-h-0 overflow-auto ${
-            (isAdmin || isCS) && isHomePath ? "" : "md:pt-20"
+            (isAdmin || isCS) && isHomePath ? "" : topoBaixo ? "md:pt-16" : "md:pt-20"
           } pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0`}>
             <VoltarTrilhaBar />
             <div className="max-w-6xl mx-auto w-full">
@@ -858,10 +865,10 @@ export default function Layout({ children, currentPageName }) {
                         aria-label={item.label}
                         className="flex flex-col items-center -mt-10"
                       >
-                        <div className="w-12 h-12 rounded-full bg-[#9c4143] text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform border-4 border-surface">
+                        <div className="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform border-4 border-surface">
                           <MaterialIcon icon="add" size={24} aria-hidden="true" />
                         </div>
-                        <span className="text-xs font-bold text-[#9c4143] mt-1">{item.label}</span>
+                        <span className="text-xs font-bold text-brand mt-1">{item.label}</span>
                       </Link>
                     );
                   }
@@ -880,7 +887,7 @@ export default function Layout({ children, currentPageName }) {
                       // 48 px de altura e largura dividida: era ~40 px de area util no
                       // controle mais tocado do app
                       className={`flex-1 flex flex-col items-center justify-center gap-1 min-h-[48px] py-1 touch-manipulation active:opacity-60 ${
-                        isActive ? "text-[#9c4143]" : "text-ink-2"
+                        isActive ? "text-brand" : "text-ink-2"
                       }`}
                     >
                       <MaterialIcon icon={item.materialIcon} size={20} filled={isActive} aria-hidden="true" />

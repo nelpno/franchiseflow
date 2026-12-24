@@ -7,6 +7,7 @@
 //       podeExcluir && { label: "Excluir pedidos marcados", icon: "delete", onClick: …, perigo: true },
 //     ]}
 //     rotulo="Mais ações"        // opcional
+//     icone="download"           // opcional: botão só com o ícone (44 px); o rótulo vai no aria-label
 //     alinhar="direita"          // "direita" (padrão) | "esquerda": para que lado o menu abre
 //     className=""               // extra no botão (ex.: "w-full sm:w-auto")
 //   />
@@ -18,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { BTN_SECUNDARIO } from "./adminUi";
 
-export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", alinhar = "direita", className = "" }) {
+export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", icone = null, alinhar = "direita", className = "" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const itens = actions.filter((a) => a && !a.hidden);
@@ -63,10 +64,12 @@ export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", a
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`${BTN_SECUNDARIO} h-11 whitespace-nowrap ${className}`}
+        aria-label={icone ? rotulo : undefined}
+        title={icone ? rotulo : undefined}
+        className={`${BTN_SECUNDARIO} h-11 whitespace-nowrap ${icone ? "w-11 px-0" : ""} ${className}`}
       >
-        {rotulo}
-        <MaterialIcon icon="expand_more" size={18} aria-hidden="true" />
+        {icone ? <MaterialIcon icon={icone} size={20} aria-hidden="true" /> : rotulo}
+        {!icone && <MaterialIcon icon="expand_more" size={18} aria-hidden="true" />}
       </button>
       {open && (
         <div

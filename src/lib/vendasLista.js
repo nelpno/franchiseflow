@@ -6,6 +6,7 @@
 // - rotuloRecebimento: "Recebido em dd/mm" pelo confirmed_at em Brasília (S12.1).
 
 import { getSaleNetValue } from "./financialCalcs.js";
+import { resolveReceiptAddress } from "./receiptUtils.js";
 
 export const PAGINA_VENDAS = 50;
 
@@ -141,6 +142,23 @@ export function agruparPorDia(list, todayStr, ontemStr) {
 export function telefoneDaVenda(sale, contactsMap = {}) {
   const c = sale?.contact_id ? contactsMap[sale.contact_id] : null;
   return c?.telefone || sale?.contact_phone || null;
+}
+
+/**
+ * O que a venda aberta mostra do cliente. Na ENTREGA vale o endereço da venda (o cliente pode pedir em
+ * outro lugar), depois o do cadastro, a mesma ordem do comprovante. Fora dela, o do cadastro só ajuda a
+ * saber qual das Adrianas é. Venda sem cadastro mostra o telefone que ela guardou.
+ */
+export function clienteDaVendaAberta(sale, contactsMap = {}) {
+  const contato = sale?.contact_id ? contactsMap[sale.contact_id] : null;
+  const daEntrega = resolveReceiptAddress({ sale, contact: contato });
+  const partes = daEntrega ? [daEntrega.address, daEntrega.neighborhood] : [contato?.endereco, contato?.bairro];
+  return {
+    temCadastro: !!contato,
+    telefone: telefoneDaVenda(sale, contactsMap),
+    entrega: !!daEntrega,
+    endereco: partes.map((p) => String(p || "").trim()).filter(Boolean).join(" - ") || null,
+  };
 }
 
 /**

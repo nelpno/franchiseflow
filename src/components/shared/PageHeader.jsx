@@ -14,6 +14,7 @@
 //
 // Os slots `mes` e `acao` vão à direita no desktop e descem para baixo do título no
 // celular, ocupando a linha inteira (a busca estica com `flex-1`, C6).
+// `acaoNaLinha`: título curto com UM botão (Vendas): no celular o botão fica ao lado do título.
 //
 // Peças para o slot `acao`:
 //   <BuscaCabecalho id="busca-unidades" value={q} onChange={setQ}
@@ -40,18 +41,19 @@ function Voltar({ voltar }) {
   );
 }
 
-export default function PageHeader({ voltar, acima, titulo, subtitulo, mes, situacao, acao, className = "" }) {
+export default function PageHeader({ voltar, acima, titulo, subtitulo, mes, situacao, acao, acaoNaLinha = false, className = "" }) {
   const direita = mes || situacao || acao;
   return (
     <header className={`space-y-1 ${className}`}>
       {voltar && <Voltar voltar={voltar} />}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className={acaoNaLinha ? "flex min-h-11 items-center justify-between gap-3" : "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"}>
         <div className="min-w-0">
           {acima && <p className="text-sm text-ink-3">{acima}</p>}
           <h1 className={H1}>{titulo}</h1>
           {subtitulo && <p className={SUBTITULO}>{subtitulo}</p>}
         </div>
-        {direita && (
+        {acaoNaLinha && acao}
+        {direita && !acaoNaLinha && (
           <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap sm:justify-end">
             {mes || (situacao && <p className="text-sm text-ink-3">{situacao}</p>)}
             {acao && <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">{acao}</div>}

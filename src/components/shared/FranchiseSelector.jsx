@@ -18,7 +18,7 @@ export default function FranchiseSelector({ franchises, encolher = false }) {
   // Single franchise — show name only
   if (franchises.length === 1) {
     return (
-      <div className={`${mw}flex items-center gap-2 px-3 py-1.5 rounded-xl bg-brand/5 text-sm font-medium text-brand`}>
+      <div className={`${mw}flex h-10 items-center gap-2 px-3 rounded-xl bg-brand/5 text-sm font-medium text-brand`}>
         <MaterialIcon icon="storefront" size={16} className={encolher ? "shrink-0" : undefined} />
         <span className={`${mw}truncate max-w-[160px]`}>
           {nomeDaUnidade(franchises[0])}
@@ -36,24 +36,23 @@ export default function FranchiseSelector({ franchises, encolher = false }) {
   };
 
   return (
-    <div className={`${mw}flex items-center gap-2`}>
-      <div className={`${mw}flex items-center gap-2 px-3 py-1.5 rounded-xl bg-brand/5`}>
-        <MaterialIcon icon="storefront" size={16} className="text-brand shrink-0" />
-        <select
-          value={selectedFranchise?.id || ""}
-          onChange={handleChange}
-          aria-label="Selecionar unidade"
-          className={`${mw}bg-transparent text-sm font-medium text-brand border-none outline-none cursor-pointer pr-1 max-w-[160px] truncate appearance-none`}
-          style={{ WebkitAppearance: "none" }}
-        >
-          {franchises.map((f) => (
-            <option key={f.id} value={f.id}>
-              {nomeDaUnidade(f)}
-            </option>
-          ))}
-        </select>
-        <MaterialIcon icon="expand_more" size={16} className="text-brand shrink-0 -ml-1" />
-      </div>
+    // O toque vale na caixa inteira (40 px): antes só o texto do nome (20 px) abria a lista.
+    <div className={`${mw}relative`}>
+      <MaterialIcon icon="storefront" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand" />
+      <select
+        value={selectedFranchise?.id || ""}
+        onChange={handleChange}
+        aria-label="Selecionar unidade"
+        className={`${mw}h-10 w-full max-w-[220px] cursor-pointer appearance-none truncate rounded-xl border-none bg-brand/5 pl-9 pr-8 text-sm font-medium text-brand outline-none focus-visible:ring-2 focus-visible:ring-brand/40`}
+        style={{ WebkitAppearance: "none" }}
+      >
+        {franchises.map((f) => (
+          <option key={f.id} value={f.id}>
+            {nomeDaUnidade(f)}
+          </option>
+        ))}
+      </select>
+      <MaterialIcon icon="expand_more" size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-brand" />
     </div>
   );
 }

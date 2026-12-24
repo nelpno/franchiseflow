@@ -28,6 +28,7 @@ import SaleForm from "./SaleForm";
 import SaleReceipt from "./SaleReceipt";
 import ChamarUber from "./ChamarUber";
 import ExportButtons from "@/components/shared/ExportButtons";
+import { LISTA, ROTULO } from "@/components/shared/adminUi";
 import { PAYMENT_METHODS, pagamentoDaVenda } from "@/lib/franchiseUtils";
 import { generateReceiptImage, generateReceiptPdf, isMobileDevice, preloadReceiptPdf, shareImage, printReceipt } from "@/lib/shareUtils";
 import { getSaleNetValue } from "@/lib/financialCalcs";
@@ -49,10 +50,13 @@ import {
   vendasAReceber,
   rotuloRecebimento,
   telefoneDaVenda,
+  clienteDaVendaAberta,
   horaEmBrasilia,
   diaMes,
   PAGINA_VENDAS,
 } from "@/lib/vendasLista";
+import { copiarTexto } from "@/lib/copiarTexto";
+import { registrarEvento } from "@/lib/telemetria";
 import { toast } from "sonner";
 import { format, startOfWeek, startOfMonth, endOfMonth, addMonths, subDays, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -68,9 +72,10 @@ function formatMonthLabel(offset) {
 
 const PERIOD_FILTERS = [
   { value: "today", label: "Hoje" },
-  { value: "week", label: "Esta semana" },
+  { value: "week", label: "Esta semana", curto: "Semana" },
   { value: "month", label: "Este mês" },
-  { value: "all", label: "Todas" },
+  // A tela carrega 6 meses (Vendas.jsx): "Todas" aqui se confundia com o "Todas" do recebimento, logo abaixo.
+  { value: "all", label: "6 meses" },
 ];
 
 const CONFIRMATION_FILTERS = [
@@ -83,6 +88,33 @@ const SOURCE_CONFIG = {
   manual: { label: "Manual", icon: "edit", className: "bg-ink-2/10 text-ink-2" },
   bot: { label: "Bot", icon: "smart_toy", className: "bg-brand-gold-ink/10 text-brand-gold-ink" },
 };
+
+const ACAO_DA_VENDA = "h-10 gap-1.5 rounded-xl border-surface-line bg-white px-3 text-sm font-medium text-ink-2 shadow-none";
+
+// Toque copia (23/12/2026): em 14 dias, ~20 pessoas tocaram no telefone, no endereço e na observação da
+// venda aberta e nada acontecia. É o que se passa ao motoboy ou ao Uber.
+function LinhaCopiar({ campo, texto, copiar = texto, className = "" }) {
+  const aoTocar = async (e) => {
+    e.stopPropagation();
+    if (await copiarTexto(copiar)) {
+      toast.success(`${campo} copiado`.replace("Observação copiado", "Observação copiada"));
+      registrarEvento("venda_copiou", { detalhe: campo });
+    } else {
+      toast.error("Não consegui copiar aqui.");
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={aoTocar}
+      aria-label={`Copiar ${campo.toLowerCase()}: ${texto}`}
+      className={`flex min-h-10 w-full items-center gap-3 rounded-lg text-left text-sm transition-colors active:bg-surface-line/60 md:w-fit md:max-w-full md:hover:underline ${className}`}
+    >
+      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{texto}</span>
+      <MaterialIcon icon="content_copy" size={16} className="shrink-0 opacity-60" aria-hidden="true" />
+    </button>
+  );
+}
 
 function getPaymentIcon(method) {
   const pm = PAYMENT_METHODS.find((p) => p.value === method);
@@ -228,7 +260,7 @@ export default function TabLancar({
   }, [contacts]);
 
   // Period filtering (regra em lib/vendasLista.js, a mesma de sempre, agora testada)
-  const filteredSales = useMemo(() => {
+  const vendasDoPeriodo = useMemo(() => {
     const monthRef = addMonths(new Date(), monthOffset);
     return filtrarVendas(sales, {
       period,
@@ -237,10 +269,15 @@ export default function TabLancar({
       monthStart: format(startOfMonth(monthRef), "yyyy-MM-dd"),
       monthEnd: format(endOfMonth(monthRef), "yyyy-MM-dd"),
       searchTerm,
-      confirmationFilter,
       contactsMap,
     });
-  }, [sales, period, monthOffset, searchTerm, confirmationFilter, contactsMap]);
+  }, [sales, period, monthOffset, searchTerm, contactsMap]);
+  const filteredSales = useMemo(
+    () => (confirmationFilter === "all"
+      ? vendasDoPeriodo
+      : vendasDoPeriodo.filter((s) => !!s.payment_confirmed === (confirmationFilter === "confirmed"))),
+    [vendasDoPeriodo, confirmationFilter]
+  );
 
   // S12.5 (chave ligada): lista por dia, 50 por vez; cabeçalho do dia com o total do dia inteiro.
   const gruposDoDia = useMemo(() => {
@@ -255,8 +292,11 @@ export default function TabLancar({
   const aReceber = useMemo(() => (uiV2 ? vendasAReceber(sales) : []), [uiV2, sales]);
   const aReceberTotal = useMemo(() => resumoVendas(aReceber).total, [aReceber]);
 
-  const handleToggleExpand = (saleId) => {
-    setExpandedSaleId((atual) => (atual === saleId ? null : saleId));
+  // A venda a receber aparece na caixa do alto E na lista do dia: abre só onde a pessoa tocou.
+  const [abertaNaCaixa, setAbertaNaCaixa] = useState(false);
+  const handleToggleExpand = (saleId, naCaixa = false) => {
+    setExpandedSaleId((atual) => (atual === saleId && abertaNaCaixa === naCaixa ? null : saleId));
+    setAbertaNaCaixa(naCaixa);
   };
 
   // Itens da venda aberta: carrega ao abrir E de novo depois de salvar uma edição
@@ -678,26 +718,14 @@ export default function TabLancar({
     );
   };
 
-  // Total pending count (ignores confirmation filter — used for badge)
-  const totalPendingCount = useMemo(() => {
-    const todayStr = format(new Date(), "yyyy-MM-dd");
-    const weekStart = format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
-    const monthRef = addMonths(new Date(), monthOffset);
-    const monthStart = format(startOfMonth(monthRef), "yyyy-MM-dd");
-    const monthEnd = format(endOfMonth(monthRef), "yyyy-MM-dd");
-
-    return sales.filter((s) => {
-      if (s.payment_confirmed) return false;
-      const saleDate = s.sale_date || s.created_at?.substring(0, 10) || "";
-      if (period === "today" && saleDate !== todayStr) return false;
-      if (period === "week" && saleDate < weekStart) return false;
-      if (period === "month" && (saleDate < monthStart || saleDate > monthEnd)) return false;
-      return true;
-    }).length;
-  }, [sales, period, monthOffset]);
-
-  // Summary for the filtered period (lista filtrada INTEIRA, nunca só a página visível)
-  const periodStats = useMemo(() => resumoVendas(filteredSales), [filteredSales]);
+  // Contagem e valor de cada filtro (Todas · A receber · Recebidas): período + busca INTEIROS, nunca só a
+  // página visível nem o filtro ligado. Substitui o resumo que repetia os mesmos três números embaixo.
+  const periodStats = useMemo(() => resumoVendas(vendasDoPeriodo), [vendasDoPeriodo]);
+  const statsDoFiltro = {
+    all: { n: periodStats.count, total: periodStats.total },
+    pending: { n: periodStats.pendingCount, total: periodStats.pendingTotal },
+    confirmed: { n: periodStats.confirmedCount, total: periodStats.confirmedTotal },
+  };
 
   // Export config — período e filtro no nome e no título (16/12/2026, auditoria B5): o arquivo respeita a
   // busca e o "A receber", e o título dizia só "(Este mês)"; alguém mandava o PDF de 3 vendas achando que
@@ -728,18 +756,33 @@ export default function TabLancar({
     return { filename, title, data, prepararDados };
   }, [filteredSales, contactsMap, period, monthOffset, franchiseName, confirmationFilter, searchTerm]);
 
+  const propsDoExport = {
+    data: exportConfig.data,
+    columns: SALES_EXPORT_COLUMNS,
+    filename: exportConfig.filename,
+    title: exportConfig.title,
+    evento: "planilha_vendas",
+    nomeAba: "Vendas",
+    prepararDados: exportConfig.prepararDados,
+  };
+
   // Ações da venda aberta, lista nova (S12.5): tudo com texto; Excluir fica sozinho numa
   // linha de baixo, do outro lado, longe do Editar. "Voltar para a receber" é o estorno
   // (contrato S6: desmarca o recebido, o Sobrou não muda, o evento do anúncio não volta).
   const renderAcoesV2 = (sale) => (
-    <div className="space-y-2 pt-1">
-      <div className="flex flex-wrap gap-2">
-        {temUber(sale) && <ChamarUber saleId={sale.id} endereco={`${sale.customer_address}|${sale.customer_neighborhood || ""}`} />}
+    <div className="space-y-2">
+      {/* celular: duas fileiras cheias (Editar + Enviar comprovante, Imprimir + PDF) */}
+      <div className="grid grid-cols-6 gap-2 sm:flex sm:flex-wrap">
+        {temUber(sale) && (
+          <div className="col-span-6 empty:hidden">
+            <ChamarUber saleId={sale.id} endereco={`${sale.customer_address}|${sale.customer_neighborhood || ""}`} />
+          </div>
+        )}
         <Button
           variant="outline"
           size="sm"
           onClick={(e) => { e.stopPropagation(); handleEditSale(sale); }}
-          className="gap-1.5 h-10 text-ink-2"
+          className={`${ACAO_DA_VENDA} col-span-2`}
         >
           <MaterialIcon icon="edit" size={16} />
           Editar
@@ -749,7 +792,7 @@ export default function TabLancar({
           size="sm"
           onClick={(e) => { e.stopPropagation(); handleShareSale(sale); }}
           disabled={sharingSaleId === sale.id}
-          className="gap-1.5 h-10 text-ink-2"
+          className={`${ACAO_DA_VENDA} col-span-4`}
         >
           <MaterialIcon
             icon={sharingSaleId === sale.id ? "progress_activity" : "share"}
@@ -763,7 +806,7 @@ export default function TabLancar({
           size="sm"
           onClick={(e) => { e.stopPropagation(); handlePrintSale(sale); }}
           disabled={printingSaleId === sale.id}
-          className="gap-1.5 h-10 text-ink-2"
+          className={`${ACAO_DA_VENDA} col-span-3`}
         >
           <MaterialIcon
             icon={printingSaleId === sale.id ? "progress_activity" : "print"}
@@ -777,7 +820,7 @@ export default function TabLancar({
           size="sm"
           onClick={(e) => { e.stopPropagation(); handlePdfSale(sale); }}
           disabled={pdfSaleId === sale.id}
-          className="gap-1.5 h-10 text-ink-2"
+          className={`${ACAO_DA_VENDA} col-span-3`}
         >
           <MaterialIcon
             icon={pdfSaleId === sale.id ? "progress_activity" : "download"}
@@ -787,14 +830,14 @@ export default function TabLancar({
           {pdfSaleId === sale.id ? "Gerando..." : "PDF"}
         </Button>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-shadow/5 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {sale.payment_confirmed ? (
           <Button
             variant="ghost"
             size="sm"
             onClick={(e) => handleToggleConfirmation(e, sale)}
             disabled={togglingIds.has(sale.id)}
-            className="h-10 text-ink-2 underline underline-offset-2"
+            className="h-10 px-0 text-sm text-ink-2 underline underline-offset-2 hover:bg-transparent"
           >
             Voltar para a receber
           </Button>
@@ -805,7 +848,7 @@ export default function TabLancar({
           variant="ghost"
           size="sm"
           onClick={(e) => { e.stopPropagation(); setDeletingSale(sale); }}
-          className="gap-1.5 h-10 text-brand hover:bg-brand/5"
+          className="h-10 gap-1.5 px-0 text-sm text-err hover:bg-transparent hover:text-err hover:underline"
         >
           <MaterialIcon icon="delete" size={16} />
           Excluir venda
@@ -816,59 +859,60 @@ export default function TabLancar({
 
   // Linha da venda, lista nova (S12.1/S12.5): nome, "#nº · hora · pagamento · entrega",
   // "Recebido em dd/mm" ou "A receber" + "Recebi", valor e WhatsApp do cliente.
-  // comDia: na caixa "A receber" não há título do dia acima da venda; sem o dia, sobrava só a hora (Guarulhos, 17/10/2026)
-  const renderLinhaV2 = (sale, comDia = false) => {
+  // naCaixa: na caixa "A receber" não há título do dia acima da venda; sem o dia, sobrava só a hora (Guarulhos, 17/10/2026)
+  const renderLinhaV2 = (sale, naCaixa = false) => {
+    const aberta = expandedSaleId === sale.id && abertaNaCaixa === naCaixa;
     const tel = telefoneDaVenda(sale, contactsMap);
     const detalhes = [
       sale.sale_number ? `#${sale.sale_number}` : null,
-      comDia ? (diaMes(sale.sale_date) || formatDateSafe(sale.created_at)) : null,
+      naCaixa ? (diaMes(sale.sale_date) || formatDateSafe(sale.created_at)) : null,
       horaEmBrasilia(sale.created_at),
       pagamentoDaVenda(sale).rotulo,
       sale.delivery_method === "delivery" ? "Entrega" : null,
     ].filter(Boolean).join(" · ");
     return (
       <div
-        className="flex items-center gap-2 p-3 sm:p-4 cursor-pointer hover:bg-surface/50 transition-colors"
-        onClick={() => handleToggleExpand(sale.id)}
+        className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors active:bg-surface md:hover:bg-surface"
+        onClick={() => handleToggleExpand(sale.id, naCaixa)}
       >
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-medium text-ink truncate">{getContactName(sale)}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium text-ink">{getContactName(sale)}</p>
+          {/* sem "..." aqui: se não couber, desce para a linha de baixo (forma de pagamento e entrega se leem inteiras) */}
+          <p className="text-xs text-ink-2">{detalhes}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+            <span className={sale.payment_confirmed ? "text-ok-ink" : "font-semibold text-warn-ink"}>{rotuloRecebimento(sale)}</span>
             {sale.source === "bot" && (
-              <span className="shrink-0 rounded-full px-1.5 py-px text-[11px] font-bold bg-brand-gold-ink/10 text-brand-gold-ink">
-                robô
-              </span>
+              <span className="rounded-full bg-brand-gold-soft px-1.5 font-semibold text-brand-gold-ink">robô</span>
             )}
-          </div>
-          <p className="text-xs text-ink-2 truncate">{detalhes}</p>
-          <p className={`text-xs ${sale.payment_confirmed ? "text-ok-ink" : "text-[#92400e] font-semibold"}`}>
-            {rotuloRecebimento(sale)}
           </p>
-          {sale.observacoes?.trim() && expandedSaleId !== sale.id && (
-            <p className="mt-1 w-fit max-w-full text-xs text-[#92400e] bg-[#fef3c7]/50 rounded-md px-2 py-0.5 line-clamp-1 break-words">
+          {sale.observacoes?.trim() && !aberta && (
+            <p className="mt-1 line-clamp-1 w-fit max-w-full break-words rounded-md bg-warn-soft/50 px-2 py-0.5 text-xs text-warn-ink">
               {sale.observacoes.trim()}
             </p>
           )}
         </div>
-        <span className="font-bold text-ink font-mono-numbers shrink-0">
-          {formatCurrency(getSaleNetValue(sale))}
-        </span>
-        {!sale.payment_confirmed && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={(e) => handleToggleConfirmation(e, sale)}
-            disabled={togglingIds.has(sale.id)}
-            className="h-10 px-3 shrink-0 text-ok-ink border-ok/40 hover:bg-ok/5 font-semibold"
-          >
-            {togglingIds.has(sale.id) ? (
-              <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
-            ) : (
-              "Recebi"
-            )}
-          </Button>
-        )}
+        {/* No celular o Recebi desce para baixo do valor: ao lado, cortava o nome do cliente ("Vera Lúci..."). */}
+        <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <span className="font-bold text-ink font-mono-numbers">
+            {formatCurrency(getSaleNetValue(sale))}
+          </span>
+          {!sale.payment_confirmed && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={(e) => handleToggleConfirmation(e, sale)}
+              disabled={togglingIds.has(sale.id)}
+              className="h-10 min-w-[76px] shrink-0 rounded-xl border-ok/40 bg-white px-3 text-sm font-semibold text-ok-ink shadow-none hover:bg-ok-soft hover:text-ok-ink"
+            >
+              {togglingIds.has(sale.id) ? (
+                <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
+              ) : (
+                "Recebi"
+              )}
+            </Button>
+          )}
+        </div>
         {tel && (
           <a
             href={getWhatsAppLink(tel)}
@@ -876,36 +920,39 @@ export default function TabLancar({
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             aria-label={`WhatsApp de ${getContactName(sale)}`}
-            className="flex items-center justify-center w-10 h-10 rounded-xl bg-ok/10 text-ok-ink hover:bg-ok/20 transition-colors shrink-0"
+            title="Abrir o WhatsApp do cliente"
+            className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ok-soft text-ok-ink transition-colors active:bg-ok/20 md:hover:bg-ok/20"
           >
             <MaterialIcon icon="chat" size={20} />
           </a>
         )}
         <MaterialIcon
-          icon={expandedSaleId === sale.id ? "expand_less" : "expand_more"}
+          icon={aberta ? "expand_less" : "expand_more"}
           size={20}
-          className="hidden sm:inline-block text-ink-2 shrink-0"
+          className="hidden shrink-0 text-ink-3 sm:inline-block"
         />
       </div>
     );
   };
 
-  const renderSaleCard = (sale, comDia = false) => {
-      const isExpanded = expandedSaleId === sale.id;
+  const renderSaleCard = (sale, naCaixa = false) => {
+      const isExpanded = expandedSaleId === sale.id && abertaNaCaixa === naCaixa;
       const saleItemsList = expandedItems[sale.id] || [];
 
+      const Fora = uiV2 ? "div" : Card;
+      const Dentro = uiV2 ? React.Fragment : CardContent;
       return (
-        <Card
+        <Fora
           key={sale.id}
-          className={`bg-white rounded-2xl shadow-sm border border-ink-shadow/5 overflow-hidden border-l-[3px] ${
+          className={uiV2 ? "" : `bg-white rounded-2xl shadow-sm border border-ink-shadow/5 overflow-hidden border-l-[3px] ${
             sale.payment_confirmed
               ? "border-l-ok"
               : "border-l-[#f59e0b]"
           }`}
         >
-          <CardContent className="p-0">
+          <Dentro {...(uiV2 ? {} : { className: "p-0" })}>
             {/* Main row — lista nova (S12) numa função própria; desligada = a linha de sempre */}
-            {uiV2 ? renderLinhaV2(sale, comDia) : (
+            {uiV2 ? renderLinhaV2(sale, naCaixa) : (
               <div
                 className="flex items-center gap-3 p-4 cursor-pointer hover:bg-surface/50 transition-colors"
                 onClick={() => handleToggleExpand(sale.id)}
@@ -1007,197 +1054,163 @@ export default function TabLancar({
 
             {/* Expanded detail */}
             {isExpanded && (
-              <div className="border-t border-ink-shadow/5 px-4 py-3 bg-surface/50 space-y-3">
-                {/* Cliente: nomes repetem na carteira (7 Adrianas, 3 Deboras...),
-                    entao o que identifica QUAL cliente e o telefone + bairro. */}
-                {(() => {
-                  const contact = sale.contact_id ? contactsMap[sale.contact_id] : null;
-                  if (!contact) return null;
-                  const telefone = contact.telefone || "";
-                  const local = [contact.bairro, contact.endereco]
-                    .filter(Boolean)
-                    .join(" - ");
-                  return (
-                    <div className="space-y-1">
-                      <p className="text-xs font-medium text-ink-2 uppercase tracking-wider mb-1">
-                        Cliente
-                      </p>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex flex-col gap-0.5 min-w-0">
-                          {telefone ? (
-                            <span className="text-sm font-mono-numbers text-ink">
-                              {formatPhone(telefone)}
+              <div className="space-y-4 border-t border-surface-line bg-surface px-4 py-4 md:grid md:grid-cols-2 md:items-start md:gap-x-10 md:gap-y-4 md:space-y-0">
+                {/* Computador: quem e o recado de um lado, produtos e valores do outro. Celular: um embaixo do outro. */}
+                <div className="space-y-4">
+                  {/* Cliente: nomes repetem na carteira (7 Adrianas, 3 Deboras...), então o que identifica QUAL
+                      cliente é o telefone + endereço. O WhatsApp dele está no botão verde da linha, logo acima. */}
+                  {(() => {
+                    const c = clienteDaVendaAberta(sale, contactsMap);
+                    if (!c.temCadastro && !c.telefone && !c.endereco) return null;
+                    return (
+                      <div>
+                        <p className={ROTULO}>{c.entrega ? "Cliente e entrega" : "Cliente"}</p>
+                        {c.telefone ? (
+                          <LinhaCopiar campo="Telefone" texto={formatPhone(c.telefone)} className="font-mono-numbers text-ink" />
+                        ) : (
+                          <p className="py-2 text-sm text-ink-3">Sem telefone cadastrado</p>
+                        )}
+                        {c.endereco && <LinhaCopiar campo="Endereço" texto={c.endereco} className="text-ink-2" />}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Observação */}
+                  {sale.observacoes?.trim() && (
+                    <div>
+                      <p className={`${ROTULO} mb-1.5`}>Observação</p>
+                      <LinhaCopiar campo="Observação" texto={sale.observacoes.trim()} className="bg-warn-soft/50 px-3 py-2 text-warn-ink" />
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-4">
+                  {/* Sale items */}
+                  {saleItemsList.length > 0 ? (
+                    <div>
+                      <p className={ROTULO}>Produtos</p>
+                      {/* quantidade na frente, como se separa o pedido */}
+                      <ul className="mt-1.5 space-y-1.5">
+                        {saleItemsList.map((si) => (
+                          <li key={si.id} className="flex items-baseline gap-2 text-sm">
+                            <span className="w-7 shrink-0 font-bold font-mono-numbers text-ink">{si.quantity}×</span>
+                            <span className="min-w-0 flex-1 text-ink">{si.product_name}</span>
+                            <span className="shrink-0 font-mono-numbers text-ink-2">
+                              {formatCurrency(si.quantity * si.unit_price)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-ink-2">
+                      {expandedItems[sale.id] ? "Sem detalhamento de produtos" : "Carregando produtos…"}
+                    </p>
+                  )}
+
+                  {/* Pago em 2 formas (09/12/2026): quanto foi em cada uma */}
+                  {pagamentoDaVenda(sale).dividido && (
+                    <div className="space-y-1 border-t border-surface-line pt-3 text-sm">
+                      <p className={ROTULO}>Pagamento</p>
+                      {pagamentoDaVenda(sale).partes.map((p) => (
+                        <div key={p.metodo} className="flex justify-between">
+                          <span className="text-ink-2">{p.rotulo}</span>
+                          <span className="font-mono-numbers text-ink">{formatCurrency(p.valor)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Financial breakdown */}
+                  {(sale.card_fee_amount > 0 || sale.delivery_fee > 0 || sale.discount_amount > 0) && (
+                    <div className="space-y-1 border-t border-surface-line pt-3 text-sm">
+                      {linhasDesconto(sale).map((l) => (
+                        <div key={l.rotulo} className="flex justify-between">
+                          <span className="text-ink-2">{l.rotulo}</span>
+                          <span className="text-err font-mono-numbers">
+                            − {formatCurrency(l.valor)}
+                          </span>
+                        </div>
+                      ))}
+                      {sale.delivery_fee > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-ink-2">Frete cobrado</span>
+                          <span className="text-ok-ink font-mono-numbers">
+                            + {formatCurrency(sale.delivery_fee)}
+                          </span>
+                        </div>
+                      )}
+                      {sale.card_fee_amount > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-ink-2">
+                            {sale.payment_method_2
+                              ? `Taxa (${pagamentoDaVenda(sale).partes.filter((p) => p.taxaPercent).map((p) => `${p.rotulo} ${String(p.taxaPercent).replace(".", ",")}%`).join(" + ")})`
+                              : `Taxa ${sale.payment_method === "payment_link" ? "link" : "cartão"} (${sale.card_fee_percent}%)`}
+                            {sale.fee_passed_to_customer && " · paga pelo cliente"}
+                          </span>
+                          {sale.fee_passed_to_customer ? (
+                            <span className="text-ink-2 font-mono-numbers">
+                              {formatCurrency(sale.card_fee_amount)}
                             </span>
                           ) : (
-                            <span className="text-sm text-ink-2 italic">
-                              Sem telefone cadastrado
+                            <span className="text-err font-mono-numbers">
+                              - {formatCurrency(sale.card_fee_amount)}
                             </span>
                           )}
-                          {local && (
-                            <span className="text-xs text-ink-2 truncate">{local}</span>
-                          )}
                         </div>
-                        {telefone && (
-                          <a
-                            href={getWhatsAppLink(telefone)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-ok/10 text-ok-ink hover:bg-ok/20 transition-colors shrink-0"
-                          >
-                            <MaterialIcon icon="chat" size={16} />
-                            <span className="hidden sm:inline">WhatsApp</span>
-                            <span className="sm:hidden">Zap</span>
-                          </a>
-                        )}
-                      </div>
+                      )}
                     </div>
-                  );
-                })()}
+                  )}
 
-                {/* Sale items */}
-                {saleItemsList.length > 0 ? (
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-ink-2 uppercase tracking-wider mb-1">
-                      Produtos
-                    </p>
-                    {saleItemsList.map((si) => (
-                      <div
-                        key={si.id}
-                        className="flex items-center justify-between text-sm py-1"
-                      >
-                        <span className="text-ink">
-                          {si.product_name}{" "}
-                          <span className="text-ink-2">x{si.quantity}</span>
-                        </span>
-                        <span className="font-mono-numbers text-ink-2">
-                          {formatCurrency(si.quantity * si.unit_price)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-ink-2">
-                    {expandedItems[sale.id] ? "Sem detalhamento de produtos" : "Carregando produtos…"}
-                  </p>
-                )}
+                  {/* Profit margin (sai na lista nova: S12.5) */}
+                  {!uiV2 && saleItemsList.length > 0 && (() => {
+                    const custoTotal = saleItemsList.reduce(
+                      (sum, si) => sum + (parseFloat(si.cost_price) || 0) * (si.quantity || 1),
+                      0
+                    );
+                    const totalRecebido = getSaleNetValue(sale);
+                    const taxaCartao = sale.fee_passed_to_customer ? 0 : (parseFloat(sale.card_fee_amount) || 0);
+                    const lucro = totalRecebido - custoTotal - taxaCartao;
+                    const margem = totalRecebido > 0 ? (lucro / totalRecebido) * 100 : 0;
+                    const isPositive = lucro >= 0;
 
-                {/* Observação */}
-                {sale.observacoes?.trim() && (
-                  <div className="border-t border-ink-shadow/5 pt-2">
-                    <p className="text-xs font-medium text-ink-2 uppercase tracking-wider mb-1">
-                      Observação
-                    </p>
-                    <div className="flex items-start gap-1.5 text-sm text-[#92400e] bg-[#fef3c7]/50 rounded-md px-2.5 py-1.5">
-                      <MaterialIcon icon="sticky_note_2" size={15} className="shrink-0 mt-0.5 text-[#b45309]" />
-                      <span className="whitespace-pre-wrap break-words">{sale.observacoes.trim()}</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Pago em 2 formas (09/12/2026): quanto foi em cada uma */}
-                {pagamentoDaVenda(sale).dividido && (
-                  <div className="border-t border-ink-shadow/5 pt-2 space-y-1 text-sm">
-                    <p className="text-xs font-medium text-ink-2 uppercase tracking-wider mb-1">Pagamento</p>
-                    {pagamentoDaVenda(sale).partes.map((p) => (
-                      <div key={p.metodo} className="flex justify-between">
-                        <span className="text-ink-2">{p.rotulo}</span>
-                        <span className="font-mono-numbers text-ink">{formatCurrency(p.valor)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Financial breakdown */}
-                {(sale.card_fee_amount > 0 || sale.delivery_fee > 0 || sale.discount_amount > 0) && (
-                  <div className="border-t border-ink-shadow/5 pt-2 space-y-1 text-sm">
-                    {linhasDesconto(sale).map((l) => (
-                      <div key={l.rotulo} className="flex justify-between">
-                        <span className="text-ink-2">{l.rotulo}</span>
-                        <span className="text-err font-mono-numbers">
-                          − {formatCurrency(l.valor)}
-                        </span>
-                      </div>
-                    ))}
-                    {sale.delivery_fee > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-ink-2">Frete cobrado</span>
-                        <span className="text-ok-ink font-mono-numbers">
-                          + {formatCurrency(sale.delivery_fee)}
-                        </span>
-                      </div>
-                    )}
-                    {sale.card_fee_amount > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-ink-2">
-                          {sale.payment_method_2
-                            ? `Taxa (${pagamentoDaVenda(sale).partes.filter((p) => p.taxaPercent).map((p) => `${p.rotulo} ${String(p.taxaPercent).replace(".", ",")}%`).join(" + ")})`
-                            : `Taxa ${sale.payment_method === "payment_link" ? "link" : "cartão"} (${sale.card_fee_percent}%)`}
-                          {sale.fee_passed_to_customer && " · paga pelo cliente"}
-                        </span>
-                        {sale.fee_passed_to_customer ? (
-                          <span className="text-ink-2 font-mono-numbers">
-                            {formatCurrency(sale.card_fee_amount)}
-                          </span>
-                        ) : (
-                          <span className="text-err font-mono-numbers">
-                            - {formatCurrency(sale.card_fee_amount)}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Profit margin (sai na lista nova: S12.5) */}
-                {!uiV2 && saleItemsList.length > 0 && (() => {
-                  const custoTotal = saleItemsList.reduce(
-                    (sum, si) => sum + (parseFloat(si.cost_price) || 0) * (si.quantity || 1),
-                    0
-                  );
-                  const totalRecebido = getSaleNetValue(sale);
-                  const taxaCartao = sale.fee_passed_to_customer ? 0 : (parseFloat(sale.card_fee_amount) || 0);
-                  const lucro = totalRecebido - custoTotal - taxaCartao;
-                  const margem = totalRecebido > 0 ? (lucro / totalRecebido) * 100 : 0;
-                  const isPositive = lucro >= 0;
-
-                  return custoTotal > 0 ? (
-                    <div className="border-t border-ink-shadow/5 pt-2 space-y-1 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-ink-2">Custo dos produtos</span>
-                        <span className="font-mono-numbers text-ink-2">
-                          {formatCurrency(custoTotal)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-ink-2">Lucro da venda</span>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`font-bold font-mono-numbers ${
-                              isPositive ? "text-ok-ink" : "text-err"
-                            }`}
-                          >
-                            {formatCurrency(lucro)}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold inline-flex items-center ${
-                              !isPositive
-                                ? "bg-err/10 text-err"
-                                : margem < 25
-                                ? "bg-[#f59e0b]/10 text-[#b45309]"
-                                : "bg-ok/10 text-ok-ink"
-                            }`}
-                          >
-                            {!isPositive ? "\u2193" : margem < 25 ? "!" : "\u2191"} {Math.abs(margem).toFixed(0)}%
+                    return custoTotal > 0 ? (
+                      <div className="space-y-1 border-t border-surface-line pt-3 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-ink-2">Custo dos produtos</span>
+                          <span className="font-mono-numbers text-ink-2">
+                            {formatCurrency(custoTotal)}
                           </span>
                         </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-ink-2">Lucro da venda</span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`font-bold font-mono-numbers ${
+                                isPositive ? "text-ok-ink" : "text-err"
+                              }`}
+                            >
+                              {formatCurrency(lucro)}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold inline-flex items-center ${
+                                !isPositive
+                                  ? "bg-err/10 text-err"
+                                  : margem < 25
+                                  ? "bg-[#f59e0b]/10 text-[#b45309]"
+                                  : "bg-ok/10 text-ok-ink"
+                              }`}
+                            >
+                              {!isPositive ? "\u2193" : margem < 25 ? "!" : "\u2191"} {Math.abs(margem).toFixed(0)}%
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ) : null;
-                })()}
+                    ) : null;
+                  })()}
+                </div>
 
                 {/* Actions — lista nova: botões com texto e Excluir longe de Editar (S12.5) */}
-                {uiV2 && renderAcoesV2(sale)}
+                {uiV2 && <div className="md:col-span-2">{renderAcoesV2(sale)}</div>}
                 {!uiV2 && (
                 <div className="flex flex-wrap gap-1.5 sm:gap-2 pt-1">
                   {temUber(sale) && <ChamarUber saleId={sale.id} endereco={`${sale.customer_address}|${sale.customer_neighborhood || ""}`} />}
@@ -1290,39 +1303,35 @@ export default function TabLancar({
                 )}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </Dentro>
+        </Fora>
       );
   };
 
   return (
     <div className="space-y-4">
-      {/* Top bar */}
-      <div className="flex flex-col md:flex-row md:items-center gap-3">
+      {/* Barra da lista. No celular: período, busca + baixar, recebimento (a Nova Venda fica ao lado do
+          título e no "+" da barra de baixo). No computador: Nova Venda, período e busca na mesma linha. */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <Button
           onClick={handleNewSale}
-          className="bg-brand hover:bg-brand-dark text-white gap-1.5 shrink-0"
+          className="hidden shrink-0 gap-1.5 rounded-xl bg-brand px-4 font-semibold text-white hover:bg-brand-dark md:inline-flex md:h-11"
         >
           <MaterialIcon icon="add_circle" size={18} />
           Nova Venda
         </Button>
 
-        {/* Period tabs */}
-        {/* Sem barra de rolagem visível no celular (390 px): o corte do último botão já indica que rola. */}
-        <div className="flex gap-1 bg-white rounded-xl border border-ink-shadow/5 p-1 overflow-x-auto [scrollbar-width:none]">
+        {/* Período: os quatro cabem na largura do celular (360 px); abaixo disso, rola sem barra visível. */}
+        <div role="group" aria-label="Período" className="flex h-12 items-stretch gap-0.5 overflow-x-auto rounded-xl border border-surface-line bg-white p-[3px] [scrollbar-width:none] md:h-11 md:shrink-0">
           {PERIOD_FILTERS.map((pf) => {
+            const isActive = period === pf.value;
+            const tom = isActive ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink-2 md:hover:bg-surface";
             if (pf.value === "month") {
-              const isActive = period === "month";
               const monthLabel = formatMonthLabel(monthOffset);
               const prevDisabled = monthOffset <= MONTH_OFFSET_MIN;
               const nextDisabled = monthOffset >= 0;
               return (
-                <div
-                  key="month"
-                  className={`flex items-center rounded-lg whitespace-nowrap transition-colors min-h-[40px] ${
-                    isActive ? "bg-brand text-white" : "text-ink-2"
-                  }`}
-                >
+                <div key="month" className={`flex shrink-0 items-stretch rounded-[9px] transition-colors ${tom}`}>
                   <button
                     type="button"
                     aria-label="Mês anterior"
@@ -1331,17 +1340,16 @@ export default function TabLancar({
                       setMonthOffset((o) => Math.max(MONTH_OFFSET_MIN, o - 1));
                     }}
                     disabled={prevDisabled}
-                    className={`flex items-center justify-center min-w-[32px] min-h-[40px] rounded-l-lg transition-opacity ${
-                      prevDisabled ? "opacity-30 cursor-not-allowed" : "hover:bg-black/10"
-                    }`}
+                    className="flex w-8 items-center justify-center rounded-l-[9px] transition-opacity active:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30 md:hover:bg-black/10"
                   >
                     <MaterialIcon icon="chevron_left" size={18} />
                   </button>
                   <button
                     type="button"
                     aria-label={`Filtrar por ${monthLabel}`}
+                    aria-pressed={isActive}
                     onClick={() => setPeriod("month")}
-                    className="px-2 py-1.5 text-xs font-medium font-mono-numbers tabular-nums hover:bg-black/5 transition-colors min-w-[80px] text-center"
+                    className="min-w-[64px] whitespace-nowrap text-center text-xs font-semibold font-mono-numbers md:min-w-[80px] md:text-sm"
                   >
                     {monthLabel}
                   </button>
@@ -1353,9 +1361,7 @@ export default function TabLancar({
                       setMonthOffset((o) => Math.min(0, o + 1));
                     }}
                     disabled={nextDisabled}
-                    className={`flex items-center justify-center min-w-[32px] min-h-[40px] rounded-r-lg transition-opacity ${
-                      nextDisabled ? "opacity-30 cursor-not-allowed" : "hover:bg-black/10"
-                    }`}
+                    className="flex w-8 items-center justify-center rounded-r-[9px] transition-opacity active:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30 md:hover:bg-black/10"
                   >
                     <MaterialIcon icon="chevron_right" size={18} />
                   </button>
@@ -1365,56 +1371,66 @@ export default function TabLancar({
             return (
               <button
                 key={pf.value}
+                type="button"
+                aria-pressed={isActive}
+                aria-label={pf.label}
                 onClick={() => setPeriod(pf.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                  period === pf.value
-                    ? "bg-brand text-white"
-                    : "text-ink-2 hover:bg-surface"
-                }`}
+                className={`flex-1 whitespace-nowrap rounded-[9px] px-1 text-xs font-medium transition-colors md:flex-none md:px-3 md:text-sm ${tom}`}
               >
-                {pf.label}
+                {pf.curto ? <><span className="md:hidden">{pf.curto}</span><span className="hidden md:inline">{pf.label}</span></> : pf.label}
               </button>
             );
           })}
         </div>
 
-        {/* Search */}
-        <div className="relative flex-1 max-w-xs">
-          <MaterialIcon
-            icon="search"
-            size={18}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-2/60"
-          />
-          <Input
-            placeholder="Buscar por nome ou telefone..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9 bg-white"
-          />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <MaterialIcon
+              icon="search"
+              size={18}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
+            />
+            <Input
+              type="search"
+              aria-label="Buscar venda pelo nome ou telefone do cliente"
+              placeholder="Buscar nome ou telefone"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="rounded-xl border-surface-line bg-white pl-9 shadow-none placeholder:text-ink-3 md:h-11"
+            />
+          </div>
+          <div className="md:hidden">
+            <ExportButtons {...propsDoExport} compacto />
+          </div>
         </div>
       </div>
 
-      {/* Confirmation filter */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="flex gap-1 bg-white rounded-xl border border-ink-shadow/5 p-1">
-          {CONFIRMATION_FILTERS.map((cf) => (
-            <button
-              key={cf.value}
-              onClick={() => setConfirmationFilter(cf.value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                confirmationFilter === cf.value
-                  ? "bg-ink-2 text-white"
-                  : "text-ink-2 hover:bg-surface"
-              }`}
-            >
-              {uiV2 ? ({ all: "Todas", pending: "A receber", confirmed: "Recebidas" }[cf.value] || cf.label) : cf.label}
-              {cf.value === "pending" && totalPendingCount > 0 && (
-                <span className="ml-1.5 bg-[#f59e0b]/20 text-[#92400e] rounded-full px-1.5 py-0.5 text-[11px] font-bold">
-                  {totalPendingCount}
+      {/* Recebimento: filtro e resumo na mesma peça (ECRS). Cada botão mostra quantas e quanto. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Recebimento" className="grid w-full grid-cols-3 gap-1 rounded-2xl border border-surface-line bg-white p-1 md:w-[30rem]">
+          {CONFIRMATION_FILTERS.map((cf) => {
+            const ativo = confirmationFilter === cf.value;
+            const { n, total } = statsDoFiltro[cf.value];
+            const rotulo = uiV2 ? ({ all: "Todas", pending: "A receber", confirmed: "Recebidas" }[cf.value] || cf.label) : cf.label;
+            const tomDoN = cf.value === "pending" && n > 0 ? "font-bold text-warn-ink" : ativo ? "" : "text-ink-3";
+            return (
+              <button
+                key={cf.value}
+                type="button"
+                aria-pressed={ativo}
+                onClick={() => setConfirmationFilter(cf.value)}
+                className={`min-w-0 rounded-xl px-1 py-2 text-center transition-colors ${ativo ? "bg-brand-soft text-brand-dark" : "text-ink-2 active:bg-surface md:hover:bg-surface"}`}
+              >
+                <span className="block whitespace-nowrap text-xs font-medium">
+                  {rotulo} <span className={`font-mono-numbers ${tomDoN}`}>{n}</span>
                 </span>
-              )}
-            </button>
-          ))}
+                <span className={`mt-0.5 block whitespace-nowrap font-mono-numbers text-[13px] font-bold sm:text-sm ${ativo ? "" : "text-ink"}`}>
+                  {formatCurrency(total)}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Confirm all visible button — S12.2 (28/09/2026): sai com a chave ui_v2. A venda já nasce
@@ -1444,50 +1460,42 @@ export default function TabLancar({
           </Button>
         )}
 
-        {/* Export (Excel + PDF) */}
-        <div className="ml-auto">
-          <ExportButtons
-            data={exportConfig.data}
-            columns={SALES_EXPORT_COLUMNS}
-            filename={exportConfig.filename}
-            title={exportConfig.title}
-            evento="planilha_vendas"
-            nomeAba="Vendas"
-            prepararDados={exportConfig.prepararDados}
-          />
+        <div className="ml-auto hidden md:block">
+          <ExportButtons {...propsDoExport} />
         </div>
       </div>
 
       {/* S12.1 (chave ligada): o que falta receber, com "Recebi" direto na linha */}
       {uiV2 && aReceber.length > 0 && confirmationFilter !== "pending" && (
-        <div className="bg-white rounded-2xl border border-brand-gold/40 overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 bg-[#fffbeb]">
-            <h2 className="font-plus-jakarta font-bold text-ink">
-              A receber · <span className="font-mono-numbers">{aReceber.length}</span>
-              {/* S12.6: a caixa soma TODOS os meses carregados (Vendas carrega 6 meses); o chip e o resumo abaixo, só o período */}
-              <span className="ml-1.5 text-xs font-medium text-ink-2">dos últimos 6 meses</span>
-            </h2>
-            <span className="font-bold text-ink font-mono-numbers">{formatCurrency(aReceberTotal)}</span>
-            <p className="w-full text-xs text-ink-2">
-              Toque em Recebi quando o dinheiro entrar: confere o seu caixa e ensina o anúncio a achar clientes parecidos.
+        <div className="overflow-hidden rounded-2xl border border-brand-gold-line bg-white">
+          <div className="border-b border-brand-gold-line bg-brand-gold-soft px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-plus-jakarta font-bold text-ink">
+                A receber · <span className="font-mono-numbers">{aReceber.length}</span>
+              </h2>
+              <span className="font-bold text-ink font-mono-numbers">{formatCurrency(aReceberTotal)}</span>
+            </div>
+            {/* S12.6: a caixa soma TODOS os meses carregados (Vendas carrega 6 meses); os três botões acima, só o período */}
+            <p className="mt-0.5 text-xs text-ink-2">
+              Dos últimos 6 meses. Toque em Recebi quando o dinheiro entrar: confere o seu caixa e ensina o anúncio a achar clientes parecidos.
             </p>
           </div>
-          <ul className="divide-y divide-ink-shadow/5">
+          <ul className="divide-y divide-surface-line">
             {/* Tocar abre a venda aqui mesmo: a de data futura (robô, entrega amanhã) não
                 aparece na lista do mês/dia e só era alcançável por esta caixa (Bárbara, 30/09). */}
-            {aReceber.slice(0, 5).map((s) => expandedSaleId === s.id ? (
-              <li key={s.id} className="p-2">{renderSaleCard(s, true)}</li>
+            {aReceber.slice(0, 5).map((s) => expandedSaleId === s.id && abertaNaCaixa ? (
+              <li key={s.id}>{renderSaleCard(s, true)}</li>
             ) : (
               <li
                 key={s.id}
-                className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-surface/50 transition-colors"
-                onClick={() => handleToggleExpand(s.id)}
+                className="flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors active:bg-surface md:hover:bg-surface"
+                onClick={() => handleToggleExpand(s.id, true)}
               >
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-ink truncate">{getContactName(s)}</p>
-                  <p className="text-xs text-ink-2 truncate">
-                    {s.sale_number ? `#${s.sale_number} · ` : ""}
-                    {pagamentoDaVenda(s).rotulo} · {diaMes(s.sale_date) || formatDateSafe(s.created_at)}
+                  <p className="line-clamp-2 break-words font-medium leading-snug text-ink">{getContactName(s)}</p>
+                  <p className="text-xs text-ink-2">
+                    {s.sale_number ? <span className="hidden sm:inline">#{s.sale_number} · </span> : null}
+                    {diaMes(s.sale_date) || formatDateSafe(s.created_at)} · {pagamentoDaVenda(s).rotulo}
                   </p>
                 </div>
                 <span className="font-bold text-ink font-mono-numbers shrink-0">
@@ -1499,7 +1507,7 @@ export default function TabLancar({
                   size="sm"
                   onClick={(e) => handleToggleConfirmation(e, s)}
                   disabled={togglingIds.has(s.id)}
-                  className="h-10 px-3 shrink-0 text-ok-ink border-ok/40 hover:bg-ok/5 font-semibold"
+                  className="h-10 min-w-[76px] shrink-0 rounded-xl border-ok/40 bg-white px-3 text-sm font-semibold text-ok-ink shadow-none hover:bg-ok-soft hover:text-ok-ink"
                 >
                   {togglingIds.has(s.id) ? (
                     <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
@@ -1514,37 +1522,11 @@ export default function TabLancar({
             <button
               type="button"
               onClick={() => { setPeriod("all"); setConfirmationFilter("pending"); setSearchTerm(""); }}
-              className="w-full min-h-[44px] text-sm font-medium text-brand border-t border-ink-shadow/5 hover:bg-surface"
+              className="min-h-11 w-full border-t border-surface-line text-sm font-semibold text-brand-dark active:bg-surface md:hover:bg-surface"
             >
               Ver as {aReceber.length} vendas a receber
             </button>
           )}
-        </div>
-      )}
-
-      {/* Period summary */}
-      {filteredSales.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
-          <span className="flex items-center gap-1">
-            <MaterialIcon icon="schedule" size={14} className="text-[#f59e0b]" />
-            <strong className="text-ink font-mono-numbers">{periodStats.pendingCount}</strong>
-            {uiV2 ? " a receber" : ` pendente${periodStats.pendingCount !== 1 ? "s" : ""}`}
-            {" "}<span className="font-mono-numbers">({formatCurrency(periodStats.pendingTotal)})</span>
-          </span>
-          <span className="text-ink-shadow/20">|</span>
-          <span className="flex items-center gap-1">
-            <MaterialIcon icon="check_circle" size={14} className="text-ok" />
-            <strong className="text-ink font-mono-numbers">{periodStats.confirmedCount}</strong>
-            {" "}recebida{periodStats.confirmedCount !== 1 ? "s" : ""}
-            {" "}<span className="font-mono-numbers">({formatCurrency(periodStats.confirmedTotal)})</span>
-          </span>
-          <span className="text-ink-shadow/20">|</span>
-          <span>
-            Total{" "}
-            <strong className="text-ink font-mono-numbers">
-              {formatCurrency(periodStats.total)}
-            </strong>
-          </span>
         </div>
       )}
 
@@ -1580,12 +1562,14 @@ export default function TabLancar({
         uiV2 ? (
           <div className="space-y-4">
             {gruposNaTela.map((g) => (
-              <section key={g.dia || "sem-data"} className="space-y-2">
-                <h3 className="text-xs font-semibold text-ink-2 uppercase tracking-wider">
-                  {g.rotulo} · <span className="font-mono-numbers">{g.quantidade}</span> venda{g.quantidade !== 1 ? "s" : ""} ·{" "}
-                  <span className="font-mono-numbers">{formatCurrency(g.total)}</span>
+              <section key={g.dia || "sem-data"}>
+                <h3 className="flex items-baseline justify-between gap-3 px-1 pb-2 text-sm text-ink-2">
+                  <span>
+                    <span className="font-bold text-ink">{g.rotulo}</span> · <span className="font-mono-numbers">{g.quantidade}</span> venda{g.quantidade !== 1 ? "s" : ""}
+                  </span>
+                  <span className="font-semibold font-mono-numbers">{formatCurrency(g.total)}</span>
                 </h3>
-                <div className="space-y-3">{g.vendas.map((s) => renderSaleCard(s))}</div>
+                <div className={`${LISTA} divide-y divide-surface-line`}>{g.vendas.map((s) => renderSaleCard(s))}</div>
               </section>
             ))}
             {filteredSales.length > vendasNaTela && (

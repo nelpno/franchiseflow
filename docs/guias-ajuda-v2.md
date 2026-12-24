@@ -188,7 +188,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: bloco Entrega. (existe: `vendas-5.webp`)
 8. Confira o total no rodapé e toque em **Registrar venda**. Aparece "Venda registrada!", com o botão **Comprovante**.
    - Imagem: rodapé com o total. Seta em **Registrar venda**. (existe: `vendas-6.webp`)
-9. À parte: pedido para outro dia? Em **Vendas**, toque na aba **Encomendas** e em **Nova encomenda**: cliente, produtos e o dia de entregar. A encomenda não baixa o Estoque nem entra no faturamento. No dia, toque em **Virou venda**: abre a venda já preenchida. Ao montar o pedido à fábrica, as encomendas aparecem num quadro amarelo: marque e toque em **Somar ao pedido** (desde 24/11/2026).
+9. À parte: pedido para outro dia? Em **Vendas**, toque na aba **Encomendas** e em **Nova encomenda**: cliente, produtos e o dia de entregar. A encomenda não baixa o Estoque nem entra no faturamento. No dia, toque em **Já entreguei**: abre a venda já preenchida. Ao montar o pedido à fábrica, as encomendas aparecem num quadro amarelo: marque e toque em **Somar ao pedido** (desde 24/11/2026).
    - Imagem: aba Encomendas com a encomenda aberta. Seta em **Nova encomenda**. (existe: `vendas-encomenda.webp`)
 
 **Deu certo quando:** aparece "Venda registrada!" e a venda está na lista de **Vendas**, com o valor certo.
@@ -301,8 +301,8 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: barra de baixo. Seta em **Vendas**.
 2. Escolha o mês com as setas ao lado do nome do mês. Deixe marcado **Todas**, logo abaixo.
    - Imagem: alto da tela Vendas. Círculo nas setas ◀ ▶ e em **Todas**.
-3. Toque em **Excel**, na mesma linha. O arquivo é baixado no aparelho.
-   - Imagem: linha dos filtros. Seta em **Excel**.
+3. No celular, toque no botão de baixar, ao lado da busca, e em **Excel**. No computador, toque em **Excel**, à direita. O arquivo é baixado no aparelho.
+   - Imagem: menu do botão de baixar. Seta em **Excel**.
 4. Abra o arquivo baixado. No celular, ele fica em "Downloads" ou nas notificações.
    - Imagem: aviso de download do celular. Círculo no nome do arquivo.
 

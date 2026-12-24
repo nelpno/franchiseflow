@@ -17,26 +17,8 @@ function PedidoDestino({ painel }) {
   return <p className={`text-sm ${f.tom === "warn" ? "rounded-xl bg-warn-soft px-3 py-2 text-warn-ink" : "text-ink-2"}`} data-pedido-destino>{f.texto}</p>;
 }
 import { registrarEvento } from "@/lib/telemetria";
+import { copiarTexto as copiar } from "@/lib/copiarTexto";
 
-async function copiar(texto) {
-  try {
-    await navigator.clipboard.writeText(texto);
-    return true;
-  } catch {
-    // navegador sem permissão de área de transferência (http, iframe): seleção à moda antiga
-    const t = document.createElement("textarea");
-    t.value = texto;
-    t.setAttribute("readonly", "");
-    t.style.position = "fixed";
-    t.style.opacity = "0";
-    document.body.appendChild(t);
-    t.select();
-    let ok = false;
-    try { ok = document.execCommand("copy"); } catch { ok = false; }
-    document.body.removeChild(t);
-    return ok;
-  }
-}
 
 // Tocou em ligar com item vermelho: não vai ao servidor; leva ao 1º item que falta e conta o motivo (telemetria na página)
 function useRecusa(itens, onRecusado) {
