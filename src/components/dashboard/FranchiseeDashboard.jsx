@@ -942,7 +942,7 @@ export default function FranchiseeDashboard() {
         />
       )}
 
-      {!uiV2 && <FinancialObligationsCard marketingPayment={marketingPayment} mesAlvo={mesAlvoMarketing()} />}
+      {!uiV2 && <FinancialObligationsCard className="mb-4" marketingPayment={marketingPayment} mesAlvo={mesAlvoMarketing()} />}
 
       {!uiV2 && !modoReduzidoPrimeirosPassos && (
       <>

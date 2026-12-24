@@ -8,10 +8,8 @@ import { format, addMonths, parseISO } from "date-fns";
 import { getMarketingTargetMonth } from "@/lib/franchiseUtils";
 import HelpTip from "@/components/shared/HelpTip";
 import { ptBR } from "date-fns/locale";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -31,14 +29,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
-import { formatBRL } from "@/lib/formatters";
+import { formatBRL, formatBRLInteger } from "@/lib/formatters";
+import { edicaoDaVerba, VERBA_MINIMA } from "@/lib/pagamentos";
 import { registrarEvento } from "@/lib/telemetria";
+import ChavePixVerba from "@/components/marketing/ChavePixVerba";
+import { BTN_CONTORNO_MARCA, BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
 
 const BUCKET = "marketing-comprovantes";
-const MIN_AMOUNT = 200;
-// Chave Pix da verba de marketing (CNPJ da Maxi Massas) — decisão Nelson 27/09/2026 (S5.1).
-// Antes a franqueada não tinha onde achar essa chave dentro do app.
-const PIX_VERBA_MARKETING = "00.494.317/0001-21";
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 // Celular às vezes entrega o arquivo sem tipo (ou "application/octet-stream"): o PDF do banco
@@ -110,17 +107,55 @@ function getDefaultMonth() {
 function getMonthOptions() {
   const now = new Date();
   return [
-    { value: format(addMonths(now, -1), "yyyy-MM"), label: format(addMonths(now, -1), "MMMM yyyy", { locale: ptBR }) },
-    { value: format(now, "yyyy-MM"), label: format(now, "MMMM yyyy", { locale: ptBR }) },
-    { value: format(addMonths(now, 1), "yyyy-MM"), label: format(addMonths(now, 1), "MMMM yyyy", { locale: ptBR }) },
+    { value: format(addMonths(now, -1), "yyyy-MM"), label: nomeDoMes(addMonths(now, -1)) },
+    { value: format(now, "yyyy-MM"), label: nomeDoMes(now) },
+    { value: format(addMonths(now, 1), "yyyy-MM"), label: nomeDoMes(addMonths(now, 1)) },
   ];
 }
+
+const nomeDoMes = (d) => format(d, "MMMM", { locale: ptBR });
 
 function cap(str) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
-export default function MarketingPaymentSection() {
+const SITUACAO = {
+  confirmed: { rotulo: "Confirmada", icone: "check_circle", cor: "bg-ok-soft text-ok-ink" },
+  pending: { rotulo: "Em conferência", icone: "schedule", cor: "bg-brand-gold-soft text-brand-gold-ink" },
+  rejected: { rotulo: "Recusada", icone: "error", cor: "bg-brand-soft text-brand-dark" },
+};
+
+function Situacao({ status }) {
+  const s = SITUACAO[status] || SITUACAO.pending;
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${s.cor}`}>
+      <MaterialIcon icon={s.icone} size={16} aria-hidden="true" />
+      {s.rotulo}
+    </span>
+  );
+}
+
+// Campo do comprovante com a altura e a borda dos outros campos. O <label> é o alvo do toque.
+function CampoComprovante({ file, convertendo, onChange, trocar, inputRef }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1.5 text-sm font-medium text-ink-2">Comprovante</p>
+      <label
+        className={`flex h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border px-3 text-sm transition-colors focus-within:border-brand ${
+          file ? "border-surface-line bg-ok-soft text-ink" : "border-dashed border-ink-4 bg-white text-ink-2 active:bg-surface md:hover:bg-surface"
+        }`}
+      >
+        <MaterialIcon icon={file ? "check_circle" : "attach_file"} size={18} className={`shrink-0 ${file ? "text-ok-ink" : ""}`} aria-hidden="true" />
+        <span className="truncate">{convertendo ? "Preparando…" : file ? file.name : trocar ? "Trocar" : "Anexar"}</span>
+        <input ref={inputRef} type="file" accept={ACCEPT_COMPROVANTE} onChange={onChange} className="sr-only" aria-label="Comprovante do Pix" />
+      </label>
+    </div>
+  );
+}
+
+// Verba do anúncio: a mesma caixa em Marketing e em Pagamentos. `onPronto` avisa que a altura já é a final
+// (o atalho ?ir=verba só rola depois disso).
+export default function MarketingPaymentSection({ onPronto }) {
   const { selectedFranchise: ctxFranchise } = useAuth();
   const mountedRef = useRef(true);
   const evoId = ctxFranchise?.evolution_instance_id;
@@ -140,41 +175,41 @@ export default function MarketingPaymentSection() {
   // mensal já foi registrado. Confirma, gera despesa e sobe campanha sozinha.
   const [extraMode, setExtraMode] = useState(false);
   const [showProofReminder, setShowProofReminder] = useState(false);
-  const [copiedPix, setCopiedPix] = useState(false);
 
   const monthOptions = getMonthOptions();
 
-  const handleCopyPix = async () => {
-    try {
-      await navigator.clipboard.writeText(PIX_VERBA_MARKETING);
-      setCopiedPix(true);
-      toast.success("Chave Pix copiada!");
-      setTimeout(() => setCopiedPix(false), 3000);
-    } catch (err) {
-      toast.error(safeErrorMessage(err, "Não foi possível copiar. Selecione manualmente."));
-    }
-  };
-
+  // Resposta da unidade anterior que chega depois da troca é descartada; leitura que falha mostra o erro
+  // (antes o formulário aparecia vazio, como se a verba não tivesse sido registrada).
+  const evoRef = useRef(evoId);
+  evoRef.current = evoId;
+  const [falhou, setFalhou] = useState(false);
   const loadPayments = useCallback(async () => {
     if (!evoId) return;
+    const vale = () => mountedRef.current && evoRef.current === evoId;
     try {
       const data = await MarketingPayment.filter(
         { franchise_id: evoId },
         "-reference_month",
         12
       );
-      if (mountedRef.current) setPayments(data);
+      if (vale()) { setPayments(data || []); setFalhou(false); }
     } catch (err) {
       console.warn("Erro ao carregar pagamentos marketing:", err);
+      if (vale()) setFalhou(true);
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (vale()) setLoading(false);
     }
   }, [evoId]);
 
   useEffect(() => {
     mountedRef.current = true;
+    setLoading(true);
+    setPayments([]);
+    setSelectedMonth(getDefaultMonth());
+    sairDosModos();
     loadPayments();
     return () => { mountedRef.current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadPayments]);
 
   const currentPayment = payments.find((p) => p.reference_month === selectedMonth && p.kind !== "complemento");
@@ -184,10 +219,24 @@ export default function MarketingPaymentSection() {
   const totalMes = [currentPayment, ...extras]
     .filter((p) => p && p.status !== "rejected")
     .reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
-  const minAmount = extraMode ? 1 : MIN_AMOUNT;
-  const monthLabel = cap(
-    monthOptions.find((m) => m.value === selectedMonth)?.label || selectedMonth
-  );
+  const minAmount = extraMode ? 1 : VERBA_MINIMA;
+  const mesNome = nomeDoMes(parseISO(`${selectedMonth}-15`));
+  // Em 43% dos meses a unidade manda o mesmo valor do mês anterior (dez/2026): um toque preenche.
+  const chaveMesAnterior = format(addMonths(parseISO(`${selectedMonth}-15`), -1), "yyyy-MM");
+  const pagoAntes = payments.find((p) => p.reference_month === chaveMesAnterior && p.kind !== "complemento" && p.status === "confirmed");
+
+  useEffect(() => {
+    if (!loading) onPronto?.();
+  }, [loading, onPronto]);
+
+  const sairDosModos = () => {
+    setEditMode(false);
+    setAttachOnly(false);
+    setExtraMode(false);
+    setAmount("");
+    setAmountError(false);
+    limparArquivo();
+  };
 
   // Escolha em andamento: conversão que termina depois de Cancelar/trocar de modo ou de
   // outra escolha mais nova é descartada (limparArquivo e cada escolha avançam o contador).
@@ -235,6 +284,7 @@ export default function MarketingPaymentSection() {
   const proofMissing = !file && !(editMode && currentPayment?.proof_url);
 
   const amountInputRef = useRef(null);
+  const arquivoInputRef = useRef(null);
   const [amountError, setAmountError] = useState(false);
 
   const handleRegisterClick = () => {
@@ -242,7 +292,7 @@ export default function MarketingPaymentSection() {
     if (!amount || !numAmount) {
       setAmountError(true);
       amountInputRef.current?.focus();
-      toast.error("Digite quanto você pagou no PIX");
+      toast.error("Digite o valor do Pix que você fez.");
       return;
     }
     if (numAmount < minAmount) {
@@ -274,9 +324,8 @@ export default function MarketingPaymentSection() {
 
       await MarketingPayment.update(currentPayment.id, { proof_url: urlData.publicUrl });
 
-      toast.success("Comprovante anexado!");
-      limparArquivo();
-      setAttachOnly(false);
+      toast.success("Comprovante anexado.");
+      sairDosModos();
       await loadPayments();
 
       // Notificação por RPC removida (26/09/2026): "Pendências" na home do admin
@@ -320,24 +369,14 @@ export default function MarketingPaymentSection() {
       };
 
       if (editMode && currentPayment && !extraMode) {
-        const updatePayload = {
-          amount: numAmount,
-          status: "pending",
-          rejection_reason: null,
-        };
-        if (proofUrl !== null) {
-          updatePayload.proof_url = proofUrl;
-        }
-        await MarketingPayment.update(currentPayment.id, updatePayload);
+        const muda = edicaoDaVerba(currentPayment, { valor: numAmount, comprovante: proofUrl });
+        if (Object.keys(muda).length) await MarketingPayment.update(currentPayment.id, muda);
       } else {
         await MarketingPayment.create(payload);
       }
 
-      toast.success(extraMode ? "Valor adicional registrado!" : "Pagamento registrado!");
-      setAmount("");
-      limparArquivo();
-      setEditMode(false);
-      setExtraMode(false);
+      toast.success(editMode ? "Registro corrigido. A Maxi confere e confirma aqui." : "Verba registrada. A Maxi confere e confirma aqui.");
+      sairDosModos();
       await loadPayments();
 
       // Notificação por RPC removida (26/09/2026): "Pendências" na home do admin
@@ -355,351 +394,237 @@ export default function MarketingPaymentSection() {
     }
   };
 
-  if (loading || !evoId) return null;
+  if (!evoId) return null;
+  if (loading) {
+    return (
+      <section id="mkt-verba" className={`${CARTAO} space-y-3`} aria-busy="true">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-24 w-full" />
+      </section>
+    );
+  }
+
+  const status = currentPayment?.status;
+  const registrada = currentPayment && !editMode && !attachOnly && !extraMode;
+  const cancelar = (
+    <button type="button" onClick={sairDosModos} className={`${BTN_SECUNDARIO} h-12`}>Cancelar</button>
+  );
+  const girando = <MaterialIcon icon="progress_activity" size={18} className="animate-spin" aria-label="Enviando" />;
 
   return (
     <>
-    <Card className="bg-white rounded-2xl shadow-sm border border-ink-shadow/5">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-brand/10 rounded-lg">
-              <MaterialIcon icon="campaign" className="text-brand" size={20} />
-            </div>
-            <div>
-              <h3 className="font-plus-jakarta font-bold text-sm text-ink">
-                Investimento em Marketing <HelpTip tip="verbaMarketing" />
-              </h3>
-              {/* 27/11/2026 (Imirim): dizer de qual mês é a verba; no fim do mês o padrão já é o seguinte */}
-              <p className="text-xs text-ink-3">
-                Verba de {format(parseISO(`${selectedMonth}-15`), "MMMM", { locale: ptBR })}
-                {selectedMonth >= getDefaultMonth() ? ", roda o mês inteiro" : ""} · mínimo {formatBRL(minAmount)}
-              </p>
-            </div>
-          </div>
+    <section id="mkt-verba" aria-labelledby="mkt-verba-titulo" className={`${CARTAO} scroll-mt-20 transition-shadow`}>
+      <h2 id="mkt-verba-titulo" className={H3_CARTAO}>
+        Verba do anúncio <HelpTip tip="verbaMarketing" />
+      </h2>
 
-          <Select
-            value={selectedMonth}
-            onValueChange={(v) => {
-              // trocar de mês sai de qualquer modo de edição: o pagamento é outro
-              setSelectedMonth(v);
-              setAttachOnly(false);
-              setEditMode(false);
-              setExtraMode(false);
-              limparArquivo();
-              setAmount("");
-            }}
-          >
-            <SelectTrigger className="h-8 w-40 text-xs border-surface-line">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {monthOptions.map((m) => (
-                <SelectItem key={m.value} value={m.value} className="text-xs">
-                  {cap(m.label)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Chave Pix da verba (S5.1) — CNPJ da Maxi Massas, com botão Copiar */}
-        <div className="flex items-center justify-between gap-2 mb-4 p-2.5 rounded-xl bg-surface border border-surface-line">
-          <div className="min-w-0">
-            <p className="text-[11px] text-ink-3">Chave Pix (CNPJ) para pagar a verba</p>
-            <p className="text-sm font-medium text-ink truncate">{PIX_VERBA_MARKETING}</p>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 text-xs shrink-0"
-            onClick={handleCopyPix}
-          >
-            <MaterialIcon icon={copiedPix ? "check" : "content_copy"} size={14} className="mr-1" />
-            {copiedPix ? "Copiado!" : "Copiar"}
-          </Button>
-        </div>
-
-        {/* ─── Ja registrou ─── */}
-        {currentPayment && !editMode && !attachOnly && !extraMode ? (
-          <div>
-            <div className="flex items-center justify-between p-3 bg-surface rounded-xl">
-              <div>
-                <p className="text-lg font-bold text-ink">
-                  {formatBRL(parseFloat(currentPayment.amount))}
-                </p>
-                <p className="text-xs text-ink-3">
-                  Enviado em {format(parseISO(currentPayment.created_at), "dd/MM/yyyy")}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                {currentPayment.proof_url && (
-                  <ComprovanteLink
-                    url={currentPayment.proof_url}
-                    className="flex items-center gap-1 text-xs text-brand hover:underline"
-                  >
-                    <MaterialIcon icon="receipt_long" size={16} />
-                    Comprovante
-                  </ComprovanteLink>
-                )}
-                {currentPayment.status === "confirmed" && (
-                  <span className="flex items-center gap-1 text-xs font-medium text-ok-ink bg-ok/10 px-2 py-1 rounded-full">
-                    <MaterialIcon icon="check_circle" size={14} />
-                    Confirmado
-                  </span>
-                )}
-                {currentPayment.status === "pending" && (
-                  <span className="flex items-center gap-1 text-xs font-medium text-brand-gold-ink bg-brand-gold/10 px-2 py-1 rounded-full">
-                    <MaterialIcon icon="schedule" size={14} />
-                    Aguardando
-                  </span>
-                )}
-                {currentPayment.status === "rejected" && (
-                  <span className="flex items-center gap-1 text-xs font-medium text-err bg-err/10 px-2 py-1 rounded-full">
-                    <MaterialIcon icon="error" size={14} />
-                    Recusado
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {currentPayment.status === "rejected" && (
-              <div className="mt-3 p-3 bg-err/5 rounded-xl">
-                <p className="text-xs text-err mb-2">
-                  {currentPayment.rejection_reason || "Pagamento recusado"}
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 text-xs border-err text-err"
-                  onClick={() => {
-                    setEditMode(true);
-                    setAmount(String(currentPayment.amount));
-                  }}
-                >
-                  <MaterialIcon icon="refresh" size={14} className="mr-1" />
-                  Reenviar
-                </Button>
-              </div>
-            )}
-
-            {currentPayment.status === "pending" && (
-              <div className="mt-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 text-xs"
-                  onClick={() => { setEditMode(true); setAmount(String(currentPayment.amount)); limparArquivo(); }}
-                >
-                  <MaterialIcon icon={currentPayment.proof_url ? "edit" : "attach_file"} size={14} className="mr-1" />
-                  {currentPayment.proof_url ? "Editar / trocar comprovante" : "Anexar comprovante"}
-                </Button>
-                {!currentPayment.proof_url && (
-                  <p className="text-[11px] text-brand-gold-ink mt-1.5">
-                    Pagamento sem comprovante — anexe pra agilizar a confirmação.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Já confirmado e sem comprovante: dá pra anexar depois. Na prática o admin
-                confirma o pagamento antes de a franqueada voltar pra anexar, e o botão de
-                cima (status pending) nunca aparecia pra ela. */}
-            {currentPayment.status === "confirmed" && !currentPayment.proof_url && (
-              <div className="mt-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 text-xs"
-                  onClick={() => { setAttachOnly(true); limparArquivo(); }}
-                >
-                  <MaterialIcon icon="attach_file" size={14} className="mr-1" />
-                  Anexar comprovante
-                </Button>
-                <p className="text-[11px] text-brand-gold-ink mt-1.5">
-                  Registrado sem comprovante. Você ainda pode anexar — o valor confirmado não muda.
-                </p>
-              </div>
-            )}
-
-            {extras.length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                {extras.map((x) => (
-                  <div key={x.id} className="flex items-center justify-between gap-2 px-3 py-2 bg-surface rounded-xl text-xs">
-                    <span className="text-ink">
-                      + {formatBRL(parseFloat(x.amount))} <span className="text-ink-3">adicional · {format(parseISO(x.created_at), "dd/MM")}</span>
-                    </span>
-                    <span className="flex items-center gap-2 shrink-0">
-                      {x.proof_url && (
-                        <ComprovanteLink url={x.proof_url} className="text-brand hover:underline">
-                          Comprovante
-                        </ComprovanteLink>
-                      )}
-                      <span className={x.status === "confirmed" ? "text-ok-ink" : x.status === "rejected" ? "text-err" : "text-brand-gold-ink"}>
-                        {x.status === "confirmed" ? "Confirmado" : x.status === "rejected" ? (x.rejection_reason || "Recusado") : "Aguardando"}
-                      </span>
-                    </span>
-                  </div>
-                ))}
-                <p className="text-xs font-medium text-ink px-1">Total do mês: {formatBRL(totalMes)}</p>
-              </div>
-            )}
-
-            {/* Só com o mensal CONFIRMADO: a overview do admin conta "pagou o mês" por qualquer
-                linha confirmada, então adicional com mensal pendente/recusado marcaria o mês pago. */}
-            {currentPayment.status === "confirmed" && (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="mt-2 h-8 text-xs text-brand"
-                onClick={() => { setExtraMode(true); setAmount(""); limparArquivo(); }}
-              >
-                <MaterialIcon icon="add" size={14} className="mr-1" />
-                Mandar valor adicional
-              </Button>
-            )}
-          </div>
-        ) : attachOnly && currentPayment ? (
-          /* ─── Anexo tardio: só o arquivo, valor travado ─── */
-          <div className="space-y-3">
-            <div className="p-3 bg-surface rounded-xl">
-              <p className="text-lg font-bold text-ink">
-                {formatBRL(parseFloat(currentPayment.amount))}
-              </p>
-              <p className="text-xs text-ink-3">
-                Pagamento já confirmado · {monthLabel}
-              </p>
-            </div>
-
-            <div>
-              <Label className="text-xs text-ink-2">Comprovante do PIX</Label>
-              <label className="flex items-center gap-1.5 h-9 px-3 border border-dashed border-ink-4 rounded-md cursor-pointer hover:bg-surface text-xs text-ink-2 mt-0.5">
-                <MaterialIcon icon="attach_file" size={14} />
-                <span className="truncate">{convertendo ? "Preparando…" : file ? file.name : "Escolher arquivo"}</span>
-                <input
-                  type="file"
-                  accept={ACCEPT_COMPROVANTE}
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            <div className="flex gap-2">
-              <Button
-                onClick={handleAttachOnly}
-                disabled={submitting || convertendo || !file}
-                className="flex-1 h-9 bg-brand hover:bg-brand-dark text-white text-sm font-medium"
-              >
-                {submitting ? (
-                  <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
-                ) : (
-                  <>
-                    <MaterialIcon icon="attach_file" size={16} className="mr-1.5" />
-                    Anexar comprovante
-                  </>
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 text-xs"
-                onClick={() => { setAttachOnly(false); limparArquivo(); }}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </div>
+      {/* 27/11/2026 (Imirim): dizer de qual mês é a verba; nos últimos 5 dias o padrão já é o seguinte */}
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <Select
+          value={selectedMonth}
+          onValueChange={(v) => {
+            // trocar de mês sai de qualquer modo de edição: o pagamento é outro
+            setSelectedMonth(v);
+            sairDosModos();
+          }}
+        >
+          <SelectTrigger aria-label="Mês da verba" className="h-11 w-[8.75rem] shrink-0 rounded-xl border-surface-line bg-white text-sm font-semibold text-ink md:h-11">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {monthOptions.map((m) => (
+              <SelectItem key={m.value} value={m.value} className="min-h-11">
+                {cap(m.label)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {!falhou && (registrada ? (
+          <Situacao status={status} />
         ) : (
-          /* ─── Formulario ─── */
-          <div className="space-y-3">
+          <p className="min-w-0 flex-1 text-sm leading-snug text-ink-2">
+            {extraMode
+              ? "Mais verba para o mesmo mês."
+              : <>{selectedMonth >= getDefaultMonth() && "Roda o mês inteiro. "}Mínimo de {formatBRLInteger(VERBA_MINIMA)}.</>}
+          </p>
+        ))}
+      </div>
+
+      {falhou ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-surface px-3.5 py-2">
+          <p className="text-sm text-ink-2">Não consegui carregar a verba agora.</p>
+          <button type="button" onClick={loadPayments} className={LINK_ACAO}>Tentar de novo</button>
+        </div>
+      ) : registrada ? (
+        <div className="mt-4">
+          <p className="font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink">
+            {formatBRL(parseFloat(currentPayment.amount))}
+          </p>
+          <div className="flex min-h-10 flex-wrap items-center gap-x-3 text-sm text-ink-2">
+            <span>Enviada em {format(parseISO(currentPayment.created_at), "dd/MM/yyyy")}</span>
+            {currentPayment.proof_url && (
+              <ComprovanteLink url={currentPayment.proof_url} className={LINK_ACAO}>Ver comprovante</ComprovanteLink>
+            )}
+          </div>
+
+          {status === "rejected" && (
+            <div className="mt-2 rounded-xl bg-brand-soft p-3.5">
+              <p className="text-sm text-ink">{currentPayment.rejection_reason || "A Maxi não conseguiu confirmar este Pix."}</p>
+              <button
+                type="button"
+                className={`${BTN_PRIMARIO} mt-3 h-11 w-full sm:w-auto`}
+                onClick={() => { setEditMode(true); setAmount(String(currentPayment.amount)); }}
+              >
+                Corrigir e reenviar
+              </button>
+            </div>
+          )}
+
+          {status === "pending" && (
+            <button
+              type="button"
+              className={`${currentPayment.proof_url ? BTN_SECUNDARIO : BTN_CONTORNO_MARCA} mt-2 h-11 w-full sm:w-auto`}
+              onClick={() => { setEditMode(true); setAmount(String(currentPayment.amount)); limparArquivo(); }}
+            >
+              <MaterialIcon icon={currentPayment.proof_url ? "edit" : "attach_file"} size={18} aria-hidden="true" />
+              {currentPayment.proof_url ? "Corrigir valor ou comprovante" : "Anexar comprovante"}
+            </button>
+          )}
+
+          {/* Já confirmado e sem comprovante: dá pra anexar depois. Na prática o admin
+              confirma o pagamento antes de a franqueada voltar pra anexar, e o botão de
+              cima (status pending) nunca aparecia pra ela. */}
+          {status === "confirmed" && !currentPayment.proof_url && (
+            <button
+              type="button"
+              className={`${BTN_SECUNDARIO} mt-2 h-11 w-full sm:w-auto`}
+              onClick={() => { setAttachOnly(true); limparArquivo(); }}
+            >
+              <MaterialIcon icon="attach_file" size={18} aria-hidden="true" />
+              Anexar comprovante
+            </button>
+          )}
+
+          {extras.length > 0 && (
+            <ul className="mt-3 divide-y divide-surface-line border-t border-surface-line">
+              {extras.map((x) => (
+                <li key={x.id} className="flex min-h-14 items-center justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold tabular-nums text-ink">+ {formatBRL(parseFloat(x.amount))}</p>
+                    <p className="text-xs text-ink-2">
+                      Adicional, {format(parseISO(x.created_at), "dd/MM")}
+                      {x.status === "rejected" && x.rejection_reason ? `. ${x.rejection_reason}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {x.proof_url && <ComprovanteLink url={x.proof_url} className={LINK_ACAO}>Ver</ComprovanteLink>}
+                    <Situacao status={x.status} />
+                  </div>
+                </li>
+              ))}
+              <li className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold text-ink">
+                <span>Total de {mesNome}</span>
+                <span className="tabular-nums">{formatBRL(totalMes)}</span>
+              </li>
+            </ul>
+          )}
+
+          {/* Só com o mensal CONFIRMADO: a overview do admin conta "pagou o mês" por qualquer
+              linha confirmada, então adicional com mensal pendente/recusado marcaria o mês pago. */}
+          {status === "confirmed" && (
+            <button
+              type="button"
+              className={`${BTN_CONTORNO_MARCA} mt-3 h-11 w-full sm:w-auto`}
+              onClick={() => { setExtraMode(true); setAmount(""); limparArquivo(); }}
+            >
+              <MaterialIcon icon="add" size={18} aria-hidden="true" />
+              Mandar mais verba
+            </button>
+          )}
+        </div>
+      ) : attachOnly && currentPayment ? (
+        /* ─── Anexo tardio: só o arquivo, valor travado ─── */
+        <div className="mt-4 space-y-4">
+          <p className="text-sm text-ink-2">
+            A verba de {formatBRL(parseFloat(currentPayment.amount))} já está confirmada. Falta só guardar o comprovante.
+          </p>
+          <CampoComprovante file={file} convertendo={convertendo} onChange={handleFileChange} />
+          <div className="flex gap-2">
+            <button type="button" onClick={handleAttachOnly} disabled={submitting || convertendo || !file} className={`${BTN_PRIMARIO} h-12 flex-1`}>
+              {submitting ? girando : "Salvar comprovante"}
+            </button>
+            {cancelar}
+          </div>
+        </div>
+      ) : (
+        /* ─── Formulário: o Pix é no banco; aqui só se avisa a Maxi ─── */
+        <div className="mt-4 space-y-4">
+          {!editMode && (
+            <div>
+              <p className="mb-1.5 text-sm font-semibold text-ink">1. Faça o Pix no app do seu banco</p>
+              <ChavePixVerba />
+            </div>
+          )}
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-ink">{editMode ? "Corrija o registro" : "2. Avise a Maxi por aqui"}</p>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs text-ink-2">{extraMode ? "Valor adicional" : "Valor que você pagou"}</Label>
-                <div className="relative mt-0.5">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-ink-3">
-                    R$
-                  </span>
+              <div className="min-w-0">
+                <label htmlFor="verba-valor" className="mb-1.5 block text-sm font-medium text-ink-2">
+                  {extraMode ? "Valor adicional" : "Valor do Pix"}
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-ink-3">R$</span>
                   <Input
+                    id="verba-valor"
                     ref={amountInputRef}
                     type="number"
                     min={minAmount}
                     step="0.01"
-                    placeholder="Digite o valor"
+                    placeholder="0,00"
                     value={amount}
                     onChange={(e) => { setAmount(e.target.value); if (amountError) setAmountError(false); }}
-                    className={`h-9 text-sm pl-9 ${amountError ? "border-err ring-1 ring-err" : "border-surface-line"}`}
+                    className={`h-11 rounded-xl bg-white pl-9 md:h-11 ${amountError ? "border-err ring-1 ring-err" : "border-surface-line"}`}
                     inputMode="decimal"
                   />
                 </div>
               </div>
-              <div>
-                <Label className="text-xs text-ink-2">Comprovante do PIX</Label>
-                <label className="flex items-center gap-1.5 h-9 px-3 border border-dashed border-ink-4 rounded-md cursor-pointer hover:bg-surface text-xs text-ink-2 mt-0.5">
-                  <MaterialIcon icon="attach_file" size={14} />
-                  <span className="truncate">{convertendo ? "Preparando…" : file ? file.name : "Anexar"}</span>
-                  <input
-                    type="file"
-                    accept={ACCEPT_COMPROVANTE}
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
-              </div>
+              <CampoComprovante file={file} convertendo={convertendo} onChange={handleFileChange} trocar={editMode && !!currentPayment?.proof_url} inputRef={arquivoInputRef} />
             </div>
-
-            <p className="text-[11px] text-ink-3 flex items-start gap-1">
-              <MaterialIcon icon="info" size={13} className="mt-0.5 shrink-0" />
-              Faça o PIX e anexe o comprovante. Se preferir, registre agora e anexe depois.
-            </p>
-
-            <div className="flex gap-2">
-              <Button
-                onClick={handleRegisterClick}
-                disabled={submitting || convertendo}
-                className="flex-1 h-9 bg-brand hover:bg-brand-dark text-white text-sm font-medium"
+            {!editMode && !extraMode && !amount && pagoAntes && (
+              <button
+                type="button"
+                onClick={() => { setAmount(String(parseFloat(pagoAntes.amount))); setAmountError(false); registrarEvento("verba_valor_anterior"); }}
+                className={LINK_ACAO}
               >
-                {submitting ? (
-                  <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
-                ) : (
-                  <>
-                    <MaterialIcon icon="send" size={16} className="mr-1.5" />
-                    {editMode ? "Reenviar" : extraMode ? "Enviar valor adicional" : "Registrar Pagamento"}
-                  </>
-                )}
-              </Button>
-              {(editMode || extraMode) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 text-xs"
-                  onClick={() => { setEditMode(false); setExtraMode(false); setAmount(""); limparArquivo(); }}
-                >
-                  Cancelar
-                </Button>
-              )}
-            </div>
+                Usar o valor de {nomeDoMes(parseISO(`${chaveMesAnterior}-15`))}: {formatBRL(parseFloat(pagoAntes.amount))}
+              </button>
+            )}
           </div>
-        )}
-      </CardContent>
-    </Card>
+
+          <div className="flex gap-2">
+            <button type="button" onClick={handleRegisterClick} disabled={submitting || convertendo} className={`${BTN_PRIMARIO} h-12 flex-1`}>
+              {submitting ? girando : editMode ? "Salvar e enviar" : "Registrar pagamento"}
+            </button>
+            {(editMode || extraMode) && cancelar}
+          </div>
+        </div>
+      )}
+    </section>
 
     <AlertDialog open={showProofReminder} onOpenChange={setShowProofReminder}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Anexar comprovante?</AlertDialogTitle>
+          <AlertDialogTitle>Registrar sem o comprovante?</AlertDialogTitle>
           <AlertDialogDescription>
-            Você ainda não anexou o comprovante do PIX. Anexar agora agiliza a confirmação pelo time — mas você também pode registrar e anexar depois.
+            Com o comprovante, a Maxi confirma mais rápido. Se não estiver com ele agora, dá para anexar depois.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Anexar agora</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => { setShowProofReminder(false); handleSubmit(); }}
-            className="bg-brand hover:bg-brand-dark"
-          >
-            Registrar sem comprovante
+          <AlertDialogCancel onClick={() => handleSubmit()} className="h-11 rounded-xl md:h-11">Registrar sem comprovante</AlertDialogCancel>
+          {/* abre a escolha do arquivo no mesmo toque */}
+          <AlertDialogAction onClick={() => arquivoInputRef.current?.click()} className="h-11 rounded-xl bg-brand hover:bg-brand-dark md:h-11">
+            Anexar agora
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

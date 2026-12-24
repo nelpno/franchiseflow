@@ -193,10 +193,11 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
         : franchiseRows.filter((r) => r.status === filterStatus);
 
   // ─── Acoes ───
-  const handleConfirm = async (paymentId) => {
-    setActionLoading(paymentId);
+  // Grava junto o valor que estava na tela: a unidade pode corrigir enquanto não confirmamos (24/12/2026).
+  const handleConfirm = async (payment) => {
+    setActionLoading(payment.id);
     try {
-      await MarketingPayment.update(paymentId, { status: "confirmed", rejection_reason: null });
+      await MarketingPayment.update(payment.id, { status: "confirmed", rejection_reason: null, amount: payment.amount });
       toast.success("Pagamento confirmado!");
       await loadData();
       if (onChanged) await onChanged();
@@ -552,7 +553,7 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
                             size="sm"
                             variant="ghost"
                             className="h-7 w-7 p-0 text-ok-ink hover:bg-ok/10"
-                            onClick={() => handleConfirm(p.id)}
+                            onClick={() => handleConfirm(p)}
                             disabled={isLoading}
                             title="Confirmar"
                           >

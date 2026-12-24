@@ -4,7 +4,6 @@ import { Franchise } from "@/entities/all";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
-import { safeHref } from "@/lib/safeHref";
 import { resolveActiveFranchise } from "@/lib/franchiseUtils";
 import { listarFranquias } from "@/lib/franchisesCache";
 import { format, differenceInDays, addMonths } from "date-fns";
@@ -34,14 +33,13 @@ import {
 import { casaBusca } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
-import MarketingPaymentSection from "@/components/marketing/MarketingPaymentSection";
-import ResumoMesCard from "@/components/marketing/ResumoMesCard";
+import MarketingFranqueada from "@/components/marketing/MarketingFranqueada";
 import MarketingAdminHome from "@/components/marketing/admin/MarketingAdminHome";
 import PageHeader from "@/components/shared/PageHeader";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
 import { PAGINA } from "@/components/shared/adminUi";
-import { linkWhatsAppMaxi } from "@/lib/contatoMaxi";
+import { detectFileType, getYouTubeThumbnail, isDriveUrl, isImageFile, isPdfFile } from "@/lib/materiaisMarketing";
 
 // REST API direta — bypass TOTAL do supabase-js (trava em marketing_files)
 const SB_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -138,62 +136,6 @@ function getCategoryInfo(value) {
   return CATEGORIES.find((c) => c.value === value) || CATEGORIES[4];
 }
 
-function isImageFile(filePath) {
-  if (!filePath) return false;
-  const ext = filePath.split(".").pop().toLowerCase();
-  return ["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp"].includes(ext);
-}
-
-function isPdfFile(filePath) {
-  if (!filePath) return false;
-  return filePath.split(".").pop().toLowerCase() === "pdf";
-}
-
-function isExternalUrl(filePath) {
-  if (!filePath) return false;
-  return filePath.startsWith("http") && !filePath.includes("supabase");
-}
-
-function isYouTubeUrl(url) {
-  if (!url) return false;
-  return url.includes("youtube.com") || url.includes("youtu.be");
-}
-
-function isDriveUrl(url) {
-  if (!url) return false;
-  return url.includes("drive.google.com");
-}
-
-function getYouTubeVideoId(url) {
-  if (!url) return null;
-  // youtube.com/watch?v=ID
-  const watchMatch = url.match(/[?&]v=([^&]+)/);
-  if (watchMatch) return watchMatch[1];
-  // youtu.be/ID
-  const shortMatch = url.match(/youtu\.be\/([^?&]+)/);
-  if (shortMatch) return shortMatch[1];
-  // youtube.com/embed/ID
-  const embedMatch = url.match(/embed\/([^?&]+)/);
-  if (embedMatch) return embedMatch[1];
-  return null;
-}
-
-function getYouTubeThumbnail(url) {
-  const videoId = getYouTubeVideoId(url);
-  if (!videoId) return null;
-  return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
-}
-
-function detectFileType(filePath) {
-  if (!filePath) return "image";
-  if (isYouTubeUrl(filePath)) return "video";
-  if (isDriveUrl(filePath)) return "link";
-  if (isExternalUrl(filePath)) return "link";
-  if (isPdfFile(filePath)) return "pdf";
-  if (isImageFile(filePath)) return "image";
-  return "image";
-}
-
 function getFileTypeLabel(fileType) {
   switch (fileType) {
     case "video": return "Vídeo";
@@ -231,14 +173,6 @@ function isNewFile(createdAt) {
 
 function getFilePublicUrl(filePath) {
   return filePath || null;
-}
-
-// "yyyy-MM" em America/Sao_Paulo — nunca o fuso do aparelho. O franqueado pode estar
-// viajando (ou o QA testando com o relógio do celular errado); o corte de mês da arte em
-// destaque tem de bater com o que o resto do app considera "mês atual" (mesma regra do
-// banco: (now() at time zone 'America/Sao_Paulo')::date).
-function mesAtualBR(agora = new Date()) {
-  return agora.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
 }
 
 function generateMonthOptions() {
@@ -693,96 +627,6 @@ function UploadDialog({ open, onClose, franchises, onUploaded, initialMonth }) {
   );
 }
 
-// ─── Arte em destaque (franqueado, S19.1) ─────────────────────────────
-// A postagem mais recente pensada para o mês atual (ou, sem nenhuma, a última
-// enviada) aparece em destaque no topo — antes da biblioteca inteira — para
-// quem só quer "a arte de hoje" sem procurar.
-function ArteDestaque({ file }) {
-  const catInfo = getCategoryInfo(file.category);
-  const publicUrl = getFilePublicUrl(file.file_path);
-  const fileType = file.file_type || detectFileType(file.file_path);
-  const isImage = fileType === "image" && isImageFile(file.file_path);
-  const isVideo = fileType === "video";
-  const isDrive = fileType === "link";
-  const ytThumbnail = isVideo ? getYouTubeThumbnail(file.file_path) : null;
-  const isCurrentMonth = file.month === mesAtualBR();
-
-  const handleOpen = () => {
-    if (publicUrl) window.open(publicUrl, "_blank");
-  };
-  const handleShare = () => {
-    const message = `Confira o material: ${file.title} - ${file.file_path}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
-  };
-  const handleCopyCaption = () => {
-    if (!file.description) return;
-    navigator.clipboard.writeText(file.description);
-    toast.success("Legenda copiada!");
-  };
-
-  return (
-    <section className="overflow-hidden rounded-2xl border border-surface-line bg-white shadow-sm">
-      <div className="flex flex-col sm:flex-row">
-        <button
-          type="button"
-          onClick={handleOpen}
-          className="relative flex h-48 shrink-0 items-center justify-center overflow-hidden bg-surface-2 sm:h-auto sm:w-64"
-          aria-label={`Abrir ${file.title}`}
-        >
-          {isImage && publicUrl ? (
-            // object-contain (não -cover): arte quadrada (posts) e vertical 9:16 (stories)
-            // não podem sair cortada — o fundo neutro (bg-surface-2 do botão pai) faz a
-            // moldura quando a proporção não preenche a caixa.
-            <img src={publicUrl} alt={file.title} className="h-full w-full object-contain p-3" loading="lazy" />
-          ) : isVideo && ytThumbnail ? (
-            <div className="relative h-full w-full">
-              <img src={ytThumbnail} alt={file.title} className="h-full w-full object-cover" loading="lazy" />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 shadow-lg">
-                  <MaterialIcon icon="play_arrow" size={26} className="ml-0.5 text-err" />
-                </div>
-              </div>
-            </div>
-          ) : isDrive ? (
-            <MaterialIcon icon="add_to_drive" size={48} className="text-ok" />
-          ) : fileType === "pdf" ? (
-            <MaterialIcon icon="picture_as_pdf" size={48} className="text-warn-ink" />
-          ) : (
-            <MaterialIcon icon={catInfo.icon} size={48} className="text-ink-4" />
-          )}
-        </button>
-        <div className="min-w-0 flex-1 space-y-2 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-brand-gold-line bg-brand-gold-soft px-2.5 py-0.5 text-xs font-bold text-brand-gold-ink">
-              <MaterialIcon icon="workspace_premium" size={12} filled />
-              {isCurrentMonth ? "Arte do mês" : "Última arte enviada"}
-            </span>
-            <Badge className={`text-xs ${catInfo.color}`}>{catInfo.label}</Badge>
-          </div>
-          <h2 className="text-base font-bold leading-snug text-ink">{file.title}</h2>
-          {file.description && <p className="line-clamp-2 text-sm text-ink-2">{file.description}</p>}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button size="sm" onClick={handleOpen} className="bg-brand text-white hover:bg-brand-dark">
-              <MaterialIcon icon={isVideo ? "play_circle" : isDrive ? "open_in_new" : "download"} size={14} className="mr-1.5" />
-              {isVideo ? "Assistir" : isDrive ? "Abrir" : "Baixar"}
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleShare} className="text-ok-ink hover:bg-ok-soft">
-              <MaterialIcon icon="share" size={14} className="mr-1.5 text-ok" />
-              Compartilhar
-            </Button>
-            {file.description && (
-              <Button size="sm" variant="ghost" onClick={handleCopyCaption} className="text-brand hover:text-brand-dark">
-                <MaterialIcon icon="content_copy" size={14} className="mr-1.5" />
-                Copiar legenda
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 // ─── File Card ───────────────────────────────────────────────────────
 function FileCard({ file, isAdmin, onDelete }) {
   const [deleting, setDeleting] = useState(false);
@@ -1008,7 +852,7 @@ export default function Marketing() {
   // Layout já faz.
   const [franchiseList, setFranchiseList] = useState([]);
   useEffect(() => {
-    if (isAdmin) return undefined; // admin não tem destaque; a lista dele vem de Franchise.list
+    if (isAdmin) return undefined; // a lista do admin vem de Franchise.list
     let ativo = true;
     listarFranquias()
       .then((lista) => { if (ativo) setFranchiseList(lista); })
@@ -1067,7 +911,7 @@ export default function Marketing() {
 
       if (results[0].status === "rejected") {
         console.warn("Falha ao carregar arquivos:", results[0].reason);
-        toast.error(safeErrorMessage(results[0].reason, "Erro ao carregar materiais."));
+        if (isAdmin) toast.error(safeErrorMessage(results[0].reason, "Erro ao carregar materiais.")); // a franqueada vê o erro no quadro
         setFilesError(true);
       }
       if (results[1].status === "rejected") {
@@ -1093,25 +937,9 @@ export default function Marketing() {
     return () => { mountedRef.current = false; };
   }, [loadData]);
 
-  // Arte em destaque (franqueado, S19.1): a do mês atual, senão a mais recente que
-  // ela pode ver — independente dos filtros da biblioteca (busca, mês, tipo…).
-  // A lista de arquivos já vem ordenada por created_at desc (directList).
-  // Mesma régua do bug Araras×Limeira (franchiseUtils.js): com 2+ unidades, NUNCA cair
-  // num "qualquer uma de managed_franchise_ids" enquanto o seletor do topo não resolveu —
-  // isso mostrava a arte de uma unidade que não é a aberta na tela. Com 1 unidade só,
-  // resolveActiveFranchise já resolve sozinho (sem depender do seletor carregar).
+  // Mesma régua do bug Araras×Limeira (franchiseUtils.js): com 2+ unidades, nunca "qualquer uma das dela"
+  // enquanto o seletor do topo não resolveu. Sem unidade, a franqueada vê só o que é da rede.
   const activeFranchise = resolveActiveFranchise(franchiseList, user, selectedFranchise);
-  const arteDestaque =
-    // Sem a lista (carregando ou falhou) ou sem a unidade resolvida: sem destaque, em vez de
-    // arriscar material de outra unidade ou só o global (P3 2ª passada).
-    isAdmin || !activeFranchise
-      ? null
-      : (() => {
-          const activeEvoId = activeFranchise?.evolution_instance_id || null;
-          const visiveis = files.filter((f) => !f.franchise_id || f.franchise_id === activeEvoId);
-          const mesAtual = mesAtualBR();
-          return visiveis.find((f) => f.month === mesAtual) || visiveis[0] || null;
-        })();
 
   // Extract unique campaigns from data
   const availableCampaigns = [...new Set(files.map((f) => f.campaign).filter(Boolean))].sort();
@@ -1142,19 +970,8 @@ export default function Marketing() {
       }
     }
 
-    // Franqueado: arquivos compartilhados + os da unidade ATIVA (não os de todas
-    // as unidades dele — com 2+ isso misturava o material das duas).
-    if (!isAdmin) {
-      const myFranchiseIds = user?.managed_franchise_ids || [];
-      const activeEvoId = selectedFranchise?.evolution_instance_id;
-      if (f.franchise_id) {
-        const allowed = activeEvoId ? f.franchise_id === activeEvoId : myFranchiseIds.includes(f.franchise_id);
-        if (!allowed) return false;
-      }
-    }
-
     // Admin franchise filter
-    if (isAdmin && filterFranchise !== "all") {
+    if (filterFranchise !== "all") {
       if (filterFranchise === "shared") {
         if (f.franchise_id !== null) return false;
       } else {
@@ -1199,84 +1016,62 @@ export default function Marketing() {
     setFilterFranchise("all");
   };
 
-  const isAdminOuManager = isAdmin || user?.role === "manager";
-  // null quando WHATSAPP_MAXI não está cadastrado (contatoMaxi.js) — o empty state do
-  // franqueado trata isso escondendo o botão em vez de mostrar um link morto.
-  const linkAjudaMaxi = linkWhatsAppMaxi("Olá! Ainda não recebi material de marketing para a minha unidade. Pode me ajudar?");
+  if (!isAdmin) {
+    return (
+      <MarketingFranqueada
+        files={files}
+        carregando={loading}
+        erro={filesError}
+        onTentarDeNovo={loadData}
+        evoId={activeFranchise?.evolution_instance_id || null}
+        ir={searchParams.get("ir") || (searchParams.get("tab") === "investimento" ? "verba" : null)}
+      />
+    );
+  }
 
   return (
-    <div className={isAdminOuManager ? PAGINA : "p-4 md:p-8 max-w-7xl mx-auto space-y-6 bg-surface"}>
+    <div className={PAGINA}>
       {/* Cabeçalho — padrão do admin (docs/claude/padrao-visual-admin.md, C1-C4): h1 sem
           ícone, subtítulo de uma frase. A ação principal é publicar as postagens do mês, não
           enviar material avulso (achado "design" alto 26/09) — por isso não há slot `acao`
           aqui; "Novo material" fica perto de "Ver todos os materiais", como ação secundária. */}
-      {/* Franqueado mantém o cabeçalho de antes (ícone + título): o redesenho é só do admin
-          (seção 13 do padrão — o lado do franqueado vem depois). */}
-      {isAdminOuManager ? (
-        <PageHeader
-          titulo="Marketing"
-          subtitulo="Duas tarefas por mês: publicar as postagens e colocar a verba de cada unidade no ar."
-        />
-      ) : (
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10">
-            <MaterialIcon icon="campaign" size={22} className="text-brand" />
-          </div>
-          <div>
-            <h1 className="text-xl md:text-2xl font-bold text-ink font-plus-jakarta">Marketing</h1>
-            <p className="text-sm text-ink-2">Materiais de marketing disponíveis</p>
-          </div>
-        </div>
-      )}
+      <PageHeader
+        titulo="Marketing"
+        subtitulo="Duas tarefas por mês: publicar as postagens e colocar a verba de cada unidade no ar."
+      />
 
-      {/* Arte em destaque: a de hoje, sem precisar procurar na biblioteca (S19.1) */}
-      {!isAdminOuManager && arteDestaque && <ArteDestaque file={arteDestaque} />}
+      <MarketingAdminHome
+        files={files}
+        filesLoading={loading}
+        filesError={filesError}
+        onRetryFiles={loadData}
+        franchises={franchises}
+        onPublicar={abrirUpload}
+        filtro={filtroParam}
+        onClearFiltro={clearFiltro}
+      />
 
-      {isAdminOuManager ? (
-        <MarketingAdminHome
-          files={files}
-          filesLoading={loading}
-          filesError={filesError}
-          onRetryFiles={loadData}
-          franchises={franchises}
-          onPublicar={abrirUpload}
-          filtro={filtroParam}
-          onClearFiltro={clearFiltro}
-        />
-      ) : (
-        // Franqueado: verba do anúncio + o resumo do mês logo abaixo (01/10/2026: saiu de
-        // Pagamentos, as franqueadas procuravam aqui).
-        <>
-          <MarketingPaymentSection />
-          <ResumoMesCard />
-        </>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <button
+          type="button"
+          onClick={() => setShowBiblioteca((v) => !v)}
+          className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
+        >
+          <MaterialIcon icon={showBiblioteca ? "expand_less" : "expand_more"} size={18} />
+          {showBiblioteca ? "Ocultar materiais anteriores" : "Ver todos os materiais →"}
+        </button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => abrirUpload()}
+          className="min-h-10 border-brand text-brand hover:bg-brand/5"
+        >
+          <MaterialIcon icon="add" size={16} className="mr-1.5" />
+          Novo material
+        </Button>
+      </div>
 
-      {isAdminOuManager && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => setShowBiblioteca((v) => !v)}
-            className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
-          >
-            <MaterialIcon icon={showBiblioteca ? "expand_less" : "expand_more"} size={18} />
-            {showBiblioteca ? "Ocultar materiais anteriores" : "Ver todos os materiais →"}
-          </button>
-          {isAdmin && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => abrirUpload()}
-              className="min-h-10 border-brand text-brand hover:bg-brand/5"
-            >
-              <MaterialIcon icon="add" size={16} className="mr-1.5" />
-              Novo material
-            </Button>
-          )}
-        </div>
-      )}
-
-      {(showBiblioteca || !isAdminOuManager) && (
+      {showBiblioteca && (
         <div className="space-y-6">
       {/* Search + Filters */}
       <Card className="bg-white rounded-2xl border border-surface-line shadow-none">
@@ -1433,18 +1228,12 @@ export default function Marketing() {
           texto={
             hasActiveFilters
               ? "Tente alterar os filtros para ver mais resultados."
-              : isAdmin
-              ? "Publique a primeira postagem do mês para a rede."
-              : "Nenhum material foi compartilhado com a sua unidade ainda."
+              : "Publique a primeira postagem do mês para a rede."
           }
           acao={
             hasActiveFilters
               ? { rotulo: "Limpar filtros", onClick: clearFilters }
-              : isAdmin
-              ? { rotulo: "Novo material", onClick: () => abrirUpload() }
-              : // Sem WHATSAPP_MAXI cadastrado, linkWhatsAppMaxi devolve null — nesse caso o
-                // botão SOME (em vez de virar um link morto tipo href="#")
-                linkAjudaMaxi && { rotulo: "Falar com a Maxi", href: safeHref(linkAjudaMaxi) }
+              : { rotulo: "Novo material", onClick: () => abrirUpload() }
           }
           className="py-20"
         />

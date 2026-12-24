@@ -4,7 +4,7 @@
 process.env.TZ = "UTC";
 
 import assert from "node:assert";
-import { faixaMensalidade, resumoEquipeDigital, mesAtualBRT, mesBRT, FAIXA_DIAS_ANTES } from "./pagamentos.js";
+import { edicaoDaVerba, faixaMensalidade, resumoEquipeDigital, mesAtualBRT, mesBRT, FAIXA_DIAS_ANTES, VERBA_MINIMA } from "./pagamentos.js";
 
 const sub = (over = {}) => ({
   asaas_customer_id: "cus_1",
@@ -61,8 +61,23 @@ assert.equal(r[3].texto, "O robô atendeu 230 pessoas; 31 compraram");
 assert.deepEqual(resumoEquipeDigital({ funil: { has_bot_data: false, reached: 4, converted: 4 } }), []);
 assert.equal(resumoEquipeDigital({ funil: { has_bot_data: true, reached: 25, converted: 0 } })[0].texto, "O robô atendeu 25 pessoas");
 assert.equal(resumoEquipeDigital({ atribuicao: { vendas_anuncio: 1, receita_anuncio: 50 } })[0].texto.slice(0, 7), "1 venda");
+// quadro da tela: rótulo, número e detalhe em toda linha
+assert.ok(r.every((l) => l.rotulo && l.numero && l.detalhe), JSON.stringify(r));
+assert.deepEqual(r.map((l) => l.numero).slice(1), ["12", "1", "230"]);
+assert.equal(r[2].detalhe, "veio do anúncio");
+assert.equal(r[3].detalhe, "31 compraram");
+assert.equal(resumoEquipeDigital({ funil: { has_bot_data: true, reached: 1204, converted: 0 } })[0].numero, "1.204");
+assert.equal(resumoEquipeDigital({ funil: { has_bot_data: true, reached: 25, converted: 0 } })[0].detalhe, "pessoas");
 // nenhuma linha com palavra proibida
-for (const l of r) assert.ok(!/margem|amanh|loja|reserv|separ|invent|ticket|líquido/i.test(l.texto), l.texto);
+for (const l of r) assert.ok(!/margem|amanh|loja|reserv|separ|invent|ticket|líquido/i.test(`${l.texto} ${l.rotulo} ${l.detalhe}`), l.texto);
+
+// ── verba do anúncio: o que gravar ao corrigir o registro ──
+assert.equal(VERBA_MINIMA, 200);
+const emConferencia = { amount: "500.00", status: "pending", proof_url: null };
+assert.deepEqual(edicaoDaVerba(emConferencia, { valor: 500, comprovante: "u" }), { proof_url: "u" }, "só o comprovante: não manda valor nem status");
+assert.deepEqual(edicaoDaVerba(emConferencia, { valor: 500 }), {}, "nada mudou");
+assert.deepEqual(edicaoDaVerba(emConferencia, { valor: 400.09 }), { amount: 400.09 });
+assert.deepEqual(edicaoDaVerba({ amount: 300, status: "rejected" }, { valor: 300, comprovante: "u" }), { proof_url: "u", status: "pending", rejection_reason: null });
 
 // ── mês atual em Brasília ──
 assert.deepEqual(mesAtualBRT({ hoje: new Date("2026-10-01T02:00:00Z") }), { chave: "2026-09", inicio: "2026-09-01", ate: "2026-09-30" });

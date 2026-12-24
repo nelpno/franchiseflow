@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { supabase } from '@/api/supabaseClient';
 import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
+import { mesBRT } from '@/lib/pagamentos';
 import {
   classifySubscription,
   isBlockingOverdue,
@@ -108,7 +109,8 @@ export function useSubscriptionStatus() {
 
   // Real-time ASAAS check via n8n webhook (triggered by "Ja paguei" button).
   // S5.4: da feedback por toast em vez de ficar mudo.
-  const checkPaymentNow = useCallback(async () => {
+  // `silencioso` = conferência automática (useVirarFaturaPaga): sem toast de algo que ela não pediu.
+  const checkPaymentNow = useCallback(async ({ silencioso = false } = {}) => {
     if (!franchiseId || isChecking) return;
 
     // P3 28/09/2026, achado 7: captura a UNIDADE e a FATURA especifica no momento do
@@ -127,7 +129,7 @@ export function useSubscriptionStatus() {
       // "ainda nao identificamos seu pagamento" (fala do PAGAMENTO quando o problema era
       // a checagem em si). Trata o erro e sai, sem afirmar nada sobre o pagamento.
       if (invokeError) {
-        if (mountedRef.current && franchiseIdRef.current === franchiseIdNoClique) {
+        if (!silencioso && mountedRef.current && franchiseIdRef.current === franchiseIdNoClique) {
           toast.error(safeErrorMessage(invokeError, 'Não consegui verificar agora. Tente de novo em instantes.'));
         }
         return;
@@ -137,7 +139,7 @@ export function useSubscriptionStatus() {
       await new Promise((r) => setTimeout(r, 3000));
       if (!mountedRef.current) return;
       await queryClient.invalidateQueries({ queryKey: ['subscription-status', franchiseIdNoClique] });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || silencioso) return;
 
       // O invalidate so agenda o refetch (async, nao espera aqui) — reler direto do
       // banco pra decidir o toast agora, sem depender de quando o react-query atualiza.
@@ -165,7 +167,7 @@ export function useSubscriptionStatus() {
         );
       }
     } catch (err) {
-      if (mountedRef.current && franchiseIdRef.current === franchiseIdNoClique) {
+      if (!silencioso && mountedRef.current && franchiseIdRef.current === franchiseIdNoClique) {
         toast.error(safeErrorMessage(err, 'Não foi possível verificar agora. Tente de novo em instantes.'));
       }
     } finally {
@@ -198,6 +200,23 @@ export function useSubscriptionStatus() {
     checkPaymentNow,
     isChecking,
   };
+}
+
+/**
+ * A fatura paga do mês passado fica presa na tela: o ASAAS avisa a próxima uma vez só, com muita
+ * antecedência (o evento é ignorado), e não há nova sincronização. Ao abrir com fatura PAGA de mês
+ * passado, consulta o ASAAS uma vez e o banco passa para o ciclo atual. Usada na Início e em Pagamentos.
+ */
+export function useVirarFaturaPaga(subscription, checkPaymentNow) {
+  const feito = useRef(false);
+  useEffect(() => {
+    if (feito.current || !subscription) return;
+    const vencimento = subscription.current_payment_due_date;
+    if (!PAID_STATUSES.has(subscription.current_payment_status) || !vencimento) return;
+    if (vencimento.slice(0, 7) >= mesBRT().chave) return; // já é deste mês ou do próximo
+    feito.current = true;
+    checkPaymentNow({ silencioso: true });
+  }, [subscription, checkPaymentNow]);
 }
 
 /**

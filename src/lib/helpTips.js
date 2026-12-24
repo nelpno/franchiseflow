@@ -69,9 +69,9 @@ export const HELP_TIPS = {
     exemplo: "Com maximassas.jdsantamaria, a confirmação termina com: Siga a gente no Instagram: instagram.com/maximassas.jdsantamaria",
   },
   verbaMarketing: {
-    titulo: "Verba de marketing",
+    titulo: "Verba do anúncio",
     texto:
-      "É o dinheiro dos anúncios da sua unidade, à parte do pacote mensal (sem fundo de marketing). Mínimo de R$ 200 por mês. Do valor pago, 14% ficam em impostos e taxas. Nos últimos 5 dias do mês, o registro já vale para o mês seguinte. Confirmado quer dizer que a Maxi conferiu o pagamento; a campanha é colocada no ar depois.",
+      "É o dinheiro dos anúncios da sua unidade, à parte do pacote mensal (sem fundo de marketing). Mínimo de R$ 200 por mês. Do valor pago, 14% ficam em impostos e taxas. Nos últimos 5 dias do mês, o registro já vale para o mês seguinte. Confirmada quer dizer que a Maxi conferiu o pagamento; a campanha é colocada no ar depois.",
     exemplo: "De R$ 200 pagos, R$ 172 vão para o anúncio.",
   },
   formaPagamento: {

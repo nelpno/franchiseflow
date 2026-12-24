@@ -132,10 +132,11 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
     return m;
   }, [deposits]);
 
-  const handleConfirm = async (paymentId) => {
-    setActionLoading(paymentId);
+  // Grava junto o valor que estava na tela: a unidade pode corrigir enquanto não confirmamos (24/12/2026).
+  const handleConfirm = async (payment) => {
+    setActionLoading(payment.id);
     try {
-      await MarketingPayment.update(paymentId, { status: "confirmed", rejection_reason: null });
+      await MarketingPayment.update(payment.id, { status: "confirmed", rejection_reason: null, amount: payment.amount });
       toast.success("Pagamento confirmado!");
       await recarregarTudo();
     } catch (err) {
@@ -405,7 +406,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                     variant="outline"
                     className="min-h-10 border-ok text-ok-ink hover:bg-ok/10"
                     disabled={actionLoading === payment.id}
-                    onClick={() => handleConfirm(payment.id)}
+                    onClick={() => handleConfirm(payment)}
                   >
                     <MaterialIcon icon="check" size={16} className="mr-1" />
                     Confirmar

@@ -20,8 +20,8 @@ eq(parseWeightKg(null), null, "null -> null");
 eq(parseWeightKg("Coisa 1,5 kg"), 1.5, "1,5 kg virgula");
 
 // formatWeightKg
-eq(formatWeightKg(0.7), "0,7 kg", "format 0,7");
-eq(formatWeightKg(58.8), "58,8 kg", "format 58,8");
+eq(formatWeightKg(0.7), "0,7\u00a0kg", "format 0,7");
+eq(formatWeightKg(58.8), "58,8\u00a0kg", "format 58,8");
 eq(formatWeightKg(null), "—", "format null -> traco");
 eq(formatWeightKg(0), "—", "format 0 -> traco");
 

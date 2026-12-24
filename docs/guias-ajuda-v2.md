@@ -649,60 +649,57 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 ## 20. Pagar a mensalidade da Equipe Digital Maxi
 `slug: pagamentos` (aliases `mensalidade`, `pagar-equipe-digital`) · **Onde começa:** Mais › Pagamentos · **Tempo:** 3 minutos
-> Fotos (S21.1): `pagamentos-2`, `-3`, `-4`, `-7.webp`. Faltam os passos 1, 5 e 6 (S24.2).
 
-**Quando usar:** pagar a mensalidade de R$ 150 (gestão dos anúncios, painel, robô e artes).
+**Quando usar:** pagar a mensalidade (gestão dos anúncios, painel, robô e artes).
 
 **Passos**
 1. Toque em **Mais** e em **Pagamentos**.
    - Imagem: lista do Mais. Seta em **Pagamentos**.
-2. Veja o quadro **Equipe Digital Maxi**. Em aberto, mostra o valor e o vencimento. Vencida, mostra "Regularize para evitar bloqueio". Paga, mostra Pago.
-   - Imagem: quadro da mensalidade. (existe: `pagamentos-2.webp`)
-3. Toque em **Pagar →** (ou **Regularizar**, se já venceu). Abre a cobrança com as formas de pagar.
-   - Imagem: cobrança aberta. (existe: `pagamentos-3.webp`)
-4. Para Pix, toque em **Copiar código PIX** e cole no app do banco, em "Pix Copia e Cola". Ou leia o QR Code com o celular do banco.
-   - Imagem: QR e botão. (existe: `pagamentos-4.webp`)
-5. Prefere boleto? Toque em **Abrir boleto bancário** e pague pelo app do banco ou impresso.
-   - Imagem: cobrança com boleto. Seta em **Abrir boleto bancário**.
-6. Não apareceu o QR Code nem o código Pix? Toque em **Atualizar cobrança**.
+2. Veja o quadro **Equipe Digital Maxi**: valor, vencimento e situação (**Em dia**, **Em aberto** ou **Vencida**).
+   - Imagem: quadro da mensalidade.
+3. Toque em **Copiar código Pix** e cole no app do banco, em "Pix Copia e Cola".
+   - Imagem: botão **Copiar código Pix**.
+4. Prefere o QR Code ou o boleto? Toque em **Boleto e QR Code**.
+   - Imagem: cobrança aberta, com o QR Code e **Abrir boleto**.
+5. Não apareceu o código Pix? Toque em **Ver como pagar** e em **Atualizar cobrança**.
    - Imagem: cobrança sem QR. Seta em **Atualizar cobrança**.
-7. Depois de pagar, toque em **Já paguei, verificar agora**. Pago, o quadro fica verde.
-   - Imagem: botão de verificar. (existe: `pagamentos-7.webp`)
+6. No Pix, o app confirma sozinho em poucos minutos. Para conferir na hora, toque em **Já paguei, verificar agora**.
+   - Imagem: botão de verificar.
 
-**Deu certo quando:** o quadro mostra Pago e aparece "Mensalidade em dia.".
+**Deu certo quando:** o quadro mostra **Em dia**.
 
-**Dica:** pelo Pix a liberação costuma sair em poucos minutos. O boleto leva o tempo do banco. A verba do anúncio é à parte (guia 21). O que o anúncio e o robô trouxeram no mês fica em **Marketing**, no quadro **Resumo do mês** (guia 33).
+**Dica:** pelo Pix a liberação costuma sair em poucos minutos. O boleto leva o tempo do banco. A verba do anúncio é à parte (guia 21) e fica na mesma tela. O que o anúncio e o robô trouxeram no mês fica em **Marketing**, no quadro **Resumo do mês** (guia 33).
 
-**Erro comum:** deixar vencer. No 1º e no 2º dia de atraso aparece uma faixa vermelha, mas o app segue normal. A partir do 3º dia o app mostra só a tela de pagamento; mesmo assim dá para pagar, trocar de unidade e lançar venda.
+**Erro comum:** deixar vencer. No 1º e no 2º dia de atraso aparece um aviso vermelho, mas o app segue normal. A partir do 3º dia o app mostra só a tela de pagamento; mesmo assim dá para pagar, trocar de unidade e lançar venda.
 
 **Se não resolver:** pagou e continua em aberto? Não pague de novo. Toque em **Já paguei, verificar agora** mais uma vez. Se seguir em aberto, Falar com a Maxi com o comprovante (guia 30).
 
 ---
 
 ## 21. Registrar a verba do anúncio
-`slug: verba-marketing` · **Onde começa:** Mais › Marketing › quadro "Investimento em Marketing" · **Tempo:** 5 minutos
+`slug: verba-marketing` · **Onde começa:** Mais › Marketing › quadro "Verba do anúncio" (o mesmo quadro fica em Pagamentos) · **Tempo:** 5 minutos
 
 **Quando usar:** todo mês, quando você paga o dinheiro dos anúncios da sua unidade.
 
 **Passos**
-1. Toque em **Mais** e em **Marketing**. Logo abaixo da arte do mês está o quadro **Investimento em Marketing**. (Em Pagamentos, a linha "Investimento Marketing" leva ao mesmo quadro.)
-   - Imagem: tela Marketing. Seta no quadro **Investimento em Marketing**.
-2. Confira o mês no seletor, ao lado do título. Nos últimos 5 dias do mês, ele já abre no mês seguinte; troque se precisar.
-   - Imagem: seletor do mês. Círculo no mês.
-3. Toque em **Copiar**, ao lado da chave Pix (CNPJ 00.494.317/0001-21), e faça o Pix no app do seu banco. O mínimo é R$ 200.
-   - Imagem: linha da chave Pix. Seta em **Copiar**.
-4. Digite em **Valor que você pagou** o valor do Pix.
-   - Imagem: campo do valor. Círculo no campo.
+1. Toque em **Mais** e em **Marketing** e desça até o quadro **Verba do anúncio**. O mesmo quadro também fica em **Pagamentos**.
+   - Imagem: tela Marketing. Contorno no quadro **Verba do anúncio**.
+2. Confira o mês, logo abaixo do título. Nos últimos 5 dias do mês, ele já abre no mês seguinte; troque se precisar.
+   - Imagem: seletor do mês. Contorno no mês.
+3. Toque na chave Pix (CNPJ 00.494.317/0001-21) para copiar e faça o Pix no app do seu banco. O mínimo é R$ 200.
+   - Imagem: caixa da chave Pix. Contorno na caixa.
+4. Digite em **Valor do Pix** quanto você mandou. Foi o mesmo do mês passado? Toque em **Usar o valor de…**.
+   - Imagem: campo do valor. Contorno no campo.
 5. Toque em **Anexar** e escolha o comprovante do Pix (foto da tela do banco ou PDF).
-   - Imagem: caixa **Anexar**. Seta na caixa.
-6. Toque em **Registrar Pagamento**. O registro fica **Aguardando** até a Maxi conferir.
-   - Imagem: fim do quadro. Seta em **Registrar Pagamento**.
+   - Imagem: caixa **Anexar**. Contorno na caixa.
+6. Toque em **Registrar pagamento**. O registro fica **Em conferência** até a Maxi conferir.
+   - Imagem: fim do quadro. Contorno em **Registrar pagamento**.
 
-**Deu certo quando:** o quadro mostra o valor com **Aguardando**. Depois muda para **Confirmado**.
+**Deu certo quando:** o quadro mostra o valor com **Em conferência**. Depois muda para **Confirmada**.
 
-**Dica:** do valor pago, 14% ficam em impostos e taxas: de R$ 200, R$ 172 vão para o anúncio. A verba é à parte da mensalidade (sem fundo de marketing). Confirmado quer dizer que a Maxi conferiu; a campanha entra no ar depois.
+**Dica:** do valor pago, 14% ficam em impostos e taxas: de R$ 200, R$ 172 vão para o anúncio. A verba é à parte da mensalidade (sem fundo de marketing). Confirmada quer dizer que a Maxi conferiu; a campanha entra no ar depois.
 
-**Erro comum:** achar que registrar no app faz o Pix. Não faz: o Pix é no seu banco. Sem o comprovante agora? Toque em **Registrar sem comprovante** e anexe depois, em **Anexar comprovante**.
+**Erro comum:** achar que registrar no app faz o Pix. Não faz: o Pix é no seu banco. Sem o comprovante agora? Toque em **Registrar sem comprovante** e anexe depois, em **Anexar comprovante**. Errou o valor? Enquanto estiver **Em conferência** ou **Recusada**, toque em **Corrigir valor ou comprovante**.
 
 **Se não resolver:** Falar com a Maxi (guia 30), com o comprovante.
 
@@ -716,20 +713,20 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Quando usar:** pegar as artes prontas do mês para postar no Instagram e no Facebook da unidade.
 
 **Passos**
-1. Toque em **Mais** e em **Marketing**. No alto aparece a **Arte do mês**.
+1. Toque em **Mais** e em **Marketing**. O quadro **Artes para postar** é o primeiro.
    - Imagem: lista do Mais. Seta em **Marketing**.
-2. Para ver as outras, desça até os materiais e escolha o mês em **Mês**. Os botões de cima filtram por tipo: Imagens, Vídeos, PDFs e Links.
-   - Imagem: filtros dos materiais. Círculo em **Mês**.
-3. Se a arte tem legenda, toque em **Copiar legenda** ANTES de baixar a imagem. Aparece "Legenda copiada!".
-   - Imagem: cartão da arte. Seta em **Copiar legenda**.
-4. Toque em **Baixar** na mesma arte. Abre uma tela nova só com a imagem.
-   - Imagem: cartão da arte. Seta em **Baixar**.
-5. Toque e segure o dedo na imagem e escolha "Salvar imagem" (ou "Baixar imagem"). Depois, volte ao app pelo botão de voltar do celular.
-   - Imagem: imagem aberta com o menu do celular. Círculo em "Salvar imagem".
+2. Toque em **Abrir a pasta**. Abre a pasta do mês no Google Drive, com todas as artes.
+   - Imagem: quadro das artes. Contorno em **Abrir a pasta**.
+3. Na pasta, abra a arte, toque nos três pontinhos e escolha baixar. Ela vai para o celular. Depois volte ao app.
+   - Imagem: sem recorte (tela do Google Drive).
+4. Se a arte tem legenda no app, toque nela: o texto fica copiado, pronto para colar na postagem.
+   - Imagem: legenda. Contorno em **Copiar legenda**.
+5. Quer as de outro mês? No fim do quadro, toque em **Artes dos outros meses**.
+   - Imagem: fim do quadro. Contorno em **Artes dos outros meses**.
 
 **Deu certo quando:** a arte está na galeria do celular e a legenda está copiada, pronta para colar.
 
-**Dica:** baixe as artes do mês de uma vez e agende tudo no Meta Business Suite (guia 23). Poste também na aba Atualizações do WhatsApp.
+**Dica:** baixe as artes do mês de uma vez e agende tudo no Meta Business Suite (guia 23). Poste também na aba Atualizações do WhatsApp. As que valem o ano todo, como as fichas de produto, ficam sempre à vista no mesmo quadro.
 
 **Erro comum:** achar que o app posta sozinho. Não posta: a postagem é feita por você, no Instagram ou no Facebook da unidade.
 

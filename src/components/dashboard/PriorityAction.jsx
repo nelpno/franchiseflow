@@ -80,12 +80,12 @@ const SCENARIOS = [
       const recusada = m?.status === "rejected";
       return {
         icon: "campaign",
-        title: recusada ? `Verba de marketing de ${mes} recusada` : `Verba de marketing de ${mes} pendente`,
+        title: recusada ? `Verba do anúncio de ${mes} recusada` : `Verba do anúncio de ${mes}`,
         subtitle: recusada
-          ? m.rejection_reason || "Verifique o comprovante"
-          : `Vale para ${mes} inteiro · mínimo R$ 200`,
-        cta: "Registrar",
-        navigateTo: "/Marketing",
+          ? m.rejection_reason || "Confira o comprovante e reenvie."
+          : `Vale para ${mes} inteiro, mínimo de R$ 200`,
+        cta: recusada ? "Corrigir" : "Registrar",
+        navigateTo: "/Marketing?ir=verba",
         tom: "maxi",
       };
     },

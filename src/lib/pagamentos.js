@@ -8,6 +8,27 @@ import { formatBRL, formatBRLInteger } from "./formatters.js";
 // Depois do vencimento quem avisa é a faixa vermelha da carência (S5.3).
 export const FAIXA_DIAS_ANTES = 3;
 
+// Verba do anúncio: mínimo fixo por mês, igual para toda unidade (rever em 2027).
+export const VERBA_MINIMA = 200;
+// Chave Pix da Maxi Massas (verba do anúncio e pedidos à fábrica).
+export const CNPJ_PIX_MAXI = "00.494.317/0001-21";
+
+/**
+ * O que gravar quando a franqueada corrige um registro de verba: só o que mudou. Recusado volta para a
+ * conferência. Valor de registro em conferência ou recusado: gatilho guard_marketing_payment_approval,
+ * supabase/2026-12-24-verba-corrigir-registro.sql (antes dele, mudar o valor dava "Sem permissão").
+ */
+export function edicaoDaVerba(pagamento, { valor, comprovante = null } = {}) {
+  const muda = {};
+  if (Number(pagamento?.amount) !== Number(valor)) muda.amount = Number(valor);
+  if (comprovante) muda.proof_url = comprovante;
+  if (pagamento?.status === "rejected") {
+    muda.status = "pending";
+    muda.rejection_reason = null;
+  }
+  return muda;
+}
+
 function ddmm(dateOnly) {
   const d = parseDateOnly(dateOnly);
   if (!d || Number.isNaN(d.getTime())) return "";
@@ -35,7 +56,8 @@ export function faixaMensalidade(sub, { hoje = new Date() } = {}) {
  * @param {{atribuicao?: object|null, funil?: object|null}} dados
  *   atribuicao = linha de get_marketing_attribution (mês, unidade)
  *   funil      = linha de get_franchise_funnel_stats (mês, unidade)
- * @returns {Array<{chave: string, icone: string, texto: string}>}
+ * @returns {Array<{chave: string, icone: string, texto: string, rotulo: string, numero: string, detalhe: string}>}
+ *   texto = frase do PDF; rotulo/numero/detalhe = o quadro da tela.
  */
 export function resumoEquipeDigital({ atribuicao = null, funil = null } = {}) {
   const linhas = [];
@@ -45,7 +67,8 @@ export function resumoEquipeDigital({ atribuicao = null, funil = null } = {}) {
   };
 
   if (atribuicao && n(atribuicao.verba_bruta) > 0) {
-    linhas.push({ chave: "anuncio", icone: "campaign", texto: `Anúncio no ar com ${formatBRLInteger(n(atribuicao.verba_bruta))} de verba` });
+    const verba = formatBRLInteger(n(atribuicao.verba_bruta));
+    linhas.push({ chave: "anuncio", icone: "campaign", texto: `Anúncio no ar com ${verba} de verba`, rotulo: "Verba do anúncio", numero: verba, detalhe: "o que você pagou" });
   }
   if (atribuicao && n(atribuicao.vendas_anuncio) > 0) {
     const v = n(atribuicao.vendas_anuncio);
@@ -53,17 +76,27 @@ export function resumoEquipeDigital({ atribuicao = null, funil = null } = {}) {
       chave: "vendas_anuncio",
       icone: "point_of_sale",
       texto: `${v} ${v === 1 ? "venda" : "vendas"} de quem chegou pelo anúncio (${formatBRL(n(atribuicao.receita_anuncio))})`,
+      rotulo: "Vendas do anúncio",
+      numero: String(v),
+      detalhe: `${formatBRL(n(atribuicao.receita_anuncio))} no total`,
     });
   }
   if (atribuicao && n(atribuicao.clientes_novos_anuncio) > 0) {
     const c = n(atribuicao.clientes_novos_anuncio);
-    linhas.push({ chave: "clientes_novos", icone: "people", texto: `${c} ${c === 1 ? "cliente novo veio" : "clientes novos vieram"} do anúncio` });
+    linhas.push({ chave: "clientes_novos", icone: "people", texto: `${c} ${c === 1 ? "cliente novo veio" : "clientes novos vieram"} do anúncio`, rotulo: "Clientes novos", numero: String(c), detalhe: `${c === 1 ? "veio" : "vieram"} do anúncio` });
   }
   if (funil && funil.has_bot_data === true && n(funil.reached) > 0) {
     const r = n(funil.reached);
     const conv = n(funil.converted);
     const compraram = conv > 0 ? `; ${conv} ${conv === 1 ? "comprou" : "compraram"}` : "";
-    linhas.push({ chave: "robo", icone: "smart_toy", texto: `O robô atendeu ${r} ${r === 1 ? "pessoa" : "pessoas"}${compraram}` });
+    linhas.push({
+      chave: "robo",
+      icone: "smart_toy",
+      texto: `O robô atendeu ${r} ${r === 1 ? "pessoa" : "pessoas"}${compraram}`,
+      rotulo: "Atendidos pelo robô",
+      numero: r.toLocaleString("pt-BR"),
+      detalhe: conv > 0 ? `${conv.toLocaleString("pt-BR")} ${conv === 1 ? "comprou" : "compraram"}` : r === 1 ? "pessoa" : "pessoas",
+    });
   }
   return linhas;
 }

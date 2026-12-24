@@ -11,8 +11,9 @@ import { PALAVRAS_PROIBIDAS } from "./customerActions.js";
 import { dataCurta, nomeMes, primeiroNome } from "./adminFormat.js";
 import { linhaDaFicha, nomeCurto, sinaisUnidade } from "./networkOverview.js";
 import { formatBRL } from "./formatters.js";
+import { CNPJ_PIX_MAXI } from "./pagamentos.js";
 
-export { PALAVRAS_PROIBIDAS };
+export { CNPJ_PIX_MAXI, PALAVRAS_PROIBIDAS };
 
 // Nomes antigos (flags do cache de saúde) → motivo da régua única.
 const ALIAS = {
@@ -166,8 +167,6 @@ export const CONFERENCIA_AVISO =
 // Uma mensagem por unidade (pedidos entregues juntos somam). O valor é o do pedido JÁ editado
 // (falta de item o Nelson tira antes da baixa) + frete. Comprovante: Estoque › Reposição.
 //   montarPedidoPix({ nome: owner_name, pedidos: [{ total, frete, data: 'YYYY-MM-DD' (do pedido) }] })
-export const CNPJ_PIX_MAXI = "00.494.317/0001-21";
-
 export function montarPedidoPix({ nome, pedidos = [] } = {}) {
   const primeiro = primeiroNome(nome);
   const produtos = pedidos.reduce((s, p) => s + (parseFloat(p.total) || 0), 0);
