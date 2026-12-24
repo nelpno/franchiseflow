@@ -113,6 +113,17 @@ assert.ok(ok(validarEtapa(1, { ...base, personal_phone_extra: "(11) 98765-4321" 
 assert.match(validarEtapa(1, { ...base, personal_phone_extra: "98765" }, ["personal_phone_extra"]).erros[0], /2º WhatsApp precisa/);
 assert.match(validarEtapa(1, { ...base, personal_phone_extra: "5513974088382" }, ["personal_phone_extra"]).erros[0], /igual ao primeiro/);
 
+// ── cada mensagem diz o bloco da tela em que se conserta (24/12/2026) ──
+{
+  const r = validarTudo({ ...base, agent_name: "Robô Ana", street_address: "", pix_key_data: "" }, ["street_address", "agent_name"]);
+  assert.deepEqual(r.itens.map((i) => [i.etapa, i.bloco, i.barra]), [[1, "endereco", true], [3, "pix", false], [4, "atendente", true]]);
+  assert.deepEqual(r.itens.filter((i) => i.barra).map((i) => i.msg), r.erros);
+  assert.deepEqual(r.itens.filter((i) => !i.barra).map((i) => i.msg), r.avisos);
+  const tudo = validarTudo({ has_delivery: true, has_pickup: true }, [], { novo: true });
+  assert.ok(tudo.itens.every((i) => i.bloco), "nenhuma regra sem bloco");
+  assert.equal(r.etapaErro, 1);
+}
+
 console.log("vendedorValidation: ok");
 
 // ── entrega só "Dentro da janela" com janela longa = aviso (23/11/2026); 3 h (Bauru) ou "Em até X min" = nada ──

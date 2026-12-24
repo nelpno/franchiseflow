@@ -1,7 +1,7 @@
 /**
- * Regras da tela "Meu Vendedor" (plano 06 revisado + plano de frete 12/09/2026). Funções puras.
+ * Regras da tela "Meu robô" (plano 06 revisado + plano de frete 12/09/2026). Funções puras.
  *
- * Cada regra diz de quais campos depende. Se esta tela mexeu num deles, a regra BARRA o avanço e
+ * Cada regra diz de quais campos depende e em qual bloco da tela eles estão (o "mr-<bloco>" de FranchiseSettings). Se esta tela mexeu num deles, a regra BARRA o avanço e
  * o salvar; se não mexeu, aparece só como aviso. Ninguém fica preso por um problema antigo que não
  * criou agora — medido em 12/09: 9 unidades têm "bot"/"IA" no nome da atendente, 11 têm raio fora
  * de 1 a 60 km, 3 repassam a taxa de cartão sem percentual, 5 têm entrega sem horário.
@@ -108,24 +108,24 @@ function formatoPixEstranho(f) {
 const REGRAS = [
   // Etapa 1 — Sua unidade
   {
-    etapa: 1, campos: ["social_media_links"],
+    etapa: 1, bloco: "nome", campos: ["social_media_links"],
     checar: (f) => { const v = normalizarInstagram(f.social_media_links?.instagram); return v !== "" && !instagramValido(v) && "Instagram da loja: só o nome do perfil, com letras, números, ponto ou _ (sem espaço)."; },
   },
-  { etapa: 1, campos: ["franchise_name"], checar: (f) => vazio(f.franchise_name) && "Preencha o nome da unidade." },
+  { etapa: 1, bloco: "nome", campos: ["franchise_name"], checar: (f) => vazio(f.franchise_name) && "Preencha o nome da unidade." },
   {
-    etapa: 1, campos: ["street_address", "neighborhood", "city"],
+    etapa: 1, bloco: "endereco", campos: ["street_address", "neighborhood", "city"],
     checar: (f) => (vazio(f.street_address) || vazio(f.neighborhood) || vazio(f.city)) &&
       "Preencha rua e número, bairro e cidade: o robô calcula a distância da entrega a partir daqui.",
   },
   {
-    etapa: 1, campos: ["personal_phone_for_summary"],
+    etapa: 1, bloco: "avisos", campos: ["personal_phone_for_summary"],
     checar: (f) => {
       const n = digitos(f.personal_phone_for_summary).replace(/^55(?=\d{10,11}$)/, "");
       return (n.length < 10 || n.length > 11) && "Seu WhatsApp precisa de DDD + número (10 ou 11 dígitos): é para ele que vão os pedidos fechados.";
     },
   },
   {
-    etapa: 1, campos: ["personal_phone_extra"],
+    etapa: 1, bloco: "avisos", campos: ["personal_phone_extra"],
     checar: (f) => {
       const n = digitos(f.personal_phone_extra).replace(/^55(?=\d{10,11}$)/, "");
       if (!n) return false;
@@ -136,14 +136,14 @@ const REGRAS = [
   },
 
   // Etapa 2 — Entrega e retirada
-  { etapa: 2, campos: ["has_delivery", "has_pickup"], checar: (f) => !entrega(f) && !f.has_pickup && "Ligue a entrega ou a retirada: sem nenhuma, o robô não tem como vender." },
+  { etapa: 2, bloco: "entrega", campos: ["has_delivery", "has_pickup"], checar: (f) => !entrega(f) && !f.has_pickup && "Ligue a entrega ou a retirada: sem nenhuma, o robô não tem como vender." },
   {
-    etapa: 2, campos: ["has_delivery", "max_delivery_radius_km"],
+    etapa: 2, bloco: "entrega", campos: ["has_delivery", "max_delivery_radius_km"],
     checar: (f) => entrega(f) && !(Number(f.max_delivery_radius_km) >= 1 && Number(f.max_delivery_radius_km) <= 60) &&
       "Raio de entrega entre 1 e 60 km.",
   },
   {
-    etapa: 2, campos: ["max_delivery_radius_km", "delivery_schedule"],
+    etapa: 2, bloco: "entrega", campos: ["max_delivery_radius_km", "delivery_schedule"],
     checar: (f) => {
       const maior = entrega(f) ? maiorFaixaKm(f.delivery_schedule) : null;
       return maior !== null && Number(f.max_delivery_radius_km) > 0 && Number(f.max_delivery_radius_km) < maior &&
@@ -151,7 +151,7 @@ const REGRAS = [
     },
   },
   {
-    etapa: 2, campos: ["has_delivery", "delivery_schedule"],
+    etapa: 2, bloco: "entrega", campos: ["has_delivery", "delivery_schedule"],
     checar: (f) => {
       if (!entrega(f)) return null;
       const s = f.delivery_schedule;
@@ -164,16 +164,16 @@ const REGRAS = [
     },
   },
   {
-    etapa: 2, campos: ["delivery_schedule"],
+    etapa: 2, bloco: "entrega", campos: ["delivery_schedule"],
     checar: (f) => {
       const p = entrega(f) && modoDoFrete(f) === "modalidade" ? validateDeliverySchedule(f.delivery_schedule) : [];
       return p.length > 0 && `Frete: ${p[0]}${p.length > 1 ? ` (e mais ${p.length - 1})` : ""}. Preencha ou apague a linha.`;
     },
   },
-  { etapa: 2, campos: ["delivery_schedule"], checar: (f) => entrega(f) && modoDoFrete(f) === "modalidade" && corteDepoisDoFim(f.delivery_schedule) },
+  { etapa: 2, bloco: "entrega", campos: ["delivery_schedule"], checar: (f) => entrega(f) && modoDoFrete(f) === "modalidade" && corteDepoisDoFim(f.delivery_schedule) },
   // Cartão "Entrega" (frete por km/valor único e frete calculado): a regra lê o que a tela mostra.
   {
-    etapa: 2, campos: ["_frete_modelo", "delivery_pricing", "delivery_schedule", "avg_prep_time_minutes"],
+    etapa: 2, bloco: "entrega", campos: ["_frete_modelo", "delivery_pricing", "delivery_schedule", "avg_prep_time_minutes"],
     checar: (f) => {
       if (!entrega(f)) return null;
       const modo = modoDoFrete(f);
@@ -185,21 +185,21 @@ const REGRAS = [
   },
   // Entrega só "Dentro da janela" com janela longa (23/11/2026, 16 unidades): "quando chega?" vira "entre 9h e 18h".
   // Só aviso: a janela é escolha válida (Bauru 16h–19h não aparece); some quando alguém marca "Em até X min".
-  { etapa: 2, soAviso: true, campos: ["_frete_modelo", "delivery_pricing", "delivery_schedule", "avg_prep_time_minutes"], checar: entregaSoNaJanelaLonga },
-  { etapa: 2, campos: ["pickup_schedule", "has_custom_pickup_hours", "has_pickup"], checar: (f) => !!f.has_pickup && retiradaInvertida(f.pickup_schedule) },
-  { etapa: 2, campos: ["horario_especial"], checar: (f) => problemasHorarioEspecial(f.horario_especial, hojeBRT())[0] || null },
+  { etapa: 2, bloco: "entrega", soAviso: true, campos: ["_frete_modelo", "delivery_pricing", "delivery_schedule", "avg_prep_time_minutes"], checar: entregaSoNaJanelaLonga },
+  { etapa: 2, bloco: "retirada", campos: ["pickup_schedule", "has_custom_pickup_hours", "has_pickup"], checar: (f) => !!f.has_pickup && retiradaInvertida(f.pickup_schedule) },
+  { etapa: 2, bloco: "horario-especial", campos: ["horario_especial"], checar: (f) => problemasHorarioEspecial(f.horario_especial, hojeBRT())[0] || null },
 
   // Etapa 3 — Pagamento
-  { etapa: 3, campos: ["has_delivery", "payment_delivery"], checar: (f) => entrega(f) && !(f.payment_delivery || []).length && "Marque ao menos uma forma de pagamento na entrega." },
-  { etapa: 3, campos: ["has_pickup", "payment_pickup"], checar: (f) => !!f.has_pickup && !(f.payment_pickup || []).length && "Marque ao menos uma forma de pagamento na retirada." },
+  { etapa: 3, bloco: "formas", campos: ["has_delivery", "payment_delivery"], checar: (f) => entrega(f) && !(f.payment_delivery || []).length && "Marque ao menos uma forma de pagamento na entrega." },
+  { etapa: 3, bloco: "formas", campos: ["has_pickup", "payment_pickup"], checar: (f) => !!f.has_pickup && !(f.payment_pickup || []).length && "Marque ao menos uma forma de pagamento na retirada." },
   {
-    etapa: 3, campos: ["payment_delivery", "payment_pickup", "pix_key_data"],
+    etapa: 3, bloco: "pix", campos: ["payment_delivery", "payment_pickup", "pix_key_data"],
     checar: (f) => usaMetodo(f, "pix") && vazio(f.pix_key_data) && "Pix marcado: preencha a chave (o robô manda essa chave para o cliente pagar).",
   },
-  { etapa: 3, soAviso: true, campos: ["pix_key_data", "pix_key_type"], checar: formatoPixEstranho },
+  { etapa: 3, bloco: "pix", soAviso: true, campos: ["pix_key_data", "pix_key_type"], checar: formatoPixEstranho },
   {
     // Pix no cardápio (retirada): o código sai da chave, do tipo e do titular; faltando, o botão não aparece certo (só aviso)
-    etapa: 3, soAviso: true, campos: ["pix_no_cardapio", "has_pickup", "payment_pickup", "pickup_pay_on_pickup", "pix_on_delivery", "pix_key_data", "pix_key_type", "pix_holder_name"],
+    etapa: 3, bloco: "pix", soAviso: true, campos: ["pix_no_cardapio", "has_pickup", "payment_pickup", "pickup_pay_on_pickup", "pix_on_delivery", "pix_key_data", "pix_key_type", "pix_holder_name"],
     checar: (f) => {
       if (!f.pix_no_cardapio || !f.has_pickup || !(f.payment_pickup || []).includes("pix")) return null; // 15/11/2026: vale também para quem recebe na hora
       const falta = [vazio(f.pix_key_data) && "a chave Pix", vazio(f.pix_key_type) && "o tipo da chave", vazio(f.pix_holder_name) && "o nome do titular"].filter(Boolean);
@@ -207,7 +207,7 @@ const REGRAS = [
     },
   },
   {
-    etapa: 3, campos: ["charges_card_fee_to_customer", "payment_fees", "payment_delivery", "payment_pickup"],
+    etapa: 3, bloco: "taxas", campos: ["charges_card_fee_to_customer", "payment_fees", "payment_delivery", "payment_pickup"],
     checar: (f) => {
       if (!f.charges_card_fee_to_customer) return null;
       const faltam = METODOS_COM_TAXA.filter((m) => usaMetodo(f, m) && vazio(f.payment_fees?.[m]));
@@ -216,14 +216,14 @@ const REGRAS = [
     },
   },
   {
-    etapa: 3, soAviso: true, campos: ["payment_link"],
+    etapa: 3, bloco: "link", soAviso: true, campos: ["payment_link"],
     checar: (f) => !vazio(f.payment_link) && !/^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(String(f.payment_link).trim()) &&
       "O link de pagamento não parece um endereço (https://...). Sem link, o robô diz que a unidade envia na hora.",
   },
 
   // Etapa 4 — Seu vendedor
   {
-    etapa: 4, campos: ["agent_name"],
+    etapa: 4, bloco: "atendente", campos: ["agent_name"],
     checar: (f) => (vazio(f.agent_name) ? "Preencha o nome da atendente." :
       nomeDeRobo(f.agent_name) && 'Use nome de pessoa para a atendente, sem "bot", "IA", "robô", "assistente" ou "virtual".'),
   },
@@ -234,12 +234,14 @@ const REGRAS = [
  * @param {object} form        formData da tela
  * @param {string[]} alterados campos que esta tela mudou desde que abriu
  * @param {{novo?: boolean}} opts novo = configuração ainda não existe (tudo barra)
- * @returns {{erros: string[], avisos: string[], etapaErro: number|null}} etapaErro = etapa do primeiro erro
+ * @returns {{erros: string[], avisos: string[], etapaErro: number|null, itens: {etapa:number, bloco:string, msg:string, barra:boolean}[]}}
+ *   etapaErro = etapa do primeiro erro; itens = as mesmas mensagens com o bloco da tela em que se conserta
  */
 export function validarEtapa(etapa, form, alterados = [], { novo = false } = {}) {
   const mexeu = new Set(alterados);
   const erros = [];
   const avisos = [];
+  const itens = [];
   let etapaErro = null;
   for (const regra of REGRAS) {
     if (etapa && regra.etapa !== etapa) continue;
@@ -248,8 +250,9 @@ export function validarEtapa(etapa, form, alterados = [], { novo = false } = {})
     const barra = !regra.soAviso && (novo || regra.campos.some((c) => mexeu.has(c)));
     if (barra && etapaErro === null) etapaErro = regra.etapa;
     (barra ? erros : avisos).push(msg);
+    itens.push({ etapa: regra.etapa, bloco: regra.bloco, msg, barra });
   }
-  return { erros, avisos, etapaErro };
+  return { erros, avisos, etapaErro, itens };
 }
 
 export function validarTudo(form, alterados, opts) {

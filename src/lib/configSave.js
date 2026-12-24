@@ -36,6 +36,16 @@ export function diffPatch(baseline, next) {
   return patch;
 }
 
+const semValor = (v) => v === null || v === undefined || v === "";
+
+/**
+ * Campos que a pessoa mudou na tela: ligar e desligar de volta não conta, e null, undefined e "" são a mesma coisa.
+ * É o que acende o botão Salvar e o que vai para o rascunho (24/12/2026).
+ */
+export function camposMudados(base, form) {
+  return Object.keys(diffPatch(base || {}, form)).filter((k) => !(semValor(base?.[k]) && semValor(form[k])));
+}
+
 /**
  * Das colunas que esta tela vai gravar, as que mudaram no banco depois que ela abriu — e para um
  * valor diferente do que ela quer gravar (os dois chegarem ao mesmo valor não é conflito).

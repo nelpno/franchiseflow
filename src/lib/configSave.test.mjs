@@ -1,7 +1,7 @@
 // Testes puros (node:assert, sem framework) — salvar Configurações sem desfazer o que outra pessoa gravou.
 // Rodar: node src/lib/configSave.test.mjs
 import assert from "node:assert";
-import {
+import { camposMudados,
   sameValue, diffPatch, findConflicts, camposDoRascunhoADescartar, nomesDosCampos,
   incompleteFeeRows, validateDeliverySchedule, rotuloDias,
 } from "./configSave.js";
@@ -64,5 +64,16 @@ assert.deepEqual(validateDeliverySchedule([{ days: ["seg"], charges_fee: true, f
 assert.equal(rotuloDias(["seg", "ter", "qua", "qui", "sex", "sab", "dom"]), "Todos os dias");
 assert.equal(rotuloDias(["dom", "sab"]), "Sáb e Dom");
 assert.equal(rotuloDias(["seg", "qua", "sex"]), "Seg, Qua, Sex");
+
+// ── o que acende o botão Salvar: ligar e desligar de volta não conta; null, undefined e "" são a mesma coisa (24/12/2026) ──
+{
+  const base = { a: null, b: "", c: true, d: { x: 1, y: 2 }, e: undefined };
+  assert.deepEqual(camposMudados(base, { ...base }), []);
+  assert.deepEqual(camposMudados(base, { ...base, a: "", b: null, e: "" }), [], "vazio é vazio");
+  assert.deepEqual(camposMudados(base, { ...base, c: false }), ["c"]);
+  assert.deepEqual(camposMudados(base, { ...base, d: { y: 2, x: 1 } }), [], "ordem das chaves não é mudança");
+  assert.deepEqual(camposMudados(base, { ...base, a: "x", d: { x: 1, y: 3 } }), ["a", "d"]);
+  assert.deepEqual(camposMudados(null, { a: "", b: 0 }), ["b"], "zero é valor");
+}
 
 console.log("configSave: ok");
