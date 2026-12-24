@@ -30,6 +30,7 @@ import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { nasceRecebida } from "@/lib/recebimento";
 import { fireCapiOnConfirm } from "@/lib/capiManual";
 import { acharVendaDoRobo, janelaDeBusca } from "@/lib/vendaRepetida";
+import { soTrocaNomeDoCliente, aproveitaSoONome } from "@/lib/clienteDaVenda";
 import { dataDoRascunho, assinaturaEdicao } from "@/lib/rascunhoVenda";
 import { MOTIVOS_DESCONTO, limparCodigo } from "@/lib/cupom";
 import { creditoDisponivelNaVenda, origemDoDesconto } from "@/lib/creditoCliente";
@@ -1074,6 +1075,13 @@ export default function SaleForm({
   // Contact select
   const handleContactSelect = (contact) => {
     usuarioMexeuContatoRef.current = true;
+    // Venda do robô e contato da lista sem telefone: fica o WhatsApp do pedido e entra só o nome (lib/clienteDaVenda.js).
+    if (isEditing && aproveitaSoONome({ sale, contato: contact })) {
+      setContactId(null);
+      setContactSearch(contact.nome);
+      setIsNewContact(false);
+      return;
+    }
     if (contact.id !== contactId) setUsarCredito(false);
     setContactId(contact.id);
     setContactSearch(contact.nome || formatPhone(contact.telefone));
@@ -1118,6 +1126,9 @@ export default function SaleForm({
       setInlineContactPhone("");
     }
   };
+
+  // Editando: o nome digitado corrige o cliente da venda em vez de criar outro sem telefone (lib/clienteDaVenda.js).
+  const soTrocaNome = isEditing && soTrocaNomeDoCliente({ sale, contactId, texto: contactSearch });
 
   // Create contact inline and select it
   const handleInlineContactCreate = async () => {
@@ -1167,6 +1178,15 @@ export default function SaleForm({
   // Resolve or create contact
   const resolveContactId = async () => {
     if (contactId) return contactId;
+    if (soTrocaNome) {
+      // Não gravou o nome? A venda segue com o mesmo cliente: o que não pode se perder é o WhatsApp dele.
+      try {
+        await Contact.update(sale.contact_id, { nome: contactSearch.trim() });
+      } catch (err) {
+        console.warn("Erro ao trocar o nome do contato:", err);
+      }
+      return sale.contact_id;
+    }
     // If user typed something but didn't pick, try to match or skip
     if (!contactSearch || contactSearch.trim().length < 2) return null;
 
@@ -1673,6 +1693,14 @@ export default function SaleForm({
         {!isEditing && !contactId && !showInlineCreate && !pedirTelefone && (
           <p className="text-xs text-ink-3">
             Digite o telefone: quem já conversou no WhatsApp aparece na hora.
+          </p>
+        )}
+        {soTrocaNome && !showInlineCreate && (
+          <p className="text-xs text-ink-2" data-so-troca-nome>
+            Muda só o nome. O WhatsApp{isValidPhone(sale.contact_phone || "") ? ` ${formatPhone(sale.contact_phone)}` : " do cliente"} continua na venda.{" "}
+            <button type="button" className="underline underline-offset-2" onClick={handleOpenInlineCreate}>
+              É outro cliente
+            </button>
           </p>
         )}
         {!isEditing &&
