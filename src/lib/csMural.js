@@ -414,11 +414,11 @@ function fraseDoAssunto(card) {
   if (lote) return lote;
   if (lerCartaoTrafego(card)) return null;
   const pedir = limpaPonto(partesDoPedido(card?.description).pedir);
-  // "Pedir: que a Fulana feche…" é recado para o CS, não frase para mandar à unidade
-  if (!pedir || /^que\s/i.test(pedir)) return null;
-  const corpo = pedir.replace(/;\s*/g, ", e ");
+  // "que a Fulana feche…" ou "marcar hora com ela" é recado para o CS, não frase para mandar à unidade
+  if (!pedir || /^que\s/i.test(pedir) || /\b(ela|ele|dela|dele|franquead[ao])\b/i.test(pedir)) return null;
+  const corpo = pedir.replace(/;\s*/g, ", e ").replace(/^[A-ZÀ-Ú](?=[a-zà-ú])/, (l) => l.toLowerCase());
   // quase todo pedido começa no infinitivo ("marcar hora…"); o resto entra depois de dois-pontos
-  return /^\S+r\s/.test(corpo)
+  return /^(?!por\s)\S*[aeiô]r\s/.test(corpo)
     ? `Queria te pedir para ${corpo}. Dá para fazer assim?`
     : `Queria te pedir uma coisa: ${corpo}. Dá para fazer assim?`;
 }
@@ -466,17 +466,27 @@ const TITULO_DO_MOTIVO = {
   sem_verba: "Sem a verba do anúncio",
 };
 
-/** Os cartões da unidade que ainda pedem algo; se nenhum pede, o próprio cartão. */
+// Cartão com o Nelson ou guardado para uma data não entra na conversa de hoje: ela não cobra, não fecha
+// e não adia o que está nele (24/12/2026: 12 pedidos guardados para janeiro na mesma unidade de um aberto).
+const FORA_DA_CONVERSA = new Set(["com_nelson", "estacionado"]);
+const extrasDeHoje = (card) => (card?.extras || []).filter((c) => !FORA_DA_CONVERSA.has(c?.lane));
+
+/** Os outros cartões da unidade que estão com o Nelson ou guardados para uma data. */
+export function cartoesGuardados(card) {
+  return (card?.extras || []).filter((c) => FORA_DA_CONVERSA.has(c?.lane));
+}
+
+/** Os cartões da unidade que ainda pedem algo hoje; se nenhum pede, o próprio cartão. */
 export function cartoesVivos(card) {
   if (!card) return [];
-  const vivos = [card, ...(card.extras || [])].filter((c) => ehCartaoManual(c) || !c.out_of_rule_since);
+  const vivos = [card, ...extrasDeHoje(card)].filter((c) => ehCartaoManual(c) || !c.out_of_rule_since);
   return vivos.length ? vivos : [card];
 }
 
 /** A mensagem que cabe agora: null quando a unidade já respondeu ou o motivo passou e não há pedido escrito. */
 export function mensagemDeAgora(card) {
   const [primeiro, ...extras] = cartoesVivos(card);
-  if (!primeiro) return null;
+  if (!primeiro?.franchise_id) return null; // tarefa geral não tem a quem mandar
   if ((primeiro.out_of_rule_since || linhaResposta(card)) && !temFraseDoCartao(primeiro)) return null;
   return mensagemDoCartao({ ...primeiro, extras });
 }
@@ -615,7 +625,7 @@ export function montarPauta(cards, agora = new Date(), tamanho = PAUTA_TAMANHO) 
 
 /** Automático fora da regra (o sistema fecha em 3 dias) e sem outro assunto valendo na unidade. */
 export function saiSozinho(card) {
-  return !!card?.out_of_rule_since && !ehCartaoManual(card) && !linhaResposta(card) && extrasDaPauta(card).length === 0;
+  return !!card?.out_of_rule_since && !ehCartaoManual(card) && !linhaResposta(card) && extrasDeHoje(card).every((x) => x.out_of_rule_since);
 }
 
 /** Chave da linha na lista: a unidade; cartão sem unidade (tarefa geral) usa o próprio id. */

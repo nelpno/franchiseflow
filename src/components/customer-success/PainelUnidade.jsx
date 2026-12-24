@@ -43,7 +43,7 @@ export default function PainelUnidade({ card, row, onVoltar, onSalvo, temProxima
   return (
     <div className="flex flex-col gap-3">
       <button type="button" onClick={onVoltar} className="inline-flex min-h-10 items-center self-start text-sm font-semibold text-brand-dark lg:hidden">← Voltar para a lista</button>
-      {decidir && <DecisoesDoNelson cards={[card]} onMudou={onSalvo} />}
+      <DecisoesDoNelson cards={[card, ...(card.extras || [])]} />
       <article className={`${CARTAO} space-y-4`} aria-label={nome}>
         <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
           <div className="min-w-0">
@@ -59,7 +59,7 @@ export default function PainelUnidade({ card, row, onVoltar, onSalvo, temProxima
           </div>
           {ficha && <Link to={ficha.to} state={ficha.state} onClick={() => registrarEvento("pauta_ficha", { detalhe: "mural" })} className={LINK_ACAO}>Ver a gestão da unidade →</Link>}
         </header>
-        {!decidir && <SituacaoCartao card={card} />}
+        <SituacaoCartao card={card} semPrincipal={decidir} />
         <ConversaUnidade
           card={card}
           unidade={{ evo, nome, dono: card.owner_name, telefone: card.phone }}

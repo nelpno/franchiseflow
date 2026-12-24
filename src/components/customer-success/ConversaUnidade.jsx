@@ -106,18 +106,18 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
   const [texto, setTexto] = useState(salvo.texto ?? "");
   const [textoAuto, setTextoAuto] = useState(salvo.textoAuto ?? false);
   const [volta, setVolta] = useState(salvo.volta ?? null); // null = a padrão do resultado
-  const [dataVolta, setDataVolta] = useState("");
-  const [canal, setCanal] = useState("mensagem");
-  const [link, setLink] = useState("");
-  const [deixarAbertos, setDeixarAbertos] = useState([]);
-  const [paraNelson, setParaNelson] = useState(false);
+  const [dataVolta, setDataVolta] = useState(salvo.dataVolta ?? "");
+  const [canal, setCanal] = useState(salvo.canal ?? "mensagem");
+  const [link, setLink] = useState(salvo.link ?? "");
+  const [deixarAbertos, setDeixarAbertos] = useState(salvo.deixarAbertos ?? []);
+  const [paraNelson, setParaNelson] = useState(salvo.paraNelson ?? false);
   const [salvando, setSalvando] = useState(false);
   const registroRef = useRef(null);
 
   useEffect(() => {
     if (mensagem === null && !resultado && !texto) rascunhos.delete(chave);
-    else rascunhos.set(chave, { mensagem, resultado, texto, textoAuto, volta });
-  }, [chave, mensagem, resultado, texto, textoAuto, volta]);
+    else rascunhos.set(chave, { mensagem, resultado, texto, textoAuto, volta, dataVolta, canal, link, deixarAbertos, paraNelson });
+  }, [chave, mensagem, resultado, texto, textoAuto, volta, dataVolta, canal, link, deixarAbertos, paraNelson]);
 
   const mensagemFinal = mensagem ?? mensagemPronta;
   const voltaFinal = volta || voltarEmPadrao(resultado);
@@ -130,6 +130,14 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
     // "Enviei": o texto já vem escrito; some se a pessoa trocar de resultado sem ter mexido nele
     if (r === "nao_respondeu" && !texto.trim()) { setTexto(textoEnviei(assuntos)); setTextoAuto(true); }
     else if (r !== "nao_respondeu" && textoAuto) { setTexto(""); setTextoAuto(false); }
+  };
+
+  // O texto que vem escrito é do registro ("Mensagem enviada sobre…"), nunca a pergunta ao Nelson.
+  const alternarNelson = () => {
+    const vai = !paraNelson;
+    setParaNelson(vai);
+    if (vai && textoAuto) { setTexto(""); setTextoAuto(false); }
+    else if (!vai && resultado === "nao_respondeu" && !texto.trim()) { setTexto(textoEnviei(assuntos)); setTextoAuto(true); }
   };
 
   const depoisDeEnviar = () => {
@@ -159,7 +167,7 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
     if (texto.trim().length < 3) { toast.error("Escreva o que o Nelson precisa decidir."); return; }
     setSalvando(true);
     try {
-      await concluirCsCartao(card.id, "vai_para_nelson", texto.trim());
+      await concluirCsCartao(cartoesVivos(card)[0].id, "vai_para_nelson", texto.trim());
       registrarEvento("pauta_registrado", { detalhe: "vai_para_nelson" });
       toast.success("Foi para o Nelson. O cartão volta quando ele responder.");
       terminar({ outcome: "vai_para_nelson" });
@@ -319,7 +327,7 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
             <button type="button" onClick={salvar} disabled={salvando || !resultado} className={BTN_PRIMARIO}>{salvando ? "Salvando…" : rotuloSalvar}</button>
           )}
           {aberto && raiaDoCartao(card) !== "com_nelson" && (
-            <button type="button" onClick={() => setParaNelson((v) => !v)} className="min-h-10 text-sm font-semibold text-ink-3 hover:underline">
+            <button type="button" onClick={alternarNelson} className="min-h-10 text-sm font-semibold text-ink-3 hover:underline">
               {paraNelson ? "Cancelar" : "Mandar para o Nelson"}
             </button>
           )}

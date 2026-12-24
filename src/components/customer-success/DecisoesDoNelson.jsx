@@ -1,22 +1,23 @@
 // Cartões que o CS mandou para o dono decidir: responder (volta para o CS) ou encerrar. Só admin; some se vazio.
-//   <DecisoesDoNelson />                                   // Hoje: busca sozinho
-//   <DecisoesDoNelson cards={[card]} onMudou={recarregar} />    // Mural: o cartão aberto, já carregado
+//   <DecisoesDoNelson />                              // Hoje: todos os que esperam
+//   <DecisoesDoNelson cards={[card, ...extras]} />    // Mural e Ficha: só os da unidade aberta
+// Lê o mesmo cache do Mural (useCsMural): decidir aqui atualiza as duas telas.
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { differenceInCalendarDays } from "date-fns";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import SectionTitle from "@/components/shared/SectionTitle";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, LINK_ACAO, LISTA } from "@/components/shared/adminUi";
-import { concluirCsCartao, devolverCsCartao, getCsMural } from "@/entities/csMural";
+import { concluirCsCartao, devolverCsCartao } from "@/entities/csMural";
+import { invalidarCs, useCsMural } from "@/hooks/useCsMural";
 import { useAuth } from "@/lib/AuthContext";
 import { dataDDMM } from "@/lib/csMural";
 import { linkFicha, nomeCurto } from "@/lib/networkOverview";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { registrarEvento } from "@/lib/telemetria";
 
-const CHAVE = ["cs-decisoes-do-dono"];
 const PREFIXO_SISTEMA = /^Sistema:\s*/;
 
 const MODOS = {
@@ -44,19 +45,20 @@ function espera(iso) {
   return dias === 1 ? "há 1 dia" : `há ${dias} dias`;
 }
 
-function Decisao({ card, onFeito }) {
+function Decisao({ card }) {
   const location = useLocation();
+  const queryClient = useQueryClient();
   const [modo, setModo] = useState(null);
   const [texto, setTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
-  // some na hora: quem passa a lista pronta pode demorar a recarregar, e um 2º toque daria erro
+  // some na hora: o Mural leva ~1,6 s para recarregar, e um 2º toque daria erro
   const [saiu, setSaiu] = useState(false);
   const nome = nomeCurto(card.franchise_name) || card.title || "Tarefa geral";
   const nota = String(card.escalated_note || "");
   const doSistema = PREFIXO_SISTEMA.test(nota);
   const e = card.last_event;
   const ultimoTexto = e && e.event_type !== "escalate" ? e.note || e.commitment : null;
-  const ficha = card.franchise_id ? linkFicha(card.franchise_id, { from: location.pathname + location.search, label: location.pathname === "/CustomerSuccess" ? "Mural do CS" : "Hoje" }) : null;
+  const ficha = card.franchise_id && location.pathname !== "/Unidade" ? linkFicha(card.franchise_id, { from: location.pathname + location.search, label: location.pathname === "/CustomerSuccess" ? "Mural do CS" : "Hoje" }) : null;
   const cfg = modo ? MODOS[modo] : null;
   const campo = `decisao-${card.id}`;
 
@@ -72,7 +74,8 @@ function Decisao({ card, onFeito }) {
       registrarEvento("decisao_do_dono", { detalhe: modo });
       toast.success(cfg.feito);
       setSaiu(true);
-      await onFeito();
+      queryClient.invalidateQueries({ queryKey: ["cs-tasks-resumo-hoje"] });
+      invalidarCs(queryClient, card.franchise_id).catch(() => {});
     } catch (error) {
       toast.error(safeErrorMessage(error, cfg.erro));
     } finally {
@@ -137,11 +140,10 @@ function Decisao({ card, onFeito }) {
   );
 }
 
-export default function DecisoesDoNelson({ cards, onMudou }) {
+export default function DecisoesDoNelson({ cards }) {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const dono = user?.role === "admin";
-  const busca = useQuery({ queryKey: CHAVE, queryFn: () => getCsMural(), enabled: dono && !cards, staleTime: 60 * 1000 });
+  const busca = useCsMural({ enabled: dono && !cards });
 
   if (!dono) return null;
   if (!cards && busca.isLoading) return <Skeleton className="h-24 rounded-2xl motion-reduce:animate-none" />;
@@ -160,17 +162,12 @@ export default function DecisoesDoNelson({ cards, onMudou }) {
     .sort((a, b) => String(a.escalated_at).localeCompare(String(b.escalated_at)));
   if (lista.length === 0) return null;
 
-  const atualizar = async () => {
-    queryClient.invalidateQueries({ queryKey: ["cs-tasks-resumo-hoje"] });
-    await Promise.all([queryClient.invalidateQueries({ queryKey: CHAVE }), onMudou?.()]);
-  };
-
   return (
     <section aria-labelledby="decisoes-do-dono" className="space-y-3">
       <SectionTitle id="decisoes-do-dono" titulo="Decisões para você" ajuda={`${lista.length} esperando sua resposta`} />
       <ul className={`${LISTA} divide-y divide-surface-line`}>
         {lista.map((c) => (
-          <Decisao key={c.id} card={c} onFeito={atualizar} />
+          <Decisao key={c.id} card={c} />
         ))}
       </ul>
     </section>

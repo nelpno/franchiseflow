@@ -10,12 +10,12 @@ const PAPEIS = new Set(["admin", "manager", "customer_success"]);
 export const CS_MURAL_KEY = ["cs-mural"];
 const conversasKey = (evo) => ["cs-conversas", evo];
 
-export function useCsMural({ refetchInterval = false } = {}) {
+export function useCsMural({ refetchInterval = false, enabled = true } = {}) {
   const { user } = useAuth();
   return useQuery({
     queryKey: CS_MURAL_KEY,
     queryFn: getCsMural,
-    enabled: PAPEIS.has(user?.role),
+    enabled: enabled && PAPEIS.has(user?.role),
     staleTime: 60 * 1000,
     gcTime: 10 * 60 * 1000,
     refetchInterval,

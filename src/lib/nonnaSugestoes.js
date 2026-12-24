@@ -128,6 +128,9 @@ const CONTINUA_EQUIPE = {
   semUnidade: ["Até quando a unidade pode fazer o pedido da semana?", "Quanto é o frete à fábrica?"],
 };
 
+// Sem unidade escolhida só vale o tema que a base responde: os outros perguntariam por "ela" sem ter quem.
+const SEM_PRECISAR_DE_UNIDADE = new Set(["texto", "robo", "cardapio"]);
+
 const POR_FERRAMENTA = {
   vendas_do_mes: "vendas", vendas_mes_a_mes: "vendas", melhores_dias: "vendas", resultado_do_mes: "resultado",
   estoque: "estoque", mais_vendidos: "estoque", pedidos_fabrica: "pedidos", anuncio_do_mes: "anuncio",
@@ -161,7 +164,8 @@ const igual = (t) => String(t).toLowerCase().replace(/[?.!\s]+$/, "").trim();
 export function continuacoes({ pergunta, ferramentas, guias, temTexto, equipe = false, comUnidade = false, jaPerguntadas = [] } = {}) {
   const tema = assunto({ pergunta, ferramentas, guias, temTexto });
   const reserva = equipe ? CONTINUA_EQUIPE[comUnidade ? "comUnidade" : "semUnidade"] : CONTINUA.padrao;
-  const doTema = (equipe ? CONTINUA_EQUIPE : CONTINUA)[tema] || [];
+  const cabe = !equipe || comUnidade || SEM_PRECISAR_DE_UNIDADE.has(tema);
+  const doTema = (cabe && (equipe ? CONTINUA_EQUIPE : CONTINUA)[tema]) || [];
   const usadas = new Set(jaPerguntadas.map(igual));
   // Pedido de reescrever o texto vale de novo a cada texto novo.
   return [...new Set([...doTema, ...reserva])].filter((t) => tema === "texto" || !usadas.has(igual(t))).slice(0, 2);

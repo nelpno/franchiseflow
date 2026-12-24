@@ -69,6 +69,13 @@ teste("equipe fala da unidade, não em primeira pessoa", () => {
   }
 });
 
+teste("equipe sem unidade escolhida não recebe pergunta sobre \"ela\"", () => {
+  for (const pergunta of ["o que falta no estoque?", "como foi o anúncio?", "quantos clientes?", "e o frete?"]) {
+    const r = continuacoes({ pergunta, equipe: true, comUnidade: false });
+    assert.ok(r.every((t) => !/\bela\b|\bdela\b|esta unidade/i.test(t)), `${pergunta}: ${r}`);
+  }
+});
+
 teste("separa o texto pronto da explicação", () => {
   const b = blocosDaResposta("Segue a mensagem:\n\n> Oi, [nome]!\n> Temos **lasanha**.\n\n> Quer pedir?\n\nMande uma por vez.");
   assert.deepEqual(b.map((x) => x.tipo), ["texto", "pronto", "texto"]);

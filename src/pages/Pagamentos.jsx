@@ -9,9 +9,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import SubscriptionPaymentSheet, { copiarPixDaMensalidade } from "@/components/shared/SubscriptionPaymentSheet";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
 import { useAuth } from "@/lib/AuthContext";
-import { useFeatureFlagState } from "@/hooks/useFeatureFlag";
 import { useSubscriptionStatus, useVirarFaturaPaga } from "@/hooks/useSubscriptionStatus";
-import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { formatBRL } from "@/lib/formatters";
 import { classifySubscription, SITUACAO } from "@/lib/subscriptionStatus";
 
@@ -95,26 +93,19 @@ function Mensalidade() {
   );
 }
 
-// S11.1 (28/09/2026) — Mais › Pagamentos. Só existe com a chave ui_v2 ligada; com ela
-// desligada (ou sem unidade) volta para a Início, que continua mostrando o cartão de sempre.
+// S11.1 (28/09/2026) — Mais › Pagamentos. Desde 24/12/2026 não depende da chave ui_v2, como o menu que leva até aqui.
 // 24/12/2026: a verba do anúncio é o MESMO quadro de Marketing (registra daqui mesmo); antes a tela
 // falava da verba duas vezes e mandava registrar em Marketing.
 export default function Pagamentos() {
   const { user, selectedFranchise } = useAuth();
-  const { value: uiV2, resolved: flagResolvida } = useFeatureFlagState(FEATURE_KEYS.UI_V2);
   const evoId = selectedFranchise?.evolution_instance_id;
-  const isFranqueado = user?.role === "franchisee";
 
-  // Só decide com a unidade já carregada: abrindo o endereço direto, a unidade chega um instante
-  // depois e, sem ela, a chave vale "resolvida e desligada" — redirecionava todo mundo (Onda 5).
-  if (!isFranqueado || (evoId && flagResolvida && !uiV2)) return <Navigate to="/Dashboard" replace />;
+  if (user?.role !== "franchisee") return <Navigate to="/Dashboard" replace />;
 
   return (
     <div className={ENVOLTORIO}>
       <PageHeader titulo="Pagamentos" subtitulo="Mensalidade e verba do anúncio, num lugar só." />
-      {evoId && !uiV2 ? (
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start"><EsqueletoCartao /><EsqueletoCartao /></div>
-      ) : !evoId ? (
+      {!evoId ? (
         <p className="text-sm text-ink-2">Escolha a unidade no topo da tela para ver os pagamentos.</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">

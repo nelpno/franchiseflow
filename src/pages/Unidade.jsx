@@ -21,6 +21,7 @@ import GestaoUnidade from "@/components/unidade/GestaoUnidade";
 import AssessorChat from "@/components/customer-success/AssessorChat";
 import ConversaUnidade from "@/components/customer-success/ConversaUnidade";
 import HistoricoConversas from "@/components/customer-success/HistoricoConversas";
+import DecisoesDoNelson from "@/components/customer-success/DecisoesDoNelson";
 import SituacaoCartao from "@/components/customer-success/SituacaoCartao";
 
 const CS_ROLES = ["admin", "manager", "customer_success"];
@@ -89,8 +90,9 @@ export default function Unidade() {
       <FaixaNumeros itens={numerosDaFicha(unit)} className="grid-cols-2 sm:grid-cols-4" />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-4 lg:order-2">
+          {card && <DecisoesDoNelson cards={[card, ...(card.extras || [])]} />}
           <div className={`${CARTAO} space-y-4`}>
-            <SituacaoCartao card={card} />
+            <SituacaoCartao card={card} semPrincipal={user?.role === "admin" && card?.lane === "com_nelson" && !!card.escalated_at} />
             {mural.isLoading ? (
               <Skeleton className="h-64 rounded-xl motion-reduce:animate-none" />
             ) : (

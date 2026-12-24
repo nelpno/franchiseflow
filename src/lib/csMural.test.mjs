@@ -38,6 +38,7 @@ import {
   RESULTADO_CURTO,
   TEXTO_DO_RESULTADO,
   assuntosAbertos,
+  cartoesGuardados,
   linhaOrientacao,
   chaveDaLinha,
   linhaConversa,
@@ -502,6 +503,33 @@ test("assuntosAbertos e mensagemDeAgora: motivo que passou não vira cobrança (
   assert.deepEqual(assuntosAbertos(junto).map((a) => a.id), ["r1"]);
   assert.ok(mensagemDeAgora(junto).includes("marcar hora"));
   assert.deepEqual(assuntosAbertos({ ...COM_PEDIDO, lane: "resolvidos" }), []);
+});
+
+test("cartão com o Nelson ou guardado para uma data fica fora da conversa de hoje (24/12)", () => {
+  const hoje = { ...COM_PEDIDO, id: "hoje" };
+  const guardado = { ...COM_PEDIDO, id: "guardado", lane: "estacionado", title: "Contar o freezer", description: "Pedir: contar o freezer." };
+  const nelson = { ...COM_PEDIDO, id: "nelson", lane: "com_nelson", title: "Devolver massa", description: "Pedir: devolver a massa." };
+  const outro = { ...COM_PEDIDO, id: "outro", lane: "esperando", title: "Outro", description: "Pedir: mandar a foto." };
+  const junto = { ...hoje, extras: [outro, guardado, nelson] };
+  // resolver ou adiar a conversa mexe só nestes dois
+  assert.deepEqual(assuntosAbertos(junto).map((a) => a.id), ["hoje", "outro"]);
+  assert.deepEqual(cartoesGuardados(junto).map((c) => c.id), ["guardado", "nelson"]);
+  assert.ok(mensagemDeAgora(junto).includes("mandar a foto"));
+  assert.ok(!/freezer|devolver/.test(mensagemDeAgora(junto)));
+  // sozinho na unidade, o próprio cartão guardado é o assunto
+  assert.deepEqual(assuntosAbertos({ ...guardado, extras: [] }).map((a) => a.id), ["guardado"]);
+  // o automático que já passou não ocupa vaga na pauta por causa de um guardado
+  const passou = { id: "p", franchise_id: "unid1", lane: "falar_hoje", source: "auto", motive_key: "caiu", out_of_rule_since: "2026-12-23" };
+  assert.equal(saiSozinho({ ...passou, extras: [guardado] }), true);
+  assert.equal(saiSozinho({ ...passou, extras: [outro] }), false);
+});
+
+test("mensagem pronta: recado interno e tarefa sem unidade não viram mensagem (24/12)", () => {
+  const com = (pedir, x = {}) => mensagemDoCartao({ ...COM_PEDIDO, title: "Combinar", description: `Pedir: ${pedir}`, ...x });
+  assert.ok(!com("marcar hora com ela.").includes("com ela"));
+  assert.ok(com("Marcar uma hora na sexta.").includes("Queria te pedir para marcar uma hora na sexta."));
+  assert.ok(!com("Por favor mandar a foto.").includes("pedir para"));
+  assert.equal(mensagemDeAgora({ ...COM_PEDIDO, franchise_id: null, description: "" }), null);
 });
 
 test("mensagemDeAgora: quem já respondeu não recebe abertura automática", () => {
