@@ -769,105 +769,109 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 # MEU ROBÔ
 
-> A tela **Meu robô** tem 5 etapas no alto: **Sua unidade**, **Entrega e retirada**, **Pagamento**, **Vendedor** e **Como o robô responde**. Toque na etapa para ir direto a ela. Não há botão "Salvar": o botão **Próximo**, embaixo, salva o que mudou e passa para a etapa seguinte (na última, **Concluir**). Aparece "Configurações salvas com sucesso!".
+> A tela **Meu robô** tem 5 abas no alto: **Unidade**, **Entrega**, **Pagamento**, **Vendedor** e **Respostas** (no computador os nomes vêm por extenso: Sua unidade, Entrega e retirada, Pagamento, Vendedor, Como o robô responde). Cada aba tem blocos que mostram o que está valendo; toque no bloco para mudar. Quando algo muda, aparecem embaixo **Salvar** e **Descartar**. Salvou, aparece "Salvo!". Na unidade nova, a mesma tela vira um passo a passo com **Continuar**, que salva e leva ao próximo.
 
 ## 24. Ajustar os dias e horários de entrega
-`slug: robo-horarios` · **Onde começa:** Mais › Meu robô › etapa **Entrega e retirada** · **Tempo:** 5 minutos
+`slug: robo-horarios` · **Onde começa:** Mais › Meu robô › aba **Entrega** · **Tempo:** 5 minutos
 
 **Quando usar:** mudou o dia ou o horário de entregar.
 
 **Passos**
 1. Toque em **Mais** e em **Meu robô**.
    - Imagem: lista do Mais. Seta em **Meu robô**.
-2. No alto, toque na etapa **Entrega e retirada**. Desça até **Dias, horários e taxas**.
-   - Imagem: etapas no alto. Círculo em **Entrega e retirada**.
-3. Marque os dias (Seg, Ter, Qua…) e acerte o **Horário de entrega** (das tantas às tantas).
+2. No alto, toque em **Entrega**. Depois toque no bloco **Entrega**, que mostra os dias e a taxa de hoje.
+   - Imagem: abas no alto e o bloco fechado. Círculo no bloco **Entrega**.
+3. Toque nos dias (Seg, Ter, Qua…) e acerte o **Horário de entrega** (das tantas às tantas).
    - Imagem: dias marcados e horário de entrega. Círculo nos dias.
-4. Se quiser, escolha **Pedidos até**: o horário limite para o pedido sair no mesmo dia.
+4. Se quiser, escolha **Pedidos até**: até que horas o pedido ainda sai no mesmo dia.
    - Imagem: campo **Pedidos até** e o "?" ao lado. Seta no campo.
-5. Toque em **Próximo**, embaixo. Aparece "Configurações salvas com sucesso!".
-   - Imagem: rodapé. Seta em **Próximo**.
+5. Toque em **Salvar**, embaixo. Aparece "Salvo!".
+   - Imagem: barra de baixo. Seta em **Salvar**.
 
 **Deu certo quando:** a caixa **O vendedor vai dizer** mostra os dias e horários novos. O robô passa a falar esses horários.
 
-**Dica:** dias com horário diferente? Toque em **Adicionar dias com horário diferente**. Depois do horário de **Pedidos até**, o robô continua atendendo e combina para o próximo horário de entrega.
+**Dica:** um dia tem horário diferente? Toque em **Um dia com horário ou preço diferente** e escolha o dia. Depois do horário de **Pedidos até**, o robô continua atendendo e combina para o próximo horário. Feriado ou folga de um dia só é no bloco **Horário especial**, na mesma aba.
 
-**Erro comum:** apagar o horário para fechar um dia. Desmarque o dia, ou toque em **Remover estes dias** no grupo que não vale mais. Apagar o horário deixa a tela com erro e não salva.
+**Erro comum:** apagar o horário para fechar um dia. Desmarque o dia, ou toque em **Tirar** no quadro daquele dia. Horário em branco não salva.
 
-**Se não resolver:** "Só funciona em outro celular"? Pode ser um rascunho antigo neste aparelho. Falar com a Maxi (guia 30).
+**Se não resolver:** "Só funciona em outro celular"? Pode ser um rascunho antigo neste aparelho: toque em **Descartar** e veja se o horário certo volta. Se não, falar com a Maxi (guia 30).
 
 ---
 
 ## 25. Ajustar entrega, frete e retirada
-`slug: robo-entrega` · **Onde começa:** Mais › Meu robô › etapa **Entrega e retirada** · **Tempo:** 5 a 10 minutos
+`slug: robo-entrega` · **Onde começa:** Mais › Meu robô › aba **Entrega** · **Tempo:** 5 a 10 minutos
 
 **Quando usar:** mudar o frete, o pedido mínimo, a distância de entrega ou a retirada.
 
 **Passos**
-1. Toque em **Mais**, **Meu robô** e, no alto, na etapa **Entrega e retirada**.
-   - Imagem: etapas no alto. Seta em **Entrega e retirada**.
+1. Toque em **Mais**, **Meu robô** e, no alto, em **Entrega**. Depois toque no bloco **Entrega**.
+   - Imagem: abas no alto e o bloco fechado. Seta no bloco **Entrega**.
 2. Em **Taxa**, escolha o tipo: **Valor único**, **Por distância** ou **Grátis**.
    - Imagem: botões da taxa. Círculo em **Por distância**.
 3. Preencha os valores. Em **Por distância**, cada faixa de km tem um preço; para mais uma, toque em **Adicionar faixa de km**.
    - Imagem: faixas de km. Círculo numa faixa.
-4. Se quiser, preencha o **Pedido mínimo para entrega (R$)**. Em branco = sem mínimo.
-   - Imagem: campo do pedido mínimo e o "?". Seta no campo.
-5. Para retirada, ligue **Aceita RETIRADA?** e confira o **Endereço de retirada** e o horário.
-   - Imagem: bloco da retirada. Círculo na chave **Aceita RETIRADA?**.
-6. Antes de tocar em **Próximo**, confira o frete no **Teste rápido**, no fim desta etapa (o Próximo passa para a etapa seguinte). Depois toque em **Próximo**, embaixo. Aparece "Configurações salvas com sucesso!".
-   - Imagem: rodapé. Seta em **Próximo**.
+4. Confira o **Raio máximo de entrega (km)**, que é até onde você entrega, e o **Pedido mínimo (R$)**. Pedido mínimo em branco = sem mínimo.
+   - Imagem: os dois campos. Seta em **Pedido mínimo (R$)**.
+5. Para retirada, abra o bloco **Retirada**, ligue **Aceitamos retirada** e confira o endereço e o horário.
+   - Imagem: bloco da retirada. Círculo na chave **Aceitamos retirada**.
+6. Abra o **Teste rápido** e veja quanto o robô cobra. Está certo? Toque em **Salvar**, embaixo. Aparece "Salvo!".
+   - Imagem: barra de baixo. Seta em **Salvar**.
 
-**Deu certo quando:** o **Teste rápido** mostrou o frete certo e apareceu "Configurações salvas com sucesso!".
+**Deu certo quando:** o **Teste rápido** mostra o frete certo e apareceu "Salvo!".
 
-**Dica:** o robô calcula a distância até o endereço do cliente antes de falar o frete. Por isso o endereço da unidade, na etapa **Sua unidade**, precisa estar certo.
+**Dica:** o robô calcula a distância até o endereço do cliente antes de falar o frete. Por isso o endereço da unidade, na aba **Unidade**, precisa estar certo.
 
-**Erro comum:** tocar em outro tipo de taxa só para olhar e salvar sem querer. Antes de tocar em **Próximo**, confira se o tipo escolhido é o que você quer. Outro: escrever frete grátis de condomínio ou bairro em **Promoções ativas**. O lugar é o quadro **Bairros com preço próprio**, no alto desta etapa (R$ 0 é grátis); sem esse quadro, fale com o suporte para ligar o frete calculado. Outro ainda: marcar o bairro em **Só entrega em alguns dias?** para cobrar outro preço num dia, o que corta a entrega nos outros dias. O certo é **Um dia com horário ou preço diferente** (ex.: R$ 10 na semana e R$ 12 no domingo).
+**Erro comum:** tocar em outro tipo de taxa só para olhar e salvar sem querer. Mudou sem querer? Toque em **Descartar**, ao lado de **Salvar**. Outro: escrever frete grátis de condomínio ou bairro na promoção. O lugar é o quadro **Bairros com preço próprio**, no alto do bloco **Entrega** (R$ 0 é grátis); sem esse quadro, fale com o suporte para ligar o frete calculado. Outro ainda: limitar o bairro a alguns dias em **Entrega aqui só em** para cobrar outro preço num dia, o que corta a entrega nos outros dias. O certo é **Um dia com horário ou preço diferente** (ex.: R$ 10 na semana e R$ 12 no domingo).
 
 **Se não resolver:** o robô fala um frete diferente do que está na tela? Falar com a Maxi (guia 30), com um print da conversa.
 
 ---
 
 ## 26. Escolher as formas de pagamento
-`slug: robo-pagamento` · **Onde começa:** Mais › Meu robô › etapa **Pagamento** · **Tempo:** 3 minutos
+`slug: robo-pagamento` · **Onde começa:** Mais › Meu robô › aba **Pagamento** · **Tempo:** 3 minutos
 
 **Quando usar:** passou a aceitar (ou deixou de aceitar) cartão, dinheiro, Pix ou vale-refeição.
 
 **Passos**
-1. Toque em **Mais**, **Meu robô** e, no alto, na etapa **Pagamento**.
-   - Imagem: etapas no alto. Seta em **Pagamento**.
+1. Toque em **Mais**, **Meu robô** e, no alto, em **Pagamento**.
+   - Imagem: abas no alto. Seta em **Pagamento**.
 2. Na coluna **Entrega**, marque o que você aceita na entrega.
-   - Imagem: tabela das formas. Círculo na coluna **Entrega**.
+   - Imagem: quadro das formas. Círculo na coluna **Entrega**.
 3. Na coluna **Retirada**, marque o que você aceita na retirada.
-   - Imagem: mesma tabela. Círculo na coluna **Retirada**.
-4. No bloco **Pix**, confira ou troque a **Chave Pix** e o **Nome do titular**. O titular tem de ser o dono da conta que recebe o Pix.
-   - Imagem: bloco Pix. Seta em **Chave Pix**.
-5. Toque em **Próximo**, embaixo. Aparece "Configurações salvas com sucesso!".
-   - Imagem: rodapé. Seta em **Próximo**.
+   - Imagem: mesmo quadro. Círculo na coluna **Retirada**.
+4. Abra o bloco **Chave Pix** e confira a chave e o **Nome do titular**. O titular tem de ser o dono da conta que recebe o Pix.
+   - Imagem: bloco aberto. Seta em **Chave Pix**.
+5. Toque em **Salvar**, embaixo. Aparece "Salvo!".
+   - Imagem: barra de baixo. Seta em **Salvar**.
 
 **Deu certo quando:** o robô oferece só as formas marcadas em cada caso.
 
-**Dica:** Pix e link de pagamento são pagos ANTES da entrega: o robô pede o comprovante e só fecha o pedido depois de receber.
+**Dica:** nos pedidos para hoje, Pix e link de pagamento são pagos ANTES da entrega: o robô pede o comprovante e só fecha o pedido depois de receber. Para mudar isso, abra o bloco **Quando o cliente paga**.
 
 **Erro comum:** marcar dinheiro só em Retirada e estranhar que o robô recusa dinheiro na entrega. Marque nas duas colunas se aceita nas duas.
 
-**Se não resolver:** trocou de chave Pix? Mude aqui mesmo, na etapa **Pagamento**, e toque em **Próximo** para salvar. Só fale com a Maxi (guia 30) se a tela não deixar salvar.
+**Se não resolver:** trocou de chave Pix? Mude no bloco **Chave Pix** e salve. Só fale com a Maxi (guia 30) se a tela não deixar salvar.
 
 ---
 
 ## 27. Gerar o cardápio (robô e impresso)
-`slug: robo-cardapio` · **Onde começa:** Mais › Meu robô › etapa **Vendedor** · **Tempo:** 2 minutos
+`slug: robo-cardapio` · **Onde começa:** Mais › Meu robô › aba **Vendedor** · **Tempo:** 2 minutos
 
 **Quando usar:** começou agora, mudou preço ou produto, ou quer o cardápio para mandar no WhatsApp ou imprimir.
 
 **Passos**
-1. Toque em **Mais**, **Meu robô** e, no alto, na etapa **Vendedor**. Ache **Imagem do catálogo**.
-2. Toque em **Gerar cardápio**. O app monta a arte com os seus produtos, os preços do Estoque, o seu WhatsApp e o QR. Confira na prévia.
-3. Toque em **Usar no robô**. O robô passa a mandar esse cardápio aos clientes.
+1. Toque em **Mais**, **Meu robô** e, no alto, em **Vendedor**. Abra o bloco **Cardápio que o robô manda**.
+   - Imagem: aba Vendedor. Seta no bloco.
+2. Toque em **Gerar cardápio**. O app monta a arte com os seus produtos, os preços do Estoque, o seu WhatsApp e o QR. Confira na prévia. Produto escondido ou em falta há muito tempo fica de fora, e o app avisa qual.
+   - Imagem: prévia da arte. Círculo em **Gerar cardápio**.
+3. Toque em **Usar no robô**. O robô passa a mandar esse cardápio na hora: não precisa salvar.
 4. Na mesma tela: **Baixar imagem** é para mandar no WhatsApp e postar; **PDF para imprimir** sai em A4, com o QR nítido.
-5. Espere aparecer "Catálogo atualizado!" e a imagem nova. Depois toque em **Próximo**.
-6. Prefere a sua própria arte? Toque em **Prefere montar no Canva?**, exporte a imagem e use **Trocar** para escolher a imagem exportada.
+5. Confira: o bloco mostra o cardápio novo. Toque na imagem para ver em tamanho cheio.
+   - Imagem: bloco com a imagem nova.
+6. Já tem uma arte sua? Toque em **Enviar outra** e escolha a imagem pronta, não um print.
+   - Imagem: seta em **Enviar outra**.
 
-**Deu certo quando:** a tela mostra o cardápio novo. Nas próximas conversas, o robô manda essa imagem.
+**Deu certo quando:** o bloco mostra o cardápio novo. Nas próximas conversas, o robô manda essa imagem.
 
 **Dica:** o QR do cardápio abre o seu Cardápio digital (guia 34), se estiver ligado; senão, abre o seu WhatsApp. Mudou preço ou produto? Gere de novo.
 
@@ -878,25 +882,25 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 ---
 
 ## 28. Reconectar o WhatsApp do robô
-`slug: reconectar-whatsapp` · **Onde começa:** Mais › Meu robô (quadro "Conectar WhatsApp", no alto) · **Tempo:** 3 a 5 minutos
+`slug: reconectar-whatsapp` · **Onde começa:** Mais › Meu robô (linha do WhatsApp, no alto) · **Tempo:** 3 a 5 minutos
 
 **Quando usar:** o robô parou de responder os clientes.
 
 **Passos**
 1. Abra o app no computador ou em outro celular. O celular da unidade vai ler o código que aparece nessa tela.
    - Imagem: sem recorte (ilustração de dois aparelhos).
-2. Toque em **Mais** e em **Meu robô**. No alto aparece **Conectado** ou **Não conectado**.
-   - Imagem: alto do Meu robô. Círculo em **Não conectado**.
-3. No quadro **Conectar WhatsApp**, toque em **Gerar QR Code** (ou **Reconectar**). Abre a janela com o código.
-   - Imagem: quadro da conexão. Seta em **Gerar QR Code**.
+2. Toque em **Mais** e em **Meu robô**. No alto aparece **WhatsApp conectado** ou **WhatsApp desconectado**. Na dúvida, toque para conferir na hora.
+   - Imagem: alto do Meu robô. Círculo no quadro do WhatsApp.
+3. Toque em **Gerar QR Code**. A janela abre com o código, que vale uns 2 minutos. Venceu? Toque em **Gerar outro**.
+   - Imagem: janela com o código.
 4. No celular da unidade, abra o WhatsApp: **Menu**, **Aparelhos conectados**, **Conectar um aparelho**.
    - Imagem: WhatsApp Business do celular, Aparelhos conectados. Círculo em **Conectar um aparelho**.
 5. Aponte a câmera para o QR Code da tela.
    - Imagem: sem recorte do app (foto do celular lendo a tela).
-6. Toque em **Verificar Status**. Aparece "WhatsApp Conectado com Sucesso!". Toque em **Fechar**.
+6. A janela percebe sozinha e mostra "WhatsApp conectado". Toque em **Pronto**.
    - Imagem: janela com o aviso verde. Círculo no aviso.
 
-**Deu certo quando:** o alto do Meu robô diz **Conectado** e o robô responde uma mensagem de teste (guia 29).
+**Deu certo quando:** o alto do Meu robô diz **WhatsApp conectado** e o robô responde uma mensagem de teste (guia 29).
 
 **Dica:** a conexão cai quando o celular da unidade fica muito tempo sem internet ou sem bateria. Deixe-o carregando e no Wi-Fi.
 
@@ -907,16 +911,16 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 ---
 
 ## 29. Conferir o que o robô vai responder
-`slug: testar-robo` · **Onde começa:** Mais › Meu robô › etapa **Como o robô responde** · **Tempo:** 5 minutos
+`slug: testar-robo` · **Onde começa:** Mais › Meu robô › aba **Respostas** · **Tempo:** 5 minutos
 
 **Quando usar:** depois de mudar horário, frete, pagamento ou cardápio, ou quando um cliente reclamou.
 
 **Passos**
-1. Toque em **Mais**, **Meu robô** e, no alto, na etapa **Como o robô responde**.
-   - Imagem: etapas no alto. Seta em **Como o robô responde**.
-2. Leia as conversas de exemplo. Elas são montadas com o que você preencheu: horário, frete, pagamento e retirada.
+1. Toque em **Mais**, **Meu robô** e, no alto, em **Respostas** (no computador, **Como o robô responde**).
+   - Imagem: abas no alto. Seta em **Respostas**.
+2. Leia as conversas de exemplo. Elas são montadas com o que você preencheu: horário, frete, pagamento e retirada. Algo errado? Toque na conversa: ela abre o lugar certo para mudar.
    - Imagem: conversas de exemplo. Círculo numa resposta.
-3. Para conferir o frete, volte à etapa **Entrega e retirada** e use o **Teste rápido**, no fim dela (antes de tocar em Próximo): coloque a distância, o dia e a hora do pedido.
+3. Para conferir o frete, vá à aba **Entrega** e abra o bloco **Teste rápido**: coloque a distância, o dia e a hora do pedido.
    - Imagem: Teste rápido. Seta no valor do frete.
 4. Para testar o WhatsApp de verdade, peça para outra pessoa (não o celular da unidade) mandar "oi" para o número da unidade. Nesse teste, não conclua a compra: ali o pedido seria de verdade.
    - Imagem: sem recorte do app (conversa de teste no WhatsApp).
@@ -927,7 +931,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 **Erro comum:** testar pelo próprio celular da unidade. O robô não conversa com o próprio número; peça para outra pessoa mandar a mensagem.
 
-**Se não resolver:** resposta errada? Ajuste no Meu robô (guias 24 a 27). Se continuar, Falar com a Maxi com um print (guia 30).
+**Se não resolver:** resposta errada? Ajuste no Meu robô (guias 24 a 27). Se continuar, falar com a Maxi com um print (guia 30).
 
 ---
 
@@ -1161,6 +1165,6 @@ Busca feita nos textos dos 31 guias e das perguntas frequentes. No app, a trava 
 | reservar, reserva, separar, guardar | não aparecem |
 | fábrica como sendo a unidade | não aparece; "fábrica" só em "à fábrica" |
 | taxa de marketing / fundo de marketing | só "sem fundo de marketing" |
-| jargão: sincronizar, status, dashboard, CAPI, IA | não aparecem ("Verificar Status" é o rótulo exato do botão da janela do WhatsApp) |
+| jargão: sincronizar, status, dashboard, CAPI, IA | não aparecem |
 
 Observação: a trava `'fábrica' só como à fábrica` olha 12 caracteres antes da palavra. Títulos como "ESTOQUE E PEDIDO À FÁBRICA" ficam só neste documento.

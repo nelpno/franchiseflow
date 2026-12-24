@@ -1,4 +1,4 @@
-// Cardápio para imprimir e para o robô (Meu robô › Vendedor › Imagem do catálogo › "Gerar cardápio", 12/11/2026).
+// Cardápio para imprimir e para o robô (Meu robô › Vendedor › Cardápio que o robô manda › "Gerar cardápio", 12/11/2026).
 // Pedido do Nelson depois do cardápio feito à mão para Uberaba: em vez de cada unidade editar o Canva, o app monta
 // a arte com os produtos e os preços do Estoque (cardapio_painel.produtos). Aqui só a regra (testável em node:
 // node src/lib/cardapioArte.test.mjs); o desenho mora em cardapioArteDesenho.js.

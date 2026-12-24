@@ -172,16 +172,16 @@ export const JOURNEY_STEPS = [
         id: "vendedor",
         tipo: "auto",
         titulo: "Preencher o Meu robô",
-        resumo: "Unidade, entrega, pagamento, nome do vendedor e respostas.",
+        resumo: "Unidade, entrega, pagamento, nome da atendente e respostas.",
         texto:
-          "É o que faz o robô atender seus clientes. No Meu robô, preencha as 4 etapas (a 5ª mostra como o robô vai responder):\n" +
+          "É o que faz o robô atender seus clientes. No Meu robô são 5 passos, e o botão Continuar salva e leva ao próximo:\n" +
           "- sua unidade (nome e endereço)\n" +
           "- entrega e retirada (horários e raio)\n" +
-          "- pagamento (e a chave PIX)\n" +
-          "- nome do seu vendedor\n" +
-          "- como o robô vai responder\n\n" +
+          "- pagamento (e a chave Pix)\n" +
+          "- nome da atendente\n" +
+          "- conferir como o robô vai responder\n\n" +
           "Referência da rede: o raio de entrega mais comum fica entre 15 e 25 km e o pedido mínimo, perto de R$ 30. " +
-          "Dá para aceitar vale-refeição na etapa de pagamento.",
+          "Dá para aceitar vale-refeição no passo do pagamento.",
         destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Abrir Meu robô" }],
       },
       {
@@ -191,8 +191,8 @@ export const JOURNEY_STEPS = [
         resumo: "O app monta o cardápio com os seus produtos e preços. Um toque e o robô já usa.",
         texto:
           "O cardápio é a imagem que o robô manda ao cliente. O app monta para você, com os produtos e os preços do seu Estoque, o seu WhatsApp e o link do cardápio digital.\n\n" +
-          '1. Toque no botão abaixo: abre o Meu robô na etapa Vendedor\n' +
-          '2. Em "Imagem do catálogo", toque em "Gerar cardápio"\n' +
+          '1. Toque no botão abaixo: abre o Meu robô na aba Vendedor\n' +
+          '2. Em "Cardápio que o robô manda", toque em "Gerar cardápio"\n' +
           '3. Confira a prévia e toque em "Usar no robô"\n\n' +
           "Dá também para baixar a imagem (para mandar no WhatsApp) ou o PDF (para imprimir). Mudou preço no Estoque? Gere de novo.",
         destinos: [
