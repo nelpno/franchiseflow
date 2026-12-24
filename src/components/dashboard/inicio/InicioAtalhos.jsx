@@ -8,7 +8,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 export const ATALHOS_INICIO = [
   { rotulo: "Repor estoque", to: "/Gestao?tab=reposicao", icone: "local_shipping" },
   { rotulo: "Clientes", to: "/MyContacts", icone: "people" },
-  { rotulo: "Resultado do mês", to: "/Gestao?tab=resultado", icone: "bar_chart" },
+  { rotulo: "Resultado", to: "/Gestao?tab=resultado", icone: "bar_chart" },
   { rotulo: "Meu robô", to: "/FranchiseSettings", icone: "smart_toy" },
 ];
 

@@ -1,8 +1,7 @@
-import { useNavigate } from "react-router-dom";
 import { parseDateOnly } from "@/lib/dateOnly";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import MaterialIcon from "@/components/ui/MaterialIcon";
+import AvisoLinha from "@/components/shared/AvisoLinha";
 import { formatBRLInteger } from "@/lib/formatters";
 
 /**
@@ -17,14 +16,8 @@ import { formatBRLInteger } from "@/lib/formatters";
 const ABERTOS = new Set(["pendente", "confirmado"]);
 
 const ESTILO = {
-  pendente: {
-    bg: "#fffbeb", border: "#fde68a", ink: "#b45309",
-    icon: "schedule", rotulo: "Pedido aguardando confirmação da fábrica",
-  },
-  confirmado: {
-    bg: "#eff6ff", border: "#bfdbfe", ink: "#1d4ed8",
-    icon: "local_shipping", rotulo: "Pedido confirmado pela fábrica",
-  },
+  pendente: { tom: "atencao", icone: "schedule", rotulo: "Pedido aguardando confirmação da fábrica" },
+  confirmado: { tom: "maxi", icone: "local_shipping", rotulo: "Pedido confirmado pela fábrica" },
 };
 
 // Pedido que a faixa mostra (ou null). Exportado para o "Agora" da Início nova (S18) saber se
@@ -35,9 +28,8 @@ export function pedidoEmDestaque(purchaseOrders = []) {
     .sort((a, b) => new Date(b.ordered_at || 0) - new Date(a.ordered_at || 0))[0] || null;
 }
 
-export default function OpenOrderStrip({ purchaseOrders = [] }) {
-  const navigate = useNavigate();
-
+// `solto`: fora da lista do "Agora" (Início antiga).
+export default function OpenOrderStrip({ purchaseOrders = [], solto = false }) {
   const aberto = pedidoEmDestaque(purchaseOrders);
 
   if (!aberto) return null;
@@ -51,23 +43,5 @@ export default function OpenOrderStrip({ purchaseOrders = [] }) {
     entrega ? `chega ${format(entrega, "EEEE, dd/MM", { locale: ptBR })}` : "sem data de entrega ainda",
   ].filter(Boolean).join(" · ");
 
-  return (
-    <button
-      onClick={() => navigate("/Gestao?tab=reposicao")}
-      className="mb-4 w-full flex items-center gap-3 p-3 rounded-xl border text-left active:scale-[0.99] transition-transform"
-      style={{ backgroundColor: e.bg, borderColor: e.border }}
-    >
-      <div
-        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-        style={{ background: `${e.border}66` }}
-      >
-        <MaterialIcon icon={e.icon} size={20} style={{ color: e.ink }} aria-hidden="true" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-semibold text-ink leading-snug">{e.rotulo}</p>
-        <p className="text-[11px] text-ink-3 mt-0.5 truncate">{detalhe}</p>
-      </div>
-      <MaterialIcon icon="chevron_right" size={20} style={{ color: e.ink }} aria-hidden="true" />
-    </button>
-  );
+  return <AvisoLinha tom={e.tom} icone={e.icone} titulo={e.rotulo} detalhe={detalhe} to="/Gestao?tab=reposicao" solto={solto} />;
 }

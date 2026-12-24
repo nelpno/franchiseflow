@@ -37,7 +37,7 @@ import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { RESUMOS_PARA_SEQUENCIA, janelasInicio, estadoDaCargaV2, planoRevalidacao, janelaConversao, escolherMarketing, mesAlvoMarketing } from "@/lib/inicioMes";
 import { nomeDaUnidade } from "@/lib/franchiseUtils";
-import InicioV2, { InicioV2Esqueleto } from "./inicio/InicioV2";
+import InicioV2, { InicioV2Esqueleto, PAGINA_INICIO } from "./inicio/InicioV2";
 
 const MONTH_OFFSET_MIN = -2;
 
@@ -683,14 +683,13 @@ export default function FranchiseeDashboard() {
   }
 
   return (
-    <div className="pt-4 pb-4 px-4 md:px-12 max-w-lg mx-auto md:max-w-none bg-surface">
+    <div className={uiV2 ? PAGINA_INICIO : "pt-4 pb-4 px-4 md:px-12 max-w-lg mx-auto md:max-w-none bg-surface"}>
       <div className="mb-4">
-        <div className="flex items-start justify-between">
-          <FranchiseeGreeting
-            userName={user?.full_name}
-            franchiseName={franchise ? `Unidade ${nomeDaUnidade(franchise)}` : null}
-          />
-        </div>
+        {/* na Início nova a unidade já está no alto da tela (Layout) */}
+        <FranchiseeGreeting
+          userName={user?.full_name}
+          franchiseName={!uiV2 && franchise ? `Unidade ${nomeDaUnidade(franchise)}` : null}
+        />
       </div>
 
       {primeirosPassosAtivo && onboardingDestaUnidade && <FirstStepsCard jornada={jornadaPrimeirosPassos} />}
@@ -863,11 +862,12 @@ export default function FranchiseeDashboard() {
 
       <MensalidadeFaixa subscription={subscription} />
 
-      <OpenOrderStrip purchaseOrders={purchaseOrders} />
+      <OpenOrderStrip purchaseOrders={purchaseOrders} solto />
 
       <EncomendasDaSemana evoId={evoId} className="mb-4" />
 
       <PriorityAction
+        solto
         marketingPayment={marketingPayment}
         botActive={botActive}
         botConfigured={botConfigured}
@@ -915,6 +915,8 @@ export default function FranchiseeDashboard() {
           modoReduzido={modoReduzidoPrimeirosPassos}
           evoId={evoId}
           franchise={franchise}
+          config={franchiseConfig}
+          onConfigMudou={(patch) => setFranchiseConfig((atual) => (atual ? { ...atual, ...patch } : atual))}
           allSales={allSales}
           historico={historico.chave === janelaHistorico ? historico : { status: "loading", sales: [] }}
           estadoCarga={estadoCargaV2}

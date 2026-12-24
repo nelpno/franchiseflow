@@ -8,7 +8,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import { useEncomendas } from "@/hooks/useEncomendas";
 import { diasAte, daSemana, rotuloPrazo, totalUnidades } from "@/lib/encomendas";
 import { formatDateOnly } from "@/lib/dateOnly";
-import { CARTAO, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
+import { H3_CARTAO, LISTA } from "@/components/shared/adminUi";
 
 const MAX_LINHAS = 3;
 
@@ -20,38 +20,37 @@ export default function EncomendasDaSemana({ evoId, className = "" }) {
   const resto = semana.length - MAX_LINHAS;
 
   return (
-    <section aria-label="Encomendas desta semana" className={`${CARTAO} ${className}`}>
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
-          <MaterialIcon icon="event_available" size={22} aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className={H3_CARTAO}>
-            Encomendas desta semana · <span className="tabular-nums">{semana.length}</span>
-          </h2>
-          <ul className="mt-2 space-y-1.5">
-            {semana.slice(0, MAX_LINHAS).map((e) => {
-              const dias = diasAte(e.entregar_em, hoje);
-              return (
-                <li key={e.id} className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="min-w-0 truncate text-ink">
-                    <span className="font-semibold">{e.cliente_nome}</span>
-                    <span className="text-ink-2"> · {totalUnidades(e)} un.</span>
+    <section aria-label="Encomendas desta semana" className={`${LISTA} ${className}`}>
+      <h2 className={`${H3_CARTAO} px-4 pb-1 pt-4 sm:px-5`}>
+        Encomendas desta semana · <span className="tabular-nums">{semana.length}</span>
+      </h2>
+      <ul className="divide-y divide-surface-line">
+        {semana.slice(0, MAX_LINHAS).map((e) => {
+          const dias = diasAte(e.entregar_em, hoje);
+          const n = totalUnidades(e);
+          return (
+            <li key={e.id}>
+              <Link to="/Vendas?aba=encomendas" className="flex min-h-14 items-center gap-3 px-4 py-2.5 touch-manipulation transition-colors active:bg-surface md:hover:bg-surface sm:px-5">
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-semibold leading-snug text-ink">{e.cliente_nome}</span>
+                  <span className="block text-xs text-ink-2">
+                    <span className={dias < 0 ? "font-semibold text-err" : dias === 0 ? "font-semibold text-ink" : ""}>{rotuloPrazo(dias)}</span> · {n} unidade{n !== 1 ? "s" : ""}
                   </span>
-                  <span className={`shrink-0 text-xs ${dias < 0 ? "font-semibold text-err" : "text-ink-2"}`}>
-                    {formatDateOnly(e.entregar_em, "dd/MM")} · {rotuloPrazo(dias)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {resto > 0 && <p className="mt-1 text-xs text-ink-2">e mais {resto}</p>}
-          <Link to="/Vendas?aba=encomendas" className={`${LINK_ACAO} mt-1`}>
-            Ver encomendas
-            <MaterialIcon icon="chevron_right" size={18} aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
+                </span>
+                <span className="flex shrink-0 items-center text-sm tabular-nums text-ink-2">
+                  {formatDateOnly(e.entregar_em, "dd/MM")}
+                  <MaterialIcon icon="chevron_right" size={20} aria-hidden="true" />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {resto > 0 && (
+        <Link to="/Vendas?aba=encomendas" className="flex min-h-11 items-center justify-center border-t border-surface-line text-sm font-semibold text-brand-dark active:bg-surface md:hover:bg-surface">
+          Ver as {semana.length} encomendas
+        </Link>
+      )}
     </section>
   );
 }

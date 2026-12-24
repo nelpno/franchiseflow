@@ -3,6 +3,8 @@
 // Ordem (decisão do Nelson na Mesa: topo = "você contra você"):
 //   1 o mês · (espaço da meta do bimestre, S22) · 2 ranking · 3 meta do dia + dias seguidos ·
 //   4 evolução 6 meses · 5 Agora · 6 Quem chamar hoje (+ convite) · 7 atalhos.
+// No computador são duas colunas independentes (24/12/2026): à esquerda "você contra você" (1 a 4), à direita o que
+// pede ação (5 a 7). Antes a grade casava as linhas e deixava buracos, e o "Agora" ficava na 3ª linha.
 // Acima de tudo, só para quem ainda não ligou: a linha "Novo: Cardápio digital" (InicioNovidadeCardapio, 10/11/2026).
 // Os dados chegam do FranchiseeDashboard (mesma carga da Início de sempre + o histórico de
 // vendas antigas, só com a chave); as contas estão em src/lib/inicioMes.js.
@@ -30,7 +32,13 @@ import InicioQuemChamar from "./InicioQuemChamar";
 import EncomendasDaSemana from "./EncomendasDaSemana";
 import InicioAtalhos from "./InicioAtalhos";
 import InicioErro from "./InicioErro";
+import InicioFeriado from "./InicioFeriado";
 import InicioNovidadeCardapio from "./InicioNovidadeCardapio";
+
+// Mesma largura e margens de Vendas: trocar de tela não faz o conteúdo pular.
+export const PAGINA_INICIO = "mx-auto max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:pt-6 lg:px-8";
+const COLUNAS = "grid gap-4 lg:grid-cols-2 lg:items-start";
+const COLUNA = "flex min-w-0 flex-col gap-4";
 
 // Sem o histórico (carregando ou falhou) a evolução mostra só o que a janela principal cobre:
 // o mês atual e os 3 anteriores inteiros.
@@ -39,18 +47,20 @@ const MESES_SEM_HISTORICO = 4;
 // Mesma ordem dos blocos da tela, sem ícone (a fonte pode não ter carregado ainda).
 function EsqueletoBlocos() {
   return (
-    <div className="space-y-4" aria-busy="true">
-      <Skeleton className="h-48 rounded-2xl" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-20 rounded-2xl" />
+    <div className={COLUNAS} aria-busy="true">
+      <div className={COLUNA}>
+        <Skeleton className="h-64 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
         <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-60 rounded-2xl" />
       </div>
-      <Skeleton className="h-44 rounded-2xl" />
-      <Skeleton className="h-24 rounded-2xl" />
-      <Skeleton className="h-44 rounded-2xl" />
-      <div className="grid grid-cols-2 gap-3">
-        <Skeleton className="h-14 rounded-2xl" />
-        <Skeleton className="h-14 rounded-2xl" />
+      <div className={COLUNA}>
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+        <div className="grid grid-cols-2 gap-3">
+          <Skeleton className="h-14 rounded-2xl" />
+          <Skeleton className="h-14 rounded-2xl" />
+        </div>
       </div>
     </div>
   );
@@ -58,18 +68,15 @@ function EsqueletoBlocos() {
 
 export function InicioV2Esqueleto() {
   return (
-    <div className="pt-4 pb-4 px-4 md:px-12 max-w-lg mx-auto md:max-w-none space-y-4 bg-surface">
-      <div className="mb-2 space-y-2">
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-4 w-32" />
-      </div>
+    <div className={PAGINA_INICIO}>
+      <Skeleton className="mb-4 h-8 w-48 sm:h-9" />
       <EsqueletoBlocos />
     </div>
   );
 }
 
 export default function InicioV2({
-  modoReduzido, evoId, franchise, allSales, historico, estadoCarga, falhas = [], janelas, summaries,
+  modoReduzido, evoId, franchise, config, onConfigMudou, allSales, historico, estadoCarga, falhas = [], janelas, summaries,
   ranking, rankingDiaOk, rankingDiaFalhou = false, rankingMes, onTentarDeNovo,
   purchaseOrders, subscription, checkPaymentNow, isChecking, marketingPayment,
   botActive, botConfigured, botSilentDays, hasRecentSales, funnel, funnelRange,
@@ -145,12 +152,14 @@ export default function InicioV2({
 
   return (
     <>
+      <InicioFeriado evoId={evoId} config={config} onMudou={onConfigMudou} />
       <InicioNovidadeCardapio evoId={evoId} />
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+      <div className={COLUNAS}>
+        <div className={COLUNA}>
         {vendasOk ? (
           <InicioMesCard mes={dados.mes} funnel={funnel} onAbrirConversao={() => setConversaoAberta(true)} />
         ) : (
-          <InicioErro className="lg:col-span-2" rotulo="O mês até hoje" texto="Não consegui carregar as vendas do mês." onTentarDeNovo={onTentarDeNovo} />
+          <InicioErro rotulo="O mês até hoje" texto="Não consegui carregar as vendas do mês." onTentarDeNovo={onTentarDeNovo} />
         )}
         <EspacoMetaBimestre />
         <InicioRanking
@@ -182,6 +191,8 @@ export default function InicioV2({
             onTentarDeNovo={onTentarDeNovo}
           />
         )}
+        </div>
+        <div className={COLUNA}>
         <InicioAgora
           subscription={subscription}
           purchaseOrders={purchaseOrders}
@@ -198,15 +209,13 @@ export default function InicioV2({
         <EncomendasDaSemana evoId={evoId} />
         <InicioQuemChamar evoId={evoId} franchise={franchise} />
         <InicioAtalhos />
-      </div>
-
-      <div className="mt-4">
         <FinancialObligationsCard
           marketingPayment={marketingPayment}
           ocultarMensalidade={mensalidadeNoAgora}
           ocultarMarketing={falhouMarketing || marketingNoAgora}
           mesAlvo={mesAlvoMarketing()}
         />
+        </div>
       </div>
 
       <SubscriptionPaymentSheet

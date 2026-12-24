@@ -92,7 +92,7 @@ export function InicioMetaDia({ hoje, metaHoje, sequencia, resumosOk = true, onT
   };
 
   return (
-    <section className={`${CARTAO} cursor-pointer transition-shadow hover:shadow-md`} aria-label="Meta do dia" onClick={abrirHoje}>
+    <section className={`${CARTAO} cursor-pointer transition-colors md:hover:border-ink-4`} aria-label="Meta do dia" onClick={abrirHoje}>
       <div className="flex items-center justify-between gap-2">
         <span className={ROTULO}>Hoje</span>
         {batida && (

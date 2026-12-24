@@ -1,6 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
-import MaterialIcon from "@/components/ui/MaterialIcon";
+import AvisoLinha from "@/components/shared/AvisoLinha";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { faixaMensalidade } from "@/lib/pagamentos";
@@ -12,14 +11,5 @@ export default function MensalidadeFaixa({ subscription }) {
   if (!uiV2) return null;
   const faixa = faixaMensalidade(subscription);
   if (!faixa) return null;
-  return (
-    <Link
-      to="/Pagamentos"
-      className="mb-4 flex min-h-[44px] items-center gap-3 rounded-xl bg-warn-soft px-4 py-3 touch-manipulation active:scale-[0.99]"
-    >
-      <MaterialIcon icon="schedule" size={20} className="shrink-0 text-warn" aria-hidden="true" />
-      <span className="min-w-0 flex-1 text-sm text-ink">{faixa.texto}</span>
-      <span className="shrink-0 text-sm font-semibold text-brand">Pagar</span>
-    </Link>
-  );
+  return <AvisoLinha tom="atencao" icone="schedule" titulo={faixa.texto} acao="Pagar" to="/Pagamentos" />;
 }

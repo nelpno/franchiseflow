@@ -25,7 +25,7 @@ function linhaConversao(funnel) {
   const reached = Number(funnel.reached) || 0;
   const converted = Number(funnel.converted) || 0;
   if (reached <= 0) return null;
-  return `${Math.round((converted / reached) * 100)}% de quem falou com o robô comprou (${converted} de ${reached})`;
+  return `${Math.round((converted / reached) * 100)}% de quem falou com o robô comprou (${converted}\u00a0de\u00a0${reached})`;
 }
 
 export default function InicioMesCard({ mes, funnel, onAbrirConversao }) {
@@ -42,7 +42,7 @@ export default function InicioMesCard({ mes, funnel, onAbrirConversao }) {
   };
 
   return (
-    <section className={`${CARTAO} lg:col-span-2 cursor-pointer transition-shadow hover:shadow-md`} aria-label="O mês até hoje" onClick={abrirResultado}>
+    <section className={`${CARTAO} cursor-pointer transition-colors md:hover:border-ink-4`} aria-label="O mês até hoje" onClick={abrirResultado}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={ROTULO}>{t.titulo}</span>
         {t.selo && (

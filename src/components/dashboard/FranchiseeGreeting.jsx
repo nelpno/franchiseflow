@@ -1,3 +1,5 @@
+import { H1, SUBTITULO } from "@/components/shared/adminUi";
+
 function getGreeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Bom dia";
@@ -7,18 +9,13 @@ function getGreeting() {
 
 export default function FranchiseeGreeting({ userName, franchiseName }) {
   const firstName = userName?.split(" ")[0] || "Franqueado";
-  const initials = userName
-    ? userName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()
-    : "FR";
 
   return (
-    <section className="mb-6">
-      <h2 className="text-2xl font-bold text-ink">
+    <section>
+      <h1 className={H1}>
         {getGreeting()}, {firstName}!
-      </h2>
-      {franchiseName && (
-        <p className="text-sm text-ink-2">{franchiseName}</p>
-      )}
+      </h1>
+      {franchiseName && <p className={SUBTITULO}>{franchiseName}</p>}
     </section>
   );
 }

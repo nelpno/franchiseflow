@@ -18,6 +18,7 @@ import {
   variantesDoDia,
 } from "@/lib/customerActions";
 import { createPageUrl } from "@/utils";
+import { CARTAO, H3_CARTAO } from "@/components/shared/adminUi";
 import { ActionCard, CompactRow, DayProgress, HandledRow, MonthSummary } from "./ActionCards";
 
 const RECARGA_MIN_MS = 60000;
@@ -254,7 +255,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
       <MaterialIcon icon="lightbulb" size={18} className="mt-0.5 shrink-0" />
       {compact ? (
         <p className="min-w-0 flex-1">
-          <strong>Um cliente por vez:</strong> o próximo Chamar libera em 3 minutos, para proteger o número da unidade.
+          <strong>Um por vez:</strong> o próximo libera em 3 minutos, para proteger o número da unidade.
         </p>
       ) : (
         <p className="min-w-0 flex-1">
@@ -269,15 +270,10 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
 
   if (compact) {
     return (
-      <section className="min-w-0 space-y-3 rounded-xl border border-ink-4/10 bg-white p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <h2 className="flex items-center gap-2 font-plus-jakarta text-base font-bold text-ink">
-              <MaterialIcon icon="campaign" size={20} className="text-brand" />
-              Quem chamar hoje
-            </h2>
-            <DayProgress items={itens} />
-          </div>
+      <section className={`${CARTAO} min-w-0 space-y-3`}>
+        <div className="min-w-0 space-y-1.5">
+          <h2 className={H3_CARTAO}>Quem chamar hoje</h2>
+          <DayProgress items={itens} />
         </div>
 
         {dica}
@@ -292,7 +288,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
           <div className="flex items-center gap-3 rounded-xl bg-ok-soft px-3 py-2.5">
             <MaterialIcon icon="check_circle" size={22} filled className="text-ok" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-ok-ink">Tudo em dia por hoje 🎉</p>
+              <p className="text-sm font-semibold text-ok-ink">Tudo em dia por hoje</p>
               <MonthSummary summary={data?.resumo_mes} className="text-xs" />
             </div>
           </div>
@@ -311,7 +307,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
 
   return (
     <section className="min-w-0 space-y-4">
-      <div className="space-y-3 rounded-xl border border-ink-4/10 bg-white p-4 shadow-sm">
+      <div className={`${CARTAO} space-y-3`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 space-y-1.5">
             <h2 className="font-plus-jakarta text-lg font-bold text-ink">Quem chamar hoje</h2>

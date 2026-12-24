@@ -1,5 +1,4 @@
-import { useNavigate } from "react-router-dom";
-import MaterialIcon from "@/components/ui/MaterialIcon";
+import AvisoLinha from "@/components/shared/AvisoLinha";
 import { classifySubscription, SITUACAO } from "@/lib/subscriptionStatus";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -19,7 +18,7 @@ const SCENARIOS = [
       subtitle: "Regularize para evitar bloqueio do sistema",
       cta: "Regularizar",
       onPress: true,
-      colors: { bg: "#fef2f2", border: "#fecaca", button: "#b91c1c" },
+      tom: "urgente",
     }),
   },
   {
@@ -34,7 +33,7 @@ const SCENARIOS = [
         subtitle: names || "Clientes não conseguem comprar",
         cta: "Repor",
         navigateTo: "/Gestao?tab=estoque",
-        colors: { bg: "#fef2f2", border: "#fecaca", button: "#b91c1c" },
+        tom: "urgente",
       };
     },
   },
@@ -49,7 +48,7 @@ const SCENARIOS = [
         subtitle: action?.message || "Clientes abandonaram no checkout por causa do frete",
         cta: "Revisar",
         navigateTo: "/FranchiseSettings",
-        colors: { bg: "#fef2f2", border: "#fecaca", button: "#b91c1c" },
+        tom: "urgente",
       };
     },
   },
@@ -62,7 +61,7 @@ const SCENARIOS = [
       subtitle: "Estoque pode acabar em breve",
       cta: "Pedir",
       navigateTo: "/Gestao?tab=reposicao",
-      colors: { bg: "#fefce8", border: "#fde68a", button: "#d97706" },
+      tom: "atencao",
     }),
   },
   {
@@ -87,7 +86,7 @@ const SCENARIOS = [
           : `Vale para ${mes} inteiro · mínimo R$ 200`,
         cta: "Registrar",
         navigateTo: "/Marketing",
-        colors: { bg: "#f0f4ff", border: "#c7d2fe", button: "#4f46e5" },
+        tom: "maxi",
       };
     },
   },
@@ -105,10 +104,10 @@ const SCENARIOS = [
       title: botSilentDays >= 1
         ? `Seu robô não responde há ${botSilentDays} ${botSilentDays === 1 ? "dia" : "dias"}`
         : "Seu robô parou de responder",
-      subtitle: "Reconecte o WhatsApp — quem chamar não está sendo atendido",
+      subtitle: "Reconecte o WhatsApp: quem chama não está sendo atendido",
       cta: "Reconectar",
       navigateTo: "/FranchiseSettings",
-      colors: { bg: "#fef2f2", border: "#fecaca", button: "#b91c1c" },
+      tom: "urgente",
     }),
   },
   {
@@ -122,7 +121,7 @@ const SCENARIOS = [
       subtitle: "Ele responde seus clientes enquanto você produz",
       cta: "Configurar",
       navigateTo: "/FranchiseSettings",
-      colors: { bg: "#f8fafc", border: "#cbd5e1", button: "#475569" },
+      tom: "neutro",
     }),
   },
 ];
@@ -134,55 +133,28 @@ export function cenarioPrioritario(ctx) {
 
 // `semTudoEmDia` (S18, Início nova): quando o "Agora" já mostra outra pendência, o "Tudo em
 // dia!" sem cenário contradiz a tela — aí o cartão não aparece. Sem a prop, nada muda.
-export default function PriorityAction({ healthResult, coachActions, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription, onOpenPaymentSheet, semTudoEmDia = false }) {
-  const navigate = useNavigate();
-
+// `solto`: fora da lista do "Agora" (Início antiga).
+export default function PriorityAction({ healthResult, coachActions, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription, onOpenPaymentSheet, semTudoEmDia = false, solto = false }) {
   const ctx = { healthResult, coachActions, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription };
   const activeScenario = cenarioPrioritario(ctx);
 
   if (!activeScenario && semTudoEmDia) return null;
 
   if (!activeScenario) {
-    // Tudo em dia!
-    return (
-      <div className="mb-4 flex items-center gap-3 p-3 rounded-xl border"
-        style={{ background: "linear-gradient(135deg, #f0fdf4, #dcfce7)", borderColor: "#bbf7d0" }}
-      >
-        <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: "#d1fae5" }}>
-          <MaterialIcon icon="check_circle" size={20} style={{ color: "#16a34a" }} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-semibold text-ink">Tudo em dia!</p>
-          <p className="text-[11px] text-ok-ink">Seu negócio está rodando bem. Continue assim!</p>
-        </div>
-      </div>
-    );
+    return <AvisoLinha tom="ok" icone="check_circle" titulo="Tudo em dia!" detalhe="Nada esperando você agora." solto={solto} />;
   }
 
   const data = activeScenario.render(ctx);
-
   return (
-    <div
-      className="mb-4 flex items-center gap-3 p-3 rounded-xl border"
-      style={{ background: `linear-gradient(135deg, ${data.colors.bg}, ${data.colors.bg}ee)`, borderColor: data.colors.border }}
-    >
-      <div
-        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-        style={{ background: `${data.colors.border}40` }}
-      >
-        <MaterialIcon icon={data.icon} size={20} style={{ color: data.colors.button }} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[13px] font-semibold text-ink leading-snug">{data.title}</p>
-        <p className="text-[11px] text-ink-3 mt-0.5 truncate">{data.subtitle}</p>
-      </div>
-      <button
-        onClick={() => data.onPress ? onOpenPaymentSheet?.() : navigate(data.navigateTo)}
-        className="px-3 py-1.5 rounded-lg text-white text-xs font-medium shrink-0 active:scale-95 transition-transform"
-        style={{ backgroundColor: data.colors.button }}
-      >
-        {data.cta} →
-      </button>
-    </div>
+    <AvisoLinha
+      tom={data.tom}
+      icone={data.icon}
+      titulo={data.title}
+      detalhe={data.subtitle}
+      acao={data.cta}
+      to={data.onPress ? undefined : data.navigateTo}
+      onClick={data.onPress ? () => onOpenPaymentSheet?.() : undefined}
+      solto={solto}
+    />
   );
 }
