@@ -1,6 +1,6 @@
 // Etapa 5 "Como o robô vai responder": respostas montadas pelo motor do robô com o cadastro da tela.
 import assert from "node:assert/strict";
-import { montarSimulacoes, montarConferencias, modeloDaSimulacao, preposicaoBairro, simulacaoOutroDia } from "./simulacoesRobo.js";
+import { montarSimulacoes, montarConferencias, modeloDaSimulacao, ondeMuda, preposicaoBairro, simulacaoOutroDia } from "./simulacoesRobo.js";
 
 assert.equal(preposicaoBairro("Vila Nova"), "na");
 assert.equal(preposicaoBairro("Maré Mansa"), "na");
@@ -38,7 +38,7 @@ assert.equal(por("entrega no mesmo dia").resposta,
   "Hoje dá para receber na programada, das 16h às 19h, por R$ 10, ou na imediata, das 10h às 19h, que chega em até 60 min, por R$ 15.");
 assert.equal(por("pede para amanhã").rotulo, "Sexta, 18/09, 18h30 · pede para amanhã");
 assert.equal(por("pede para amanhã").resposta, "Entregamos sim! Amanhã, sábado, a entrega fica das 10h às 13h, por R$ 15.", "vale a tabela do dia da entrega");
-const bairros = g.filter((x) => x.rotulo === "Bairro com taxa própria");
+const bairros = g.filter((x) => x.rotulo === "Bairro com preço próprio");
 assert.equal(bairros.length, 2);
 assert.equal(bairros[0].resposta, "Entregamos! No Acapulco a entrega é R$ 20 em qualquer horário: das 16h às 19h ou das 10h às 19h (em até 60 min).");
 assert.equal(por("depois do horário").resposta,
@@ -49,7 +49,7 @@ assert.equal(por("Pagamento").resposta,
 
 const conf = montarConferencias(GUARUJA);
 assert.ok(conf.some((c) => c.texto === "De segunda a sexta: o prazo em minutos aparece só na imediata; a programada fala só da janela."));
-assert.ok(conf.some((c) => c.texto.startsWith("Os bairros com taxa própria valem")));
+assert.ok(conf.some((c) => c.texto.startsWith("Os bairros com preço próprio valem")));
 assert.ok(conf.some((c) => c.texto === "Sábado e domingo: pedidos até as 13h. Depois disso, fica para o próximo dia de entrega."));
 
 // ---- frete por faixa de km (a maioria): mesma conta que o robô faz lendo a tabela
@@ -75,7 +75,7 @@ assert.ok(pagEntrega(["nfc"]).includes("O cartão é na maquininha, na hora da e
 const confS = montarConferencias(SIMPLES, { avisos: ["Raio de entrega entre 1 e 60 km."] });
 assert.deepEqual(confS[0], { tipo: "aviso", texto: "Raio de entrega entre 1 e 60 km." });
 assert.ok(confS.some((c) => c.texto === 'O robô promete a entrega "em até 40 min" depois de confirmado.'));
-assert.ok(confS.some((c) => c.texto.startsWith("Sem catálogo")));
+assert.ok(confS.some((c) => c.texto.startsWith("Sem a imagem do cardápio")));
 
 // ---- texto livre ("por modalidade"): sem simulação de frete, com o aviso
 const MODALIDADE = { has_delivery: true, has_pickup: true, catalog_image_url: "x", payment_delivery: ["pix"], payment_pickup: ["pix"],
@@ -123,5 +123,13 @@ assert.equal(simulacaoOutroDia({ ...OUTRO, pickup_pay_on_pickup: true }, HOJE).r
 assert.equal(simulacaoOutroDia({ has_delivery: true, delivery_schedule: [] }, HOJE), null);
 // texto sem palavras proibidas na tela
 for (const x of [ligada, desligada, ret]) assert.doesNotMatch([x.pergunta, x.resposta, x.tag].join(" "), /amanhã|separ|reservar|reservo|margem|loja|prepar/i);
+
+// tocar numa conversa leva ao bloco que decide a resposta: nenhum rótulo cai no lugar errado
+const blocoDe = (rotulo) => { const o = ondeMuda(rotulo); return `${o.etapa}/${o.bloco}`; };
+assert.equal(blocoDe(ligada.rotulo), "3/quando-paga");
+assert.equal(blocoDe("Pagamento e retirada"), "3/formas");
+assert.equal(blocoDe("Aceita vale?"), "3/vale");
+for (const rot of ["Pergunta geral", "Bairro com preço próprio", "Bairro onde não entrega", "Fora da área"]) assert.equal(blocoDe(rot), "2/entrega");
+assert.deepEqual([...new Set(g.map((x) => blocoDe(x.rotulo)))].sort(), ["2/entrega", "3/formas"]);
 
 console.log("simulacoesRobo: ok");

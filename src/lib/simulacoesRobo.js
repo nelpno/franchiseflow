@@ -180,7 +180,7 @@ export function montarSimulacoes(form, hoje) {
         const ops = r.data_pedida?.opcoes?.length ? r.data_pedida.opcoes : r.grupos[0]?.opcoes || [];
         const janelas = ops.map((o) => `das ${o.janela}${/^em até/.test(o.prazo) ? ` (${o.prazo.replace(/ depois de confirmado$/, "")})` : ""}`);
         itens.push({
-          rotulo: "Bairro com taxa própria",
+          rotulo: "Bairro com preço próprio",
           tag: "Mesmo valor em qualquer horário",
           pergunta: `Vocês entregam ${prep} ${nome}?`,
           resposta: `Entregamos! ${Prep} ${nome} a entrega é ${dinheiro(z.valor)} em qualquer horário${janelas.length ? `: ${janelas.join(" ou ")}` : ""}.`,
@@ -261,6 +261,14 @@ export function montarSimulacoes(form, hoje) {
   const vale = simulacaoVale(form);
   if (vale) itens.push(vale);
   return itens;
+}
+
+/** Em que aba e bloco do Meu robô se muda cada resposta (tocar na conversa leva até lá; 24/12/2026). */
+export function ondeMuda(rotulo) {
+  if (rotulo.startsWith("Pede para outro dia")) return { etapa: 3, bloco: "quando-paga" };
+  if (rotulo === "Pagamento e retirada") return { etapa: 3, bloco: "formas" };
+  if (rotulo === "Aceita vale?") return { etapa: 3, bloco: "vale" };
+  return { etapa: 2, bloco: "entrega" };
 }
 
 /**
@@ -364,12 +372,12 @@ export function montarConferencias(form, { erros = [], avisos = [] } = {}) {
       const t = modelo.grupos.flatMap((g) => g.tipos || []).find((x) => x.promessa === "minutos" && numero(x.minutos) > 0);
       out.push({ tipo: "ok", texto: t ? `O robô promete a entrega "em até ${numero(t.minutos)} min" depois de confirmado.` : "O robô fala só da janela de entrega, sem prometer hora marcada." });
     }
-    if ((modelo.zonas || []).length) out.push({ tipo: "ok", texto: "Os bairros com taxa própria valem em qualquer dia e em qualquer tipo de entrega." });
+    if ((modelo.zonas || []).length) out.push({ tipo: "ok", texto: "Os bairros com preço próprio valem em qualquer dia e em qualquer tipo de entrega." });
     for (const g of modelo.grupos) {
       const cortes = [...new Set((g.tipos || []).map((t) => t.corte).filter(preenchido))];
       if (cortes.length) out.push({ tipo: "info", texto: `${diasPorExtenso(g.dias)}: pedidos até as ${cortes.map(horaCurta).join(" / ")}. Depois disso, fica para o próximo dia de entrega.` });
     }
   }
-  if (!form?.catalog_image_url) out.push({ tipo: "aviso", texto: "Sem catálogo: o robô não tem o cardápio para mandar ao cliente (etapa 4)." });
+  if (!form?.catalog_image_url) out.push({ tipo: "aviso", texto: "Sem a imagem do cardápio, o robô não tem o que mandar quando o cliente pede." });
   return out;
 }

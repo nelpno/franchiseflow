@@ -1,7 +1,14 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { connectWhatsappRobot, checkWhatsappStatus } from "@/api/functions";
 import { toast } from "sonner";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
+import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
+
+// Com a janela do QR aberta, o app confere sozinho: a pessoa está com o celular na mão, não no botão (24/12/2026).
+const CONFERE_A_CADA_MS = 6000;
+const CONFERE_POR_MS = 4 * 60 * 1000;
+// O código vale uns 2,5 min. Logo que nasce, a conferência ainda pode dizer "desconectado": só depois disto é "venceu".
+const CODIGO_NOVO_MS = 30 * 1000;
 
 /**
  * Status da conferência (n8n `brmZAsAykq6hSMpL`, action check_status → {status, connected, loggedIn}).
@@ -80,15 +87,14 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
     const missingFields = validateVendorConfig(config);
     if (missingFields.length > 0) {
       toast.error(
-        `Preencha os campos obrigatórios no "Meu Vendedor" antes de conectar o WhatsApp:\n\n• ${missingFields.join('\n• ')}`,
+        `Antes de conectar o WhatsApp, preencha aqui no Meu robô: ${missingFields.join(', ')}.`,
         { duration: 8000 }
       );
       return;
     }
 
     setIsConnectingWhatsApp(true);
-    setSelectedConfigForWhatsApp(config);
-    setModalData(null);
+    setSelectedConfigForWhatsApp(config); // "Gerar outro" mantém a janela aberta enquanto o código novo não chega
     try {
       const response = await connectWhatsappRobot({ instanceName: config.franchise_evolution_instance_id });
       const data = response.data || response;
@@ -98,7 +104,8 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
           whatsapp_instance_id: data.instanceId || data.instance_id || config.whatsapp_instance_id || '',
           whatsapp_qr_code: null
         });
-        toast.success('Este WhatsApp já está conectado!');
+        setModalData((m) => (m ? { ...m, status: 'connected' } : m));
+        toast.success('Este WhatsApp já está conectado.');
       } else if (data.qrCode || data.qr_code || data.qrcode) {
         const qrCodeValue = data.qrCode || data.qr_code || data.qrcode;
         if (qrCodeValue && typeof qrCodeValue === 'string' && qrCodeValue.trim().length > 0) {
@@ -110,7 +117,8 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
           setModalData({
             qrCode: qrCodeValue,
             status: 'pending_qr',
-            instanceId: data.instanceId || data.instance_id || config.whatsapp_instance_id || ''
+            instanceId: data.instanceId || data.instance_id || config.whatsapp_instance_id || '',
+            geradoEm: Date.now(),
           });
         } else {
           throw new Error('QR Code recebido é inválido ou vazio');
@@ -128,11 +136,43 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
       } else {
         toast.error(safeErrorMessage(error, "Falha ao conectar. Tente novamente."));
       }
-      setModalData(null);
+      setModalData((m) => (m ? { ...m, status: 'venceu' } : m));
     } finally {
       setIsConnectingWhatsApp(false);
     }
   }, [currentUser, updateConfigurationStatus]);
+
+  // O que a janela mostra depois de uma conferência. "Desconectado" com o código recém-gerado ainda é "esperando leitura".
+  const guardarConferencia = useCallback((config, newStatus) => {
+    setModalData((m) => {
+      if (!m) return m;
+      if (newStatus === 'disconnected') return Date.now() - (m.geradoEm || 0) < CODIGO_NOVO_MS ? m : { ...m, status: 'venceu' };
+      return { ...m, status: newStatus };
+    });
+    updateConfigurationStatus(config.id, { whatsapp_status: newStatus });
+  }, [updateConfigurationStatus]);
+
+  const conferindoRef = useRef(false);
+  const conferirCalado = useCallback(async () => {
+    if (!selectedConfigForWhatsApp || conferindoRef.current) return;
+    conferindoRef.current = true;
+    try {
+      const data = await checkWhatsappStatus({ instanceName: selectedConfigForWhatsApp.franchise_evolution_instance_id });
+      guardarConferencia(selectedConfigForWhatsApp, statusDaConferencia(data));
+    } catch { /* tenta de novo na próxima volta */ } finally {
+      conferindoRef.current = false;
+    }
+  }, [selectedConfigForWhatsApp, guardarConferencia]);
+
+  const geradoEm = modalData?.geradoEm;
+  const [desistiu, setDesistiu] = useState(false);
+  useEffect(() => {
+    setDesistiu(false);
+    if (!geradoEm) return undefined;
+    const t = setTimeout(() => setDesistiu(true), CONFERE_POR_MS);
+    return () => clearTimeout(t);
+  }, [geradoEm]);
+  useVisibilityPolling(conferirCalado, CONFERE_A_CADA_MS, showWhatsAppModal && modalData?.status === 'pending_qr' && !desistiu);
 
   const handleCheckWhatsAppStatus = useCallback(async () => {
     if (!selectedConfigForWhatsApp) return;
@@ -140,17 +180,17 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
     try {
       const data = await checkWhatsappStatus({ instanceName: selectedConfigForWhatsApp.franchise_evolution_instance_id });
       const newStatus = statusDaConferencia(data);
-      if (modalData) setModalData({ ...modalData, status: newStatus });
-      updateConfigurationStatus(selectedConfigForWhatsApp.id, { whatsapp_status: newStatus });
+      guardarConferencia(selectedConfigForWhatsApp, newStatus);
+      if (newStatus === 'pending_qr') toast.info("Ainda não conectou. Confira se o celular leu o código.");
     } catch (error) {
       console.error("Erro ao verificar status:", error);
       toast.error(error.response?.status === 403 || error.response?.status === 401
         ? "Você não tem permissão para verificar o status do WhatsApp desta franquia."
-        : "Erro ao verificar status do WhatsApp."
+        : "Não consegui conferir agora. Tente de novo."
       );
     }
     setIsCheckingStatus(false);
-  }, [selectedConfigForWhatsApp, modalData, updateConfigurationStatus]);
+  }, [selectedConfigForWhatsApp, guardarConferencia]);
 
   const handleCloseModalAndCheckStatus = useCallback(() => {
     setModalData(null);
@@ -168,7 +208,7 @@ export default function useWhatsAppConnection({ currentUser, updateConfiguration
       console.error("Erro ao verificar status do badge:", error);
       toast.error(error.response?.status === 403 || error.response?.status === 401
         ? "Você não tem permissão para verificar o status do WhatsApp desta franquia."
-        : "Erro ao verificar status do WhatsApp."
+        : "Não consegui conferir o WhatsApp agora. Tente de novo."
       );
     }
     setCheckingStatusFor(null);
