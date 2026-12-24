@@ -24,7 +24,7 @@ import { weeklyTurnoverMap, suggestionFor, sugestaoDeCompra, textoVenda, INTERVA
 import { BTN_PRIMARIO, BTN_SECUNDARIO, LINK_ACAO } from "@/components/shared/adminUi";
 import { getItemWeightKg, formatWeightKg } from "@/lib/productWeight";
 import { getProductWeightMap } from "@/entities/all";
-import { formatBRL as formatBRLShared } from "@/lib/formatters";
+import { formatBRL as formatBRLShared, nomeProduto } from "@/lib/formatters";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { supabase } from "@/api/supabaseClient";
 import { estimarFreteFabrica } from "@/lib/freteFabrica";
@@ -140,7 +140,7 @@ export default function PurchaseOrderForm({
 
   const [notes, setNotes] = useState(draft.current?.notes || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // S25: "Enviar pedido" abre a revisão; só "Confirmar e enviar" grava. Nada de preencher sozinho
+  // S25: "Conferir pedido" abre a revisão; só "Confirmar e enviar" grava. Nada de preencher sozinho
   // com a revisão aberta.
   const [revisando, setRevisando] = useState(false);
   const revisandoRef = useRef(false);
@@ -737,19 +737,19 @@ export default function PurchaseOrderForm({
         s2 ? textoVenda(s2) : null,
         `tem ${tem.toLocaleString("pt-BR", { maximumFractionDigits: 2 }).replace("-", "−")}`,
         caminho > 0 ? `${caminho} a caminho` : null,
-      ].filter(Boolean).join(" · ");
+        caixa > 1
+          ? `caixa com ${caixa}, ${formatBRL((parseFloat(item.cost_price) || 0) * caixa)}`
+          : `${formatBRL(item.cost_price)} cada`,
+        caixa > 1 && qty > 0 ? `${qty} pacotes` : null,
+        sug !== null && sug > 0 && sug !== qty ? `sugestão ${caixa > 1 ? `${sug / caixa} cx` : sug}` : null,
+      ].filter(Boolean).map((t) => t.replace(/ /g, "\u00a0")).join(" · ");
       return (
         <li key={item.id} className="flex flex-col gap-2 border-t border-surface-line py-3 first:border-t-0 sm:flex-row sm:items-center sm:gap-4">
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold leading-snug text-ink">{item.product_name}</p>
-            <p className="mt-0.5 text-sm text-ink-2 tabular-nums">{apoio}</p>
-            <p className="text-xs text-ink-3 tabular-nums">
-              {caixa > 1
-                ? `caixa com ${caixa} · ${formatBRL((parseFloat(item.cost_price) || 0) * caixa)} a caixa${qty > 0 ? ` · ${qty} pacotes` : ""}`
-                : `${formatBRL(item.cost_price)} cada`}
-              {sug !== null && sug > 0 && sug !== qty ? ` · sugestão ${caixa > 1 ? `${sug / caixa} cx` : sug}` : ""}
-            </p>
-          </div>
+          {/* tocar no produto leva à quantidade (24/12/2026: 20 pessoas clicavam no nome e nada acontecia) */}
+          <label htmlFor={`qtd-${item.id}`} className="min-w-0 flex-1 cursor-pointer">
+            <span className="block text-pretty font-semibold leading-snug text-ink">{nomeProduto(item.product_name)}</span>
+            <span className="mt-0.5 block text-sm text-ink-2 tabular-nums">{apoio}</span>
+          </label>
           <div className="flex items-center justify-between gap-3 sm:justify-end">
             <div className="flex items-center gap-1.5">
               <button
@@ -762,6 +762,7 @@ export default function PurchaseOrderForm({
                 <MaterialIcon icon="remove" size={20} aria-hidden="true" />
               </button>
               <input
+                id={`qtd-${item.id}`}
                 type="number"
                 inputMode="numeric"
                 min="0"
@@ -951,21 +952,23 @@ export default function PurchaseOrderForm({
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <p className="flex-1 text-sm text-ink-2">
+              <p className="min-w-[14rem] flex-1 text-sm text-ink-2">
                 {preenchidoComSugestao
                   ? "Já preenchemos com a sugestão pelas suas vendas. Ajuste com − e +."
                   : "Escolha as quantidades com − e +, ou digite."}
               </p>
-              {difereDaSugestao && (
-                <button type="button" onClick={() => { handleUseSuggestions(); setPreenchidoComSugestao(true); }} className={LINK_ACAO}>
-                  Usar a sugestão
-                </button>
-              )}
-              {hasAnyQty && (
-                <button type="button" onClick={zerarTudo} className={LINK_ACAO}>
-                  Zerar tudo
-                </button>
-              )}
+              <div className="flex shrink-0 gap-4">
+                {difereDaSugestao && (
+                  <button type="button" onClick={() => { handleUseSuggestions(); setPreenchidoComSugestao(true); }} className={LINK_ACAO}>
+                    Usar a sugestão
+                  </button>
+                )}
+                {hasAnyQty && (
+                  <button type="button" onClick={zerarTudo} className={LINK_ACAO}>
+                    Zerar tudo
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -1036,6 +1039,9 @@ export default function PurchaseOrderForm({
               className="w-full resize-none rounded-xl border border-surface-line bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand/20"
             />
           </div>
+          <p className="text-sm text-ink-2">
+            Frete de R$ 350 por pedido; outro valor só se combinado antes do pedido, em razão da distância. A fábrica confirma o valor.
+          </p>
 
           </>
           )}
@@ -1071,25 +1077,24 @@ export default function PurchaseOrderForm({
         </div>
 
         {/* Rodapé fixo: sempre à vista */}
-        <div className="shrink-0 border-t border-surface-line bg-white px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] sm:px-6">
-          <div className="flex items-end justify-between gap-3">
-            <p className="min-w-0 text-sm text-ink-2 tabular-nums">
-              {totalItems > 0
-                ? `${totalItems} ${totalItems === 1 ? "produto" : "produtos"} · ${totalUnits} un.${grandWeight > 0 ? ` · ${formatWeightKg(grandWeight)}` : ""}`
-                : "Nenhum produto ainda"}
-              <br />
-              <span className="text-xs text-ink-3">
-                Produtos {formatBRL(grandTotal)} + frete estimado {hasAnyQty ? formatBRL(freteEstimado) : "—"}
+        <div className="shrink-0 border-t border-surface-line bg-white px-4 py-3 sm:px-6">
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-semibold text-ink">Total estimado</span>
+            <span className="font-plus-jakarta text-2xl font-extrabold leading-tight tabular-nums text-ink">
+              {hasAnyQty ? formatBRL(grandTotal + freteEstimado) : "—"}
+            </span>
+          </p>
+          <p className="text-xs text-ink-2 tabular-nums">
+            {totalItems > 0 ? (
+              <>
+                {totalItems} {totalItems === 1 ? "produto" : "produtos"} · {totalUnits} un.
+                {grandWeight > 0 ? ` · ${formatWeightKg(grandWeight)}` : ""}
                 {missingWeightCount > 0 ? ` · ${missingWeightCount} sem peso cadastrado` : ""}
-              </span>
-            </p>
-            <p className="shrink-0 text-right">
-              <span className="block text-xs text-ink-3">Total estimado</span>
-              <span className="font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink">
-                {hasAnyQty ? formatBRL(grandTotal + freteEstimado) : "—"}
-              </span>
-            </p>
-          </div>
+                <br />
+                Produtos {formatBRL(grandTotal)} + frete estimado {formatBRL(freteEstimado)}
+              </>
+            ) : "Nenhum produto ainda"}
+          </p>
           <div role="status" aria-live="polite" className={precosStatus === "ok" ? "sr-only" : "mt-1 text-sm"}>
             {precosStatus === "loading" && <span className="text-ink-3">Carregando preços…</span>}
             {precosStatus === "erro" && (
@@ -1130,20 +1135,13 @@ export default function PurchaseOrderForm({
                   Confirmar e enviar
                 </>
               ) : (
-                <>
-                  <MaterialIcon icon="send" size={18} aria-hidden="true" />
-                  Enviar pedido
-                </>
+                // só abre a revisão: "Enviar pedido" aqui dava medo de já mandar (Tatuapé e Vila Formosa, 25/10/2026)
+                "Conferir pedido"
               )}
             </button>
           </div>
-          {!revisando && (
-            <p className="mt-1 text-xs font-semibold text-ink-2">
-              Fica salvo neste aparelho: pode fechar e voltar depois. Nada vai para a fábrica antes de você tocar em Confirmar e enviar.
-            </p>
-          )}
-          <p className="mt-1 text-xs text-ink-3">
-            Frete de R$ 350 por pedido; outro valor só se combinado antes do pedido, em razão da distância. A fábrica confirma o valor.
+          <p className="mt-2 text-center text-xs text-ink-2">
+            {revisando ? "Só vai para a fábrica quando você confirmar." : "Ainda não vai para a fábrica. Fica salvo neste aparelho."}
           </p>
         </div>
       </div>

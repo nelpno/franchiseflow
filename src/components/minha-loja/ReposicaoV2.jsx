@@ -7,30 +7,33 @@ import React, { useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { textoIntervalo, textoVenda, PRAZO_ENTREGA_DIAS } from "@/lib/stockSuggestion";
+import { nomeProduto } from "@/lib/formatters";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
 import { ChipSituacao } from "./EstoqueV2";
 
 const VISIVEIS = 8;
 const fmt = (n) => (parseFloat(n) || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-function LinhaSugestao({ l }) {
+function LinhaSugestao({ l, onMontar }) {
   const partes = [`Tem ${fmt(l.estoque).replace("-", "−")}`];
   if (l.aCaminho > 0) partes.push(`${fmt(l.aCaminho)} a caminho`);
   partes.push(textoVenda(l));
   if (l.motivo === "minimo") partes.push(`mínimo ${fmt(l.minimo)}`);
   return (
-    <li className="flex items-center gap-3 border-t border-surface-line py-3 first:border-t-0">
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-semibold text-ink">{l.item.product_name}</span>
+    // A linha inteira abre o pedido já preenchido (24/12/2026: tocavam no produto e nada acontecia).
+    <li className="border-t border-surface-line first:border-t-0">
+      <button type="button" onClick={onMontar} aria-label={`${l.item.product_name}: pedir ${l.repor}. Montar o pedido`} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left touch-manipulation transition-colors active:bg-surface md:hover:bg-surface">
+        <span className="min-w-0 flex-1">
+          <span className="block text-pretty font-semibold leading-snug text-ink">{nomeProduto(l.item.product_name)}</span>
+          <span className="mt-0.5 block text-sm text-ink-2 tabular-nums">{partes.join(" · ")}</span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
           <ChipSituacao s={l} />
-        </p>
-        <p className="mt-0.5 text-sm text-ink-2 tabular-nums">{partes.join(" · ")}</p>
-      </div>
-      <p className="shrink-0 text-right tabular-nums">
-        <span className="block text-xs text-ink-3">pedir</span>
-        <span className="font-plus-jakarta text-lg font-extrabold text-ink">{l.repor}</span>
-      </p>
+          <span className="text-sm text-ink-2">
+            pedir <b className="font-plus-jakarta text-lg font-extrabold leading-tight text-ink">{l.repor}</b>
+          </span>
+        </span>
+      </button>
     </li>
   );
 }
@@ -91,7 +94,7 @@ export default function ReposicaoV2({
       </div>
 
       {/* Ações: uma principal */}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2 lg:flex-row">
         {primeiroPedido ? (
           <button type="button" onClick={onNovo} className={`${BTN_PRIMARIO} min-h-11`}>
             <MaterialIcon icon="add_shopping_cart" size={18} aria-hidden="true" />
@@ -137,7 +140,7 @@ export default function ReposicaoV2({
       </div>
 
       <p className="text-sm text-ink-2">
-        Montar não envia nada: você vê cada produto com o estoque, muda o que quiser e só vai para a fábrica quando confirmar o envio.
+        Você vê cada produto com o estoque e muda o que quiser. Só vai para a fábrica quando confirmar o envio.
       </p>
 
       {status === "carregando" && !primeiroPedido && (
@@ -149,19 +152,26 @@ export default function ReposicaoV2({
       {pronto && !primeiroPedido && lista.length > 0 && (
         <>
           <ul aria-label="Produtos sugeridos">
-            {visiveis.map((l) => <LinhaSugestao key={l.item.id} l={l} />)}
+            {visiveis.map((l) => <LinhaSugestao key={l.item.id} l={l} onMontar={onMontar} />)}
           </ul>
           {escondidos > 0 && (
             <button type="button" onClick={() => setVerTodos(true)} className={LINK_ACAO}>
-              Ver os outros {escondidos} →
+              {escondidos === 1 ? "Ver mais 1 produto" : `Ver mais ${escondidos} produtos`}
+              <MaterialIcon icon="expand_more" size={18} aria-hidden="true" />
             </button>
           )}
-          <p className="rounded-xl bg-surface-2 p-3 text-sm text-ink-2">
-            <b className="text-ink">Como calculamos:</b> o que você vende por semana, para durar até a entrega seguinte.
+          <details className="group rounded-xl bg-surface-2 text-sm text-ink-2">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 font-semibold text-ink [&::-webkit-details-marker]:hidden">
+              Como calculamos a sugestão
+              <MaterialIcon icon="expand_more" size={20} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <p className="px-3 pb-3">
+            É o que você vende por semana, para durar até a entrega seguinte.
             Você costuma pedir {textoIntervalo(intervalo?.dias)}
             {intervalo?.daUnidade ? "" : " (média da rede)"}, a entrega leva ~{PRAZO_ENTREGA_DIAS} dias e somamos 1 semana de
             folga. Já descontamos o que você tem e o que está a caminho. O seu mínimo vale como piso para o que vende. Produto sem venda em 3 meses não entra.
-          </p>
+            </p>
+          </details>
         </>
       )}
     </section>

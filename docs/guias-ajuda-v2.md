@@ -498,30 +498,30 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: quadro da sugestão. Contorno em **Montar pedido com a sugestão**. (existe: `pedido-fabrica-2.webp`)
 3. Confira as quantidades. Ajuste com **−** e **+**, ou toque no número e digite. Para incluir um produto sem sugestão, procure em **Outros produtos**, embaixo.
    - Imagem: um produto com − e +. (existe: `pedido-fabrica-3.webp`)
-4. Toque em **Enviar pedido** para abrir a revisão. O pedido ainda não foi enviado. Em **Confira antes de enviar**, veja produtos, quantidades, valores, frete e total. Para corrigir, toque em **Voltar e ajustar**.
+4. Toque em **Conferir pedido** para abrir a revisão. O pedido ainda não foi enviado. Em **Confira antes de enviar**, veja produtos, quantidades, valores, frete e total. Para corrigir, toque em **Voltar e ajustar**.
    - Imagem: a revisão do pedido. (existe: `pedido-fabrica-4.webp`)
 5. Para enviar à Maxi, toque em **Confirmar e enviar** e espere a mensagem "Pedido enviado com sucesso!".
    - Imagem: rodapé da revisão. Contorno em **Confirmar e enviar**. (existe: `pedido-fabrica-5.webp`)
-6. Acompanhe em **Histórico de Pedidos**: Pendente, Confirmado, Em Rota e Entregue. Quando chegar, confira as caixas com o motorista: faltou algo, avise na hora. O estoque sobe sozinho quando a Maxi marca o pedido como Entregue. Nessa hora chega no seu WhatsApp a mensagem da Maxi com os produtos, o frete e a chave Pix: faça o Pix e mande o comprovante nessa mesma conversa.
+6. Acompanhe em **Histórico de pedidos**: Pendente, Confirmado, Em rota e Entregue. Quando chegar, confira as caixas com o motorista: faltou algo, avise na hora. O estoque sobe sozinho quando a Maxi marca o pedido como Entregue. Nessa hora chega no seu WhatsApp a mensagem da Maxi com os produtos, o frete e a chave Pix: faça o Pix e mande o comprovante nessa mesma conversa.
    - Imagem: histórico com um pedido. (existe: `pedido-fabrica-6.webp`)
 
-**Deu certo quando:** o pedido aparece em **Histórico de Pedidos** como Pendente.
+**Deu certo quando:** o pedido aparece em **Histórico de pedidos** como Pendente.
 
 **Dica:** o app usa suas vendas para sugerir quanto pedir. A conta cobre até a entrega seguinte (você costuma pedir a cada ~3 semanas e a entrega leva ~5 dias), mais uma semana, e já considera o estoque e os produtos a caminho. Produto sem venda em 3 meses não entra. Confira se as quantidades atendem ao que você precisa. O frete é R$ 350 por pedido, de qualquer tamanho; se você mesma buscar o pedido na Maxi, não tem frete. O pão de queijo vem em caixa com 12 pacotes: no pedido o número conta caixas, e no estoque entram os pacotes.
 
-**Erro comum:** apareceu "Já tem um pedido enviado há pouco"? Outro celular ou outra aba já enviou um pedido: confira no **Histórico de Pedidos** antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido e toque em **Cancelar Pedido**.
+**Erro comum:** apareceu "Já tem um pedido enviado há pouco"? Outro celular ou outra aba já enviou um pedido: confira no **Histórico de pedidos** antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido e toque em **Cancelar Pedido**.
 
 **Se não resolver:** Falar com a Maxi (guia 30).
 
 ---
 
 ## 15. Imprimir o pedido
-`slug: imprimir-pedido` · **Onde começa:** Estoque › aba **Reposição** › Histórico de Pedidos · **Tempo:** 2 minutos
+`slug: imprimir-pedido` · **Onde começa:** Estoque › aba **Reposição** › Histórico de pedidos · **Tempo:** 2 minutos
 
 **Quando usar:** ter o pedido no papel para conferir a mercadoria quando chegar, ou para o seu controle.
 
 **Passos**
-1. Em **Estoque**, toque na aba **Reposição**, desça até **Histórico de Pedidos** e toque no pedido. Ele se abre com os produtos.
+1. Em **Estoque**, toque na aba **Reposição**, desça até **Histórico de pedidos** e toque no pedido. Ele se abre com os produtos.
    - Imagem: histórico. Contorno num pedido. (existe: `imprimir-pedido-1.webp`)
 2. Toque em **Imprimir pedido**, embaixo dos produtos. Aparecem duas opções.
    - Imagem: pedido aberto. Círculo em **Imprimir pedido**.
@@ -552,10 +552,10 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: botões do quadro. Contorno em **Repetir último pedido**. (existe: `repetir-pedido-2.webp`)
 3. Confira o que você tem e mude as quantidades com **−** e **+**.
    - Imagem: lista preenchida. (existe: `repetir-pedido-3.webp`)
-4. Toque em **Enviar pedido**, confira o frete e o total e toque em **Confirmar e enviar**. Aparece "Pedido enviado com sucesso!".
+4. Toque em **Conferir pedido**, confira o frete e o total e toque em **Confirmar e enviar**. Aparece "Pedido enviado com sucesso!".
    - Imagem: rodapé da revisão. Contorno em **Confirmar e enviar**. (existe: `repetir-pedido-4.webp`)
 
-**Deu certo quando:** o pedido novo aparece em **Histórico de Pedidos** como Pendente.
+**Deu certo quando:** o pedido novo aparece em **Histórico de pedidos** como Pendente.
 
 **Dica:** quer quantidades calculadas pelas suas vendas? Use **Montar pedido com a sugestão**. O Repetir copia o pedido anterior como ele foi.
 

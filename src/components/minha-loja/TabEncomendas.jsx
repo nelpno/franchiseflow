@@ -21,6 +21,7 @@ import {
   AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { casaPessoa } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { LISTA } from "@/components/shared/adminUi";
 import SaleForm from "./SaleForm";
@@ -537,12 +538,8 @@ function FormEncomenda({ onFechar, encomenda, franchiseId, currentUser, contacts
   );
 
   const sugestoes = useMemo(() => {
-    const q = nome.trim().toLowerCase();
-    const qDig = q.replace(/\D/g, "");
-    if (contactId || q.length < 2) return [];
-    return contacts
-      .filter((c) => (c.nome || "").toLowerCase().includes(q) || (qDig.length >= 4 && (c.telefone || "").includes(qDig)))
-      .slice(0, 6);
+    if (contactId || nome.trim().length < 2) return [];
+    return contacts.filter((c) => casaPessoa(c, nome)).slice(0, 6);
   }, [contacts, nome, contactId]);
 
   const escolherContato = (c) => {

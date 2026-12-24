@@ -16,6 +16,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
+import { casaBusca } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { PAYMENT_METHODS } from "@/lib/franchiseUtils";
 import { parseDeliveryFeeOptions } from "@/lib/deliveryFeeRules";
@@ -127,10 +128,7 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
   const filtered = useMemo(() => {
     let list = products;
     if (query) {
-      const q = query.toLowerCase();
-      list = products.filter(
-        (p) => p.product_name.toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q)
-      );
+      list = products.filter((p) => casaBusca([p.product_name, p.category], query));
     }
     // Sort: products with stock first, then without
     return [...list].sort((a, b) => {

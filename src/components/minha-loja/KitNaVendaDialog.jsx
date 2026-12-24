@@ -121,7 +121,7 @@ export default function KitNaVendaDialog({ open, onOpenChange, kits, inventoryIt
 
             {jaNaVenda && (
               <label className="flex items-start gap-2 rounded-xl border border-ink-shadow/10 px-3 py-2 text-sm text-ink">
-                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#b91c1c]" checked={soDesconto} onChange={(e) => setSoDesconto(e.target.checked)} />
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={soDesconto} onChange={(e) => setSoDesconto(e.target.checked)} />
                 <span>Os produtos deste kit já estão na venda: só aplicar o desconto.</span>
               </label>
             )}

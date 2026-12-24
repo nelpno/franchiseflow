@@ -6,12 +6,11 @@ import React from "react";
 import { Link } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { formatBRL } from "@/lib/formatters";
+import { formatBRL, nomeProduto } from "@/lib/formatters";
 import { explicarSugestao, textoVenda } from "@/lib/stockSuggestion";
 import {
   BTN_PRIMARIO,
   BTN_SECUNDARIO,
-  CARTAO,
   LINK_ACAO,
   LISTA,
   CABECALHO_LISTA,
@@ -47,7 +46,12 @@ export function markupDe(item) {
 
 // ---------------------------------------------------------------------------- resumo do topo
 
-export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar }) {
+// Celular: quatro números em duas linhas baixas, para a lista aparecer sem rolar (24/12/2026).
+const CARTAO_NUMERO = "rounded-2xl border border-surface-line bg-white p-3.5 text-left xl:p-5";
+const NUMERO = "mt-1 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink xl:mt-2 xl:text-3xl";
+const VALOR = "mt-1 font-plus-jakarta text-lg font-extrabold tabular-nums text-ink xl:mt-2 xl:text-2xl";
+
+export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar, onVerLista }) {
   const { acabando, negativos, valorCusto, valorVenda, paraPedir, massas = 0, molhos = 0, outros = 0 } = resumo;
   // "mais 33 molhos e 29 outros": só o que existe
   const resto = [
@@ -55,48 +59,49 @@ export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar
     outros > 0 && `${fmtQtd(outros)} ${outros === 1 ? "outro" : "outros"}`,
   ].filter(Boolean);
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {sugestaoStatus === "erro" ? (
-        <div className={CARTAO}>
+        <div className={CARTAO_NUMERO}>
           <p className={ROTULO}>Acabando</p>
-          <p className="mt-2 text-sm text-ink-2">Não deu para ver seus pedidos abertos.</p>
+          <p className="mt-1 text-sm text-ink-2">Não deu para ver seus pedidos abertos.</p>
           <button type="button" onClick={onTentarDeNovo} className={LINK_ACAO}>Tentar de novo</button>
         </div>
       ) : (
         // O cartão inteiro leva à Reposição (24/11/2026): a franqueada tocava no número "17 produtos"
         // e só o link de baixo respondia.
-        <Link to="/Gestao?tab=reposicao" className={`${CARTAO} block transition-shadow hover:shadow-md active:scale-[0.99]`}>
+        <Link to="/Gestao?tab=reposicao" className={`${CARTAO_NUMERO} block touch-manipulation transition-colors active:bg-surface md:hover:border-ink-4`}>
           <p className={ROTULO}>Acabando</p>
-          <p className="mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink sm:text-3xl">
+          <p className={NUMERO}>
             {sugestaoStatus === "ok" ? acabando : "…"}
             <span className="ml-1.5 text-base font-semibold text-ink-2">{acabando === 1 ? "produto" : "produtos"}</span>
           </p>
-          <span className={LINK_ACAO}>
-            {paraPedir > 0 ? `Ver o que pedir (${paraPedir}) →` : "Ver a reposição →"}
-          </span>
+          <p className="mt-1 flex items-center text-sm font-semibold text-brand-dark">
+            {paraPedir > 0 ? "Ver o que pedir" : "Ver a reposição"}
+            <MaterialIcon icon="chevron_right" size={18} aria-hidden="true" />
+          </p>
         </Link>
       )}
-      {/* 09/12/2026 (Suzano): quantas peças tem, não só quanto valem */}
-      <div className={CARTAO}>
-        <p className={ROTULO}>No estoque</p>
-        <p className="mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink sm:text-3xl">
+      {/* 09/12/2026 (Suzano): quantas peças tem, não só quanto valem. Toque = a lista inteira. */}
+      <button type="button" onClick={onVerLista} className={`${CARTAO_NUMERO} flex flex-col items-start touch-manipulation transition-colors active:bg-surface md:hover:border-ink-4`}>
+        <span className={ROTULO}>No estoque</span>
+        <span className={NUMERO}>
           {fmtQtd(massas)}
           <span className="ml-1.5 text-base font-semibold text-ink-2">{massas === 1 ? "massa" : "massas"}</span>
-        </p>
-        <p className="mt-1 text-sm text-ink-2">{resto.length ? `mais ${resto.join(" e ")}` : "pacotes no estoque"}</p>
+        </span>
+        <span className="mt-1 text-xs leading-5 text-ink-2 xl:text-sm">{resto.length ? `mais ${resto.join(" e ")}` : "pacotes no estoque"}</span>
+      </button>
+      <div className={CARTAO_NUMERO}>
+        <p className={ROTULO}>Valor no custo</p>
+        <p className={VALOR}>{formatBRL(valorCusto)}</p>
+        <p className="mt-1 hidden text-sm text-ink-2 xl:block">o que você pagou por ele</p>
       </div>
-      <div className={CARTAO}>
-        <p className={ROTULO}>Valor em estoque</p>
-        <p className="mt-2 font-plus-jakarta text-xl font-extrabold tabular-nums text-ink sm:text-2xl">{formatBRL(valorCusto)}</p>
-        <p className="mt-1 text-sm text-ink-2">pelo preço de custo</p>
-      </div>
-      <div className={CARTAO}>
+      <div className={CARTAO_NUMERO}>
         <p className={ROTULO}>Se vender tudo</p>
-        <p className="mt-2 font-plus-jakarta text-xl font-extrabold tabular-nums text-ink sm:text-2xl">{formatBRL(valorVenda)}</p>
-        <p className="mt-1 text-sm text-ink-2">pelo seu preço de venda</p>
+        <p className={VALOR}>{formatBRL(valorVenda)}</p>
+        <p className="mt-1 hidden text-sm text-ink-2 xl:block">pelo seu preço de venda</p>
       </div>
       {negativos > 0 && (
-        <div className="col-span-2 flex flex-col gap-2 rounded-2xl border border-warn/40 bg-warn-soft p-4 sm:flex-row sm:items-center md:col-span-4">
+        <div className="col-span-2 flex flex-col gap-2 rounded-2xl border border-warn/40 bg-warn-soft p-4 sm:flex-row sm:items-center xl:col-span-4">
           <MaterialIcon icon="warning" size={20} className="shrink-0 text-warn-ink" aria-hidden="true" />
           <p className="flex-1 text-sm text-ink">
             {negativos === 1 ? "1 produto está" : `${negativos} produtos estão`} com estoque abaixo de zero. Isso acontece
@@ -135,7 +140,7 @@ export function ListaEstoqueV2({ grupos, infoDe, onAbrir }) {
   return (
     <div className="space-y-4">
       <div className={LISTA}>
-        <div className={`hidden md:grid md:grid-cols-[minmax(0,1fr)_110px_170px_130px_20px] md:items-center md:gap-4 ${CABECALHO_LISTA}`}>
+        <div className={`hidden xl:grid xl:grid-cols-[minmax(0,1fr)_110px_170px_130px_20px] xl:items-center xl:gap-4 ${CABECALHO_LISTA}`}>
           <span>Produto</span>
           <span className="text-right">Tem</span>
           <span>Vende</span>
@@ -144,7 +149,7 @@ export function ListaEstoqueV2({ grupos, infoDe, onAbrir }) {
         </div>
         {grupos.map((grupo) => (
           <div key={grupo.label}>
-            <p className="flex items-baseline justify-between gap-3 border-t border-surface-line bg-surface-2 px-4 py-2 text-sm font-bold text-ink-2 md:px-5">
+            <p className="flex items-baseline justify-between gap-3 border-t border-surface-line bg-surface-2 px-4 py-2 text-sm font-bold text-ink-2 xl:px-5">
               <span>{grupo.label}</span>
               {/* total do grupo (09/12/2026): soma do que tem, sem contar o negativo */}
               <span className="font-semibold tabular-nums text-ink-3">
@@ -160,27 +165,28 @@ export function ListaEstoqueV2({ grupos, infoDe, onAbrir }) {
                   key={item.id}
                   type="button"
                   onClick={() => onAbrir(item)}
-                  className="block w-full border-t border-surface-line px-4 py-3 text-left transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:outline-none md:grid md:grid-cols-[minmax(0,1fr)_110px_170px_130px_20px] md:items-center md:gap-4 md:px-5"
+                  className="flex w-full items-center gap-3 border-t border-surface-line px-4 py-2.5 text-left touch-manipulation transition-colors active:bg-surface focus-visible:bg-surface focus-visible:outline-none xl:py-3 md:hover:bg-surface xl:grid xl:grid-cols-[minmax(0,1fr)_110px_170px_130px_20px] xl:items-center xl:gap-4 xl:px-5"
                   aria-label={`${item.product_name}: abrir detalhes`}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="line-clamp-2 min-w-0 font-semibold text-ink">{item.product_name}</span>
-                    <ChipSituacao s={s} />
-                  </span>
-                  {/* celular: uma linha de apoio com tudo */}
-                  <span className="mt-1 flex items-baseline justify-between gap-3 text-sm md:hidden">
-                    <span className="min-w-0 text-ink-2 tabular-nums">
+                  <span className="min-w-0 flex-1 xl:flex xl:items-center xl:gap-2">
+                    <span className="line-clamp-2 text-pretty font-semibold leading-snug text-ink">{nomeProduto(item.product_name)}</span>
+                    <span className="hidden xl:inline-flex"><ChipSituacao s={s} /></span>
+                    {/* celular: nome e números à esquerda; situação e pedido à direita, sempre no mesmo lugar */}
+                    <span className="mt-0.5 block text-sm text-ink-2 tabular-nums xl:hidden">
                       Tem <b className={qtd < 0 ? "text-err" : "text-ink"}>{fmtQtd(qtd)}</b> · {textoVenda(s)}
                     </span>
-                    <span className="shrink-0 tabular-nums"><TextoPedir info={info} /></span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1 text-sm tabular-nums xl:hidden">
+                    <ChipSituacao s={s} />
+                    <TextoPedir info={info} />
                   </span>
                   {/* computador: colunas */}
-                  <span className={`hidden text-right tabular-nums md:block ${qtd < 0 ? "font-semibold text-err" : "text-ink"}`}>
+                  <span className={`hidden text-right tabular-nums xl:block ${qtd < 0 ? "font-semibold text-err" : "text-ink"}`}>
                     {fmtQtd(qtd)} {item.unit || "un"}
                   </span>
-                  <span className="hidden text-sm text-ink-2 md:block">{s && s.porSemana > 0 ? textoVenda(s).replace("vende ", "") : "sem venda"}</span>
-                  <span className="hidden text-right text-sm tabular-nums md:block"><TextoPedir info={info} /></span>
-                  <MaterialIcon icon="chevron_right" size={18} className="hidden text-ink-3 md:block" aria-hidden="true" />
+                  <span className="hidden text-sm text-ink-2 xl:block">{s && s.porSemana > 0 ? textoVenda(s).replace("vende ", "") : "sem venda"}</span>
+                  <span className="hidden text-right text-sm tabular-nums xl:block"><TextoPedir info={info} /></span>
+                  <MaterialIcon icon="chevron_right" size={18} className="hidden text-ink-3 xl:block" aria-hidden="true" />
                 </button>
               );
             })}

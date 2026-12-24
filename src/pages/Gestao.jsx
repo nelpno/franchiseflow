@@ -26,8 +26,8 @@ import { H1, PAGINA, SUBTITULO } from "@/components/shared/adminUi";
 // Estoque e Reposição. Mesmas rotas de sempre (/Gestao?tab=resultado|estoque|reposicao).
 const CABECALHO_V2 = {
   resultado: { titulo: "Resultado", subtitulo: "Quanto entrou, quanto saiu e quanto sobrou no mês." },
-  estoque: { titulo: "Estoque", subtitulo: "O que você tem, quanto vende e o que pedir à fábrica." },
-  reposicao: { titulo: "Estoque", subtitulo: "O que você tem, quanto vende e o que pedir à fábrica." },
+  estoque: { titulo: "Estoque", subtitulo: "O que você tem, quanto vende e o que pedir." },
+  reposicao: { titulo: "Estoque", subtitulo: "O que você tem, quanto vende e o que pedir." },
 };
 
 const TAB_MAP = {

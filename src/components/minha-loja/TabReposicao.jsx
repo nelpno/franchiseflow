@@ -390,7 +390,7 @@ export default function TabReposicao({
         >
           <DialogHeader className={uiV2 ? "shrink-0 border-b border-surface-line px-4 py-3 pr-14 text-left sm:px-6" : undefined}>
             <DialogTitle className="flex items-center gap-2 font-plus-jakarta text-ink min-w-0">
-              <MaterialIcon icon="local_shipping" size={20} className="text-brand-gold shrink-0" />
+              {!uiV2 && <MaterialIcon icon="local_shipping" size={20} className="text-brand-gold shrink-0" />}
               <span className="truncate">
                 {uiV2
                   ? initialQuantities && origemPedido !== "repor" ? "Repetir pedido" : "Novo pedido à fábrica"

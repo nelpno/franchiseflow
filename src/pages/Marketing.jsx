@@ -31,6 +31,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { casaBusca } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
 import MarketingPaymentSection from "@/components/marketing/MarketingPaymentSection";
@@ -1118,13 +1119,7 @@ export default function Marketing() {
   // Filter logic
   const filteredFiles = files.filter((f) => {
     // Search filter
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      const matchTitle = f.title?.toLowerCase().includes(query);
-      const matchDesc = f.description?.toLowerCase().includes(query);
-      const matchCampaign = f.campaign?.toLowerCase().includes(query);
-      if (!matchTitle && !matchDesc && !matchCampaign) return false;
-    }
+    if (!casaBusca([f.title, f.description, f.campaign], searchQuery)) return false;
 
     // Month filter
     if (filterMonth !== "all" && f.month !== filterMonth) return false;

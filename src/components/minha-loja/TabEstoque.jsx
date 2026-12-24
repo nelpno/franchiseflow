@@ -33,6 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { casaBusca } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import FilterBar from "@/components/shared/FilterBar";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
@@ -43,7 +44,8 @@ import { ehProdutoDaFabrica, linhasDeCompra, resumoDeCompra } from "@/lib/reposi
 import { usePedidosDaUnidade } from "@/hooks/usePedidosDaUnidade";
 import { ResumoEstoque, ListaEstoqueV2, ItemEstoqueSheet } from "./EstoqueV2";
 import EmptyState from "@/components/shared/EmptyState";
-import { BTN_PRIMARIO, BTN_SECUNDARIO, CHIP, CHIP_ATIVO, CHIP_INATIVO } from "@/components/shared/adminUi";
+import { BTN_PRIMARIO, BTN_SECUNDARIO, CHIP, CHIP_ATIVO, CHIP_INATIVO, H3_CARTAO, LISTA } from "@/components/shared/adminUi";
+import { nomeProduto } from "@/lib/formatters";
 import {
   validateCount,
   applyStep,
@@ -326,6 +328,13 @@ export default function TabEstoque({
     try { return new URLSearchParams(window.location.search).get("nivel") === "zerado" ? "acabando" : "todos"; } catch { return "todos"; }
   });
   const [itemAbertoId, setItemAbertoId] = useState(null);
+  // O número do topo leva à lista: tira o filtro e a busca e desce até ela.
+  const topoListaRef = useRef(null);
+  const verLista = (filtro = "todos") => {
+    setFiltroV2(filtro);
+    setSearchTerm("");
+    requestAnimationFrame(() => topoListaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const itemAberto = itemAbertoId ? items.find((i) => i.id === itemAbertoId) || null : null;
 
   // --- Filtering ---
@@ -336,10 +345,7 @@ export default function TabEstoque({
     if (item.active === false) return false; // hidden items shown separately
 
     const itemCategory = categoriaDe(item);
-    const matchesSearch =
-      !searchTerm ||
-      item.product_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      itemCategory?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = casaBusca([item.product_name, itemCategory], searchTerm);
 
     const matchesCategory =
       filterCategory === "all" || itemCategory === filterCategory;
@@ -367,20 +373,23 @@ export default function TabEstoque({
     const eAcabando = (i) => ["acabou", "acabando"].includes(infoV2[i.id]?.s?.situacao) || !!infoV2[i.id]?.s?.estoqueNegativo;
     const ePedir = (i) => !!(infoV2[i.id]?.daFabrica && infoV2[i.id]?.pronta && infoV2[i.id]?.s?.repor > 0);
     const eSemVenda = (i) => !(infoV2[i.id]?.s?.porSemana > 0);
+    const eSemPreco = (i) => !(parseFloat(i.sale_price) > 0);
+    const semPreco = ativos.filter(eSemPreco).length;
     return [
       { key: "todos", rotulo: "Todos", teste: () => true, n: ativos.length },
       { key: "acabando", rotulo: "Acabando", teste: eAcabando, n: ativos.filter(eAcabando).length },
       { key: "pedir", rotulo: "Para pedir", teste: ePedir, n: ativos.filter(ePedir).length },
       { key: "sem_venda", rotulo: "Sem venda", teste: eSemVenda, n: ativos.filter(eSemVenda).length },
+      // só aparece quando existe: sem preço o produto não vai para o robô nem para o cardápio
+      ...(semPreco > 0 || filtroV2 === "sem_preco" ? [{ key: "sem_preco", rotulo: "Sem preço", teste: eSemPreco, n: semPreco }] : []),
     ];
-  }, [uiV2, items, infoV2]);
+  }, [uiV2, items, infoV2, filtroV2]);
   const gruposV2 = useMemo(() => {
     if (!uiV2) return [];
     const filtro = filtrosV2.find((f) => f.key === filtroV2) || filtrosV2[0];
-    const termo = searchTerm.trim().toLowerCase();
     const lista = items.filter((item) =>
       item.active !== false &&
-      (!termo || item.product_name?.toLowerCase().includes(termo)) &&
+      casaBusca(item.product_name, searchTerm) &&
       (!filtro || filtro.teste(item))
     );
     return groupItemsByType(lista);
@@ -392,10 +401,7 @@ export default function TabEstoque({
   const countableItems = useMemo(() => items.filter((item) => {
     if (item.active === false) return false;
     const itemCategory = categoriaDe(item);
-    const matchesSearch =
-      !searchTerm ||
-      item.product_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      itemCategory?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = casaBusca([item.product_name, itemCategory], searchTerm);
     const matchesCategory = filterCategory === "all" || itemCategory === filterCategory;
     return matchesSearch && matchesCategory;
   }), [items, searchTerm, filterCategory]);
@@ -511,7 +517,7 @@ export default function TabEstoque({
     if (!term || term.length < 2 || editingItem) return [];
     return standardCatalog.filter(
       (p) =>
-        p.product_name.toLowerCase().includes(term) &&
+        casaBusca(p.product_name, term) &&
         !existingNames.has(p.product_name.toLowerCase())
     );
   }, [formData.product_name, standardCatalog, existingNames, editingItem]);
@@ -1248,6 +1254,8 @@ export default function TabEstoque({
     (i) => i.sale_price === null || i.sale_price === undefined || i.sale_price === 0
   ).length;
 
+  const semPrecoV2 = filtrosV2.find((f) => f.key === "sem_preco")?.n || 0;
+
   const totalProducts = filteredItems.length;
 
   const faturamentoPotencial = useMemo(() =>
@@ -1267,9 +1275,22 @@ export default function TabEstoque({
             sugestaoStatus={pedidosUnidade.status}
             onTentarDeNovo={pedidosUnidade.tentarDeNovo}
             onContar={handleEnterCountMode}
+            onVerLista={() => verLista()}
           />
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <label className="relative flex-1 md:max-w-sm">
+          {/* Celular: os dois botões e, embaixo, a busca que acompanha a rolagem. Computador: tudo numa linha. */}
+          <div className="contents lg:flex lg:items-center lg:gap-2">
+            <div className="mt-3 flex gap-2 lg:order-2 lg:mt-0 lg:ml-auto">
+              <button type="button" onClick={handleEnterCountMode} className={`${BTN_SECUNDARIO} min-h-11 flex-1 whitespace-nowrap lg:flex-none`}>
+                <MaterialIcon icon="checklist" size={18} aria-hidden="true" />
+                Contar estoque
+              </button>
+              <button type="button" onClick={handleOpenAddDialog} className={`${BTN_PRIMARIO} min-h-11 flex-1 whitespace-nowrap lg:flex-none`}>
+                <MaterialIcon icon="add" size={18} aria-hidden="true" />
+                Adicionar
+              </button>
+            </div>
+            <div ref={topoListaRef} className="sticky top-16 z-10 -mx-4 mt-1 flex scroll-mt-16 gap-2 bg-surface px-4 py-2 sm:-mx-6 sm:px-6 lg:static lg:order-1 lg:mx-0 lg:mt-0 lg:flex-1 lg:p-0">
+            <label className="relative min-w-0 flex-1 lg:max-w-sm">
               <span className="sr-only">Buscar produto</span>
               <MaterialIcon icon="search" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden="true" />
               <input
@@ -1280,18 +1301,9 @@ export default function TabEstoque({
                 className="h-11 w-full rounded-xl border border-surface-line bg-white pl-10 pr-3 text-sm text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </label>
-            <div className="flex gap-2 md:ml-auto">
-              <button type="button" onClick={handleEnterCountMode} className={`${BTN_SECUNDARIO} min-h-11 flex-1 whitespace-nowrap md:flex-none`}>
-                <MaterialIcon icon="checklist" size={18} aria-hidden="true" />
-                Contar estoque
-              </button>
-              <button type="button" onClick={handleExportCSV} className={`${BTN_SECUNDARIO} min-h-11 min-w-11 px-3`} title="Baixar planilha do estoque (Excel)">
-                <MaterialIcon icon="upload" size={18} aria-hidden="true" />
+              <button type="button" onClick={handleExportCSV} className={`${BTN_SECUNDARIO} min-h-11 min-w-11 shrink-0 px-3`} title="Baixar planilha do estoque (Excel)">
+                <MaterialIcon icon="download" size={18} aria-hidden="true" />
                 <span className="sr-only sm:not-sr-only">Excel</span>
-              </button>
-              <button type="button" onClick={handleOpenAddDialog} className={`${BTN_PRIMARIO} min-h-11`}>
-                <MaterialIcon icon="add" size={18} aria-hidden="true" />
-                Adicionar
               </button>
             </div>
           </div>
@@ -1390,175 +1402,133 @@ export default function TabEstoque({
         </div>
       )}
 
-      {/* Modo "Contar estoque" */}
+      {/* Modo "Contar estoque": uma linha por produto (24/12/2026; antes era um cartão alto por produto) */}
       {countMode && (
-        <div className="space-y-4">
-          <div className="sticky top-0 z-10 -mx-1 px-3 py-3 bg-white/95 backdrop-blur border border-ink-4/20 rounded-2xl shadow-sm flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="font-bold text-ink font-plus-jakarta flex items-center gap-2">
-                <MaterialIcon icon="checklist" size={18} className="text-brand" />
-                Contar estoque
-              </h3>
-              <p className="text-xs text-ink-2">
-                {countDiff.length === 0
-                  ? "Toque em − ou + para contar cada produto."
-                  : `${countDiff.length} produto${countDiff.length > 1 ? "s" : ""} alterado${countDiff.length > 1 ? "s" : ""}.`}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-11 rounded-xl border-ink-4 text-ink-2"
-                onClick={handleCancelCount}
-                disabled={isSavingCount}
-              >
+        <div className="space-y-3">
+          <div className="sticky top-16 z-10 -mx-4 border-b border-surface-line bg-white px-4 py-3 sm:mx-0 sm:rounded-2xl sm:border sm:px-5">
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <h2 className={H3_CARTAO}>Contar estoque</h2>
+                <p className="text-xs text-ink-2" role="status">
+                  {countDiff.length === 0
+                    ? "Nada mudou ainda."
+                    : `${countDiff.length} produto${countDiff.length > 1 ? "s" : ""} alterado${countDiff.length > 1 ? "s" : ""}.`}
+                </p>
+              </div>
+              <button type="button" onClick={handleCancelCount} disabled={isSavingCount} className={`${BTN_SECUNDARIO} min-h-11 shrink-0`}>
                 Cancelar
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                className="h-11 rounded-xl bg-brand hover:bg-brand-dark text-white font-bold gap-2"
-                onClick={handleSaveCount}
-                disabled={isSavingCount || countDiff.length === 0}
-              >
-                {isSavingCount ? (
-                  <>
-                    <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
-                    Salvando...
-                  </>
-                ) : (
-                  <>Salvar{countDiff.length > 0 ? ` (${countDiff.length})` : ""}</>
-                )}
-              </Button>
+              </button>
+              <button type="button" onClick={handleSaveCount} disabled={isSavingCount || countDiff.length === 0} className={`${BTN_PRIMARIO} min-h-11 shrink-0`}>
+                {isSavingCount ? "Salvando..." : `Salvar${countDiff.length > 0 ? ` (${countDiff.length})` : ""}`}
+              </button>
             </div>
+            <label className="relative mt-2 block">
+              <span className="sr-only">Buscar produto para contar</span>
+              <MaterialIcon icon="search" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar produto"
+                className="h-11 w-full rounded-xl border border-surface-line bg-white pl-10 pr-3 text-base text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
+              />
+            </label>
           </div>
+          <p className="text-sm text-ink-2">Use − e + ou toque no número para digitar. No nome do produto: editar, ocultar ou excluir.</p>
 
           {countGroups.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-              <MaterialIcon icon="package_2" size={64} className="text-ink-4 mb-4" />
-              <p className="text-sm text-ink-2">Nenhum produto para contar com esse filtro.</p>
-            </div>
+            <EmptyState
+              cartao
+              icone="search_off"
+              titulo="Nenhum produto com essa busca"
+              texto="Limpe a busca para ver todos."
+              acao={{ rotulo: "Ver todos", onClick: () => { setSearchTerm(""); setFilterCategory("all"); } }}
+            />
           ) : (
-            countGroups.map((group) => (
-              <div key={group.label} className="space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-widest text-brand font-plus-jakarta px-1">
-                  {group.label}
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {group.items.map((item) => {
-                    const touched = item.id in countBase;
-                    const before = touched ? Number(countBase[item.id]) : Number(item.quantity) || 0;
-                    const value = touched ? counts[item.id] ?? before : Number(item.quantity) || 0;
-                    const changed = touched && value !== before;
-                    const conflict = countConflicts[item.id];
-                    return (
-                      <Card
-                        key={item.id}
-                        className={`rounded-2xl border ${
-                          conflict
-                            ? "border-brand/50 bg-brand/5"
-                            : changed
-                              ? "border-brand-gold/40 bg-brand-gold/5"
-                              : "border-ink-shadow/5 bg-white"
-                        }`}
-                      >
-                        <CardContent className="p-3 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="font-medium text-ink leading-snug">{item.product_name}</p>
-                              <p className="text-xs text-ink-2">
-                                {getUnitLabel(item.unit)}
-                                {changed && (
-                                  <span className="text-brand-gold-ink font-semibold"> · era {before}</span>
-                                )}
-                              </p>
-                              {conflict && (
-                                <p className="text-xs text-brand font-semibold flex items-center gap-1 mt-0.5">
-                                  <MaterialIcon icon="warning" size={13} />
-                                  Mudou enquanto você contava (agora {conflict.currentQuantity}). Confira e salve de novo.
-                                </p>
-                              )}
-                            </div>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-11 w-11 shrink-0 -mr-2 -mt-1 text-ink-2"
-                              onClick={() => handleOpenItemMenu(item)}
-                              disabled={isSavingCount}
-                              aria-label={`Mais opções de ${item.product_name}`}
-                            >
-                              <MaterialIcon icon="more_horiz" size={20} />
-                            </Button>
-                          </div>
-
-                          <div className="flex items-center justify-center gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              className="h-11 w-11 shrink-0 rounded-xl border-ink-4 text-ink"
-                              onClick={() => handleCountStep(item.id, -1)}
-                              disabled={isSavingCount}
-                              aria-label={`Diminuir ${item.product_name}`}
-                            >
-                              <MaterialIcon icon="remove" size={20} />
-                            </Button>
-
-                            {editingCountId === item.id ? (
-                              <Input
-                                ref={countEditRef}
-                                type="number"
-                                inputMode="numeric"
-                                min="0"
-                                step="1"
-                                value={countEditValue}
-                                onChange={(e) => setCountEditValue(e.target.value)}
-                                onBlur={() => handleCountInputBlur(item.id)}
-                                onKeyDown={handleCountInputKeyDown}
-                                disabled={isSavingCount}
-                                className="flex-1 h-11 min-w-0 text-center font-bold bg-surface-line border-none rounded-xl focus-visible:ring-2 focus-visible:ring-brand/20 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
-                              />
-                            ) : (
-                              <button
-                                type="button"
-                                className="flex-1 h-11 min-w-0 rounded-xl bg-surface-line font-bold text-ink text-center text-lg disabled:opacity-60"
-                                onClick={() => handleOpenCountInput(item)}
-                                disabled={isSavingCount}
-                                aria-label={`Quantidade de ${item.product_name}, toque para digitar`}
-                              >
-                                {value}
-                              </button>
+            <div className={LISTA}>
+              {countGroups.map((group) => (
+                <div key={group.label}>
+                  <p className="border-t border-surface-line bg-surface-2 px-4 py-2 text-sm font-bold text-ink-2 md:px-5">{group.label}</p>
+                  <div className="md:grid md:grid-cols-2">
+                    {group.items.map((item) => {
+                      const touched = item.id in countBase;
+                      const before = touched ? Number(countBase[item.id]) : Number(item.quantity) || 0;
+                      const value = touched ? counts[item.id] ?? before : Number(item.quantity) || 0;
+                      const changed = touched && value !== before;
+                      const conflict = countConflicts[item.id];
+                      const BTN_PASSO = "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-surface-line bg-white text-ink touch-manipulation active:bg-surface-2 disabled:opacity-40 md:hover:bg-surface";
+                      return (
+                        <div
+                          key={item.id}
+                          className={`flex flex-wrap items-center gap-x-1.5 border-t border-surface-line py-1.5 pl-4 pr-3 md:pl-5 ${conflict ? "bg-brand-soft" : changed ? "bg-brand-gold-soft" : "bg-white"}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleOpenItemMenu(item)}
+                            disabled={isSavingCount}
+                            aria-label={`${item.product_name}: editar, ocultar ou excluir`}
+                            className="min-h-11 min-w-0 flex-1 pr-1 text-left touch-manipulation"
+                          >
+                            <span className="block text-pretty text-sm font-semibold leading-snug text-ink">{nomeProduto(item.product_name)}</span>
+                            {(changed || (item.unit && item.unit !== "un")) && (
+                              <span className="block text-xs text-ink-2">
+                                {item.unit && item.unit !== "un" ? getUnitLabel(item.unit) : ""}
+                                {changed && <span className="font-semibold text-brand-gold-ink">{item.unit && item.unit !== "un" ? " · " : ""}era {before}</span>}
+                              </span>
                             )}
-
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              className="h-11 w-11 shrink-0 rounded-xl border-ink-4 text-ink"
-                              onClick={() => handleCountStep(item.id, 1)}
+                          </button>
+                          <button type="button" className={BTN_PASSO} onClick={() => handleCountStep(item.id, -1)} disabled={isSavingCount} aria-label={`Diminuir ${item.product_name}`}>
+                            <MaterialIcon icon="remove" size={20} aria-hidden="true" />
+                          </button>
+                          {editingCountId === item.id ? (
+                            <input
+                              ref={countEditRef}
+                              type="number"
+                              inputMode="numeric"
+                              min="0"
+                              step="1"
+                              value={countEditValue}
+                              onChange={(e) => setCountEditValue(e.target.value)}
+                              onBlur={() => handleCountInputBlur(item.id)}
+                              onKeyDown={handleCountInputKeyDown}
                               disabled={isSavingCount}
-                              aria-label={`Aumentar ${item.product_name}`}
+                              aria-label={`Quantidade de ${item.product_name}`}
+                              className="h-11 w-14 shrink-0 rounded-xl border border-brand bg-white text-center text-lg font-bold tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              className="h-11 w-14 shrink-0 rounded-xl bg-surface-2 text-center text-lg font-bold tabular-nums text-ink touch-manipulation disabled:opacity-60"
+                              onClick={() => handleOpenCountInput(item)}
+                              disabled={isSavingCount}
+                              aria-label={`Quantidade de ${item.product_name}: ${value}. Toque para digitar`}
                             >
-                              <MaterialIcon icon="add" size={20} />
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
+                              {value}
+                            </button>
+                          )}
+                          <button type="button" className={BTN_PASSO} onClick={() => handleCountStep(item.id, 1)} disabled={isSavingCount} aria-label={`Aumentar ${item.product_name}`}>
+                            <MaterialIcon icon="add" size={20} aria-hidden="true" />
+                          </button>
+                          {conflict && (
+                            <p className="flex w-full items-start gap-1 pb-1 text-xs font-semibold text-brand-dark">
+                              <MaterialIcon icon="warning" size={14} className="mt-px shrink-0" aria-hidden="true" />
+                              Mudou enquanto você contava (agora {conflict.currentQuantity}). Confira e salve de novo.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {/* S25: filtro por situação (chips) */}
       {uiV2 && !countMode && (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Filtrar produtos">
+        <div className="-mx-4 !mt-1 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:px-1 md:!mt-4" role="group" aria-label="Filtrar produtos">
           {filtrosV2.map((f) => (
             <button
               key={f.key}
@@ -1605,12 +1575,20 @@ export default function TabEstoque({
       />}
 
       {/* Missing sale_price banner */}
-      {!countMode && missingPriceCount > 0 && (
+      {uiV2 && !countMode && filtroV2 !== "sem_preco" && semPrecoV2 > 0 && (
+        <button type="button" onClick={() => verLista("sem_preco")} className="flex min-h-11 w-full items-center gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-4 py-2.5 text-left text-sm text-ink touch-manipulation active:brightness-95">
+          <MaterialIcon icon="warning" size={20} className="shrink-0 text-warn-ink" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <b>{semPrecoV2 === 1 ? "1 produto sem preço" : `${semPrecoV2} produtos sem preço`}:</b> o robô e o cardápio não oferecem.
+          </span>
+          <span className="flex shrink-0 items-center font-semibold text-brand-dark">Ver<MaterialIcon icon="chevron_right" size={20} aria-hidden="true" /></span>
+        </button>
+      )}
+      {!uiV2 && !countMode && missingPriceCount > 0 && (
         <div className="flex items-center gap-3 p-3 bg-brand-gold/10 border border-brand-gold/30 rounded-xl">
           <MaterialIcon icon="warning" size={20} className="text-brand-gold-ink shrink-0" />
           <p className="text-sm text-brand-gold-ink flex-1">
-            <strong>{missingPriceCount} de {items.length}</strong> produtos sem preco de venda definido.
-            {" "}{uiV2 ? "Toque no produto e em Editar produto para pôr o preço." : "Clique no valor para editar."}
+            <strong>{missingPriceCount} de {items.length}</strong> produtos sem preço de venda definido. Clique no valor para editar.
           </p>
         </div>
       )}

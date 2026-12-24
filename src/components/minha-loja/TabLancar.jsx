@@ -1312,7 +1312,7 @@ export default function TabLancar({
     <div className="space-y-4">
       {/* Barra da lista. No celular: período, busca + baixar, recebimento (a Nova Venda fica ao lado do
           título e no "+" da barra de baixo). No computador: Nova Venda, período e busca na mesma linha. */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <Button
           onClick={handleNewSale}
           className="hidden shrink-0 gap-1.5 rounded-xl bg-brand px-4 font-semibold text-white hover:bg-brand-dark md:inline-flex md:h-11"
@@ -1375,7 +1375,7 @@ export default function TabLancar({
                 aria-pressed={isActive}
                 aria-label={pf.label}
                 onClick={() => setPeriod(pf.value)}
-                className={`flex-1 whitespace-nowrap rounded-[9px] px-1 text-xs font-medium transition-colors md:flex-none md:px-3 md:text-sm ${tom}`}
+                className={`flex-1 whitespace-nowrap rounded-[9px] px-1 text-xs font-medium transition-colors sm:text-sm lg:flex-none lg:px-3 ${tom}`}
               >
                 {pf.curto ? <><span className="md:hidden">{pf.curto}</span><span className="hidden md:inline">{pf.label}</span></> : pf.label}
               </button>

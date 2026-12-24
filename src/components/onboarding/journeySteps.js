@@ -96,7 +96,7 @@ export const JOURNEY_STEPS = [
         resumo: "Já vem preenchido com o pedido modelo da Maxi. Mude o que quiser.",
         texto:
           "A tela já vem preenchida com o pedido modelo da Maxi: variedade de sabores para o primeiro mês. " +
-          "Mude o que quiser, toque em Enviar pedido, confira e toque em Confirmar e enviar.\n\n" +
+          "Mude o que quiser, toque em Conferir pedido e depois em Confirmar e enviar.\n\n" +
           "Os pedidos da semana fecham no domingo às 21h e chegam em até 10 dias depois do fechamento. " +
           "Você paga por Pix quando o pedido chegar, depois de conferir.\n\n" +
           "Enquanto o pedido não chega, você arruma o robô vendedor e o seu espaço (próximos passos).",

@@ -5,6 +5,7 @@
 //   a paginação de 50 em 50 (S12.5, pendência da S8.2) só corta o que se desenha.
 // - rotuloRecebimento: "Recebido em dd/mm" pelo confirmed_at em Brasília (S12.1).
 
+import { casaBusca } from "./busca.js";
 import { getSaleNetValue } from "./financialCalcs.js";
 import { resolveReceiptAddress } from "./receiptUtils.js";
 
@@ -56,7 +57,6 @@ export function filtrarVendas(sales, f) {
     period, monthStart, monthEnd, todayStr, weekStart,
     searchTerm = "", confirmationFilter = "all", contactsMap = {},
   } = f;
-  const lower = searchTerm.toLowerCase();
   const termDigits = searchTerm.replace(/[^0-9]/g, "");
   return sales
     .filter((s) => {
@@ -67,12 +67,10 @@ export function filtrarVendas(sales, f) {
 
       if (searchTerm) {
         const contact = s.contact_id ? contactsMap[s.contact_id] : null;
-        const contactName = (contact?.nome || "").toLowerCase();
-        const customerName = (s.customer_name || "").toLowerCase();
         // Telefone: compara so digitos, para casar "11 99999-1234", "(11)99999", "999991234"
         const phoneDigits = (contact?.telefone || "").replace(/[^0-9]/g, "");
         const phoneHit = termDigits.length >= 3 && phoneDigits.includes(termDigits);
-        if (!contactName.includes(lower) && !customerName.includes(lower) && !phoneHit) return false;
+        if (!casaBusca(contact?.nome, searchTerm) && !casaBusca(s.customer_name, searchTerm) && !phoneHit) return false;
       }
 
       if (confirmationFilter === "pending" && s.payment_confirmed) return false;

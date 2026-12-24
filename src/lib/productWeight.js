@@ -19,7 +19,7 @@ export function parseWeightKg(productName) {
 // Formata kg pra UI: "58,8 kg". null/0/NaN -> "—".
 export function formatWeightKg(kg) {
   if (kg == null || isNaN(kg) || kg === 0) return "—";
-  return `${kg.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
+  return `${kg.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0kg`;
 }
 
 // Resolve o peso unitário de um item: override persistido > parser do nome > null.

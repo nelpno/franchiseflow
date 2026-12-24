@@ -836,7 +836,8 @@ export default function Layout({ children, currentPageName }) {
           {/* Page content */}
           {/* pb-20 cobre a altura do menu de baixo (h-16); a area segura do iPhone
               (home indicator) soma por cima, senao o fim da tela fica atras do menu. */}
-          <div className={`flex-1 min-h-0 overflow-auto ${
+          {/* Franqueada: quem rola é a página. Com overflow-auto aqui, nada com "sticky" grudava no topo (24/12/2026). */}
+          <div className={`flex-1 min-h-0 ${isAdmin || isCS ? "overflow-auto" : "overflow-x-clip"} ${
             (isAdmin || isCS) && isHomePath ? "" : topoBaixo ? "md:pt-16" : "md:pt-20"
           } pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0`}>
             <VoltarTrilhaBar />

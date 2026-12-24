@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { casaPessoa } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import DailyActionsList from "@/components/clientes/DailyActionsList";
@@ -255,12 +256,7 @@ export default function MyContacts() {
 
     // Filter by search term
     if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase().trim();
-      result = result.filter(
-        (c) =>
-          c.nome?.toLowerCase().includes(term) ||
-          c.telefone?.includes(term)
-      );
+      result = result.filter((c) => casaPessoa(c, searchTerm));
     }
 
     // Filter by source

@@ -81,3 +81,8 @@ export function formatPct(value, { sinal = false, casas = 1 } = {}) {
   if (n < 0) return `−${corpo}%`;
   return `${sinal ? "+" : ""}${corpo}%`;
 }
+
+/** Nome do produto para a tela: o peso não fica sozinho na linha de baixo ("Rondelli Presunto e / Queijo - 700g"). */
+export function nomeProduto(nome) {
+  return String(nome ?? "").replace(/\s+-\s+(?=\d+([.,]\d+)?\s?k?g\b)/i, "\u00a0-\u00a0");
+}

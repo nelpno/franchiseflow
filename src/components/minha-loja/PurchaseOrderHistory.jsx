@@ -1,27 +1,45 @@
 import React, { useState, useEffect, useRef } from "react";
 import { PurchaseOrder, getProductWeightMap } from "@/entities/all";
 import { supabase } from "@/api/supabaseClient";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import MaterialIcon from "@/components/ui/MaterialIcon";
-import { formatBRL } from "@/lib/formatters";
+import { formatBRL, nomeProduto } from "@/lib/formatters";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { formatDateOnly } from "@/lib/dateOnly";
 import { emUnidadesDePedido, qtdTexto, precoDaUnidade } from "@/lib/caixaFechada";
 
 import { registrarEvento } from "@/lib/telemetria";
+import { BTN_PRIMARIO, BTN_SECUNDARIO, H3_CARTAO, LINK_ACAO, LISTA } from "@/components/shared/adminUi";
+
 const STATUS_CONFIG = {
-  pendente: { color: "bg-[#d97706]/10 text-[#d97706]", icon: "schedule", label: "Pendente" },
-  confirmado: { color: "bg-[#2563eb]/10 text-[#2563eb]", icon: "check_circle", label: "Confirmado" },
-  em_rota: { color: "bg-[#ea580c]/10 text-[#ea580c]", icon: "local_shipping", label: "Em Rota" },
-  entregue: { color: "bg-ok/10 text-ok-ink", icon: "inventory", label: "Entregue" },
-  cancelado: { color: "bg-[#6b7280]/10 text-[#6b7280]", icon: "cancel", label: "Cancelado" },
+  pendente: { color: "bg-warn-soft text-warn-ink", label: "Pendente" },
+  confirmado: { color: "bg-brand-gold-soft text-brand-gold-ink", label: "Confirmado" },
+  em_rota: { color: "bg-brand-gold-soft text-brand-gold-ink", label: "Em rota" },
+  entregue: { color: "bg-ok-soft text-ok-ink", label: "Entregue" },
+  cancelado: { color: "bg-surface-2 text-ink-2", label: "Cancelado" },
 };
+
+// "21/12" neste ano, "21/12/2025" nos outros.
+const dia = (v) => {
+  const d = new Date(v);
+  return format(d, d.getFullYear() === new Date().getFullYear() ? "dd/MM" : "dd/MM/yyyy");
+};
+
+/** 2ª linha do pedido: quando chegou (e em quantos dias) ou a previsão, e o frete. */
+function linhaEntrega(order) {
+  const partes = [];
+  if (order.delivered_at) {
+    const n = order.ordered_at ? Math.round((new Date(order.delivered_at) - new Date(order.ordered_at)) / 86400000) : null;
+    partes.push(`Chegou em ${dia(order.delivered_at)}${n > 0 ? `, em ${n} ${n === 1 ? "dia" : "dias"}` : ""}`);
+  } else if (order.estimated_delivery && order.status !== "cancelado") {
+    partes.push(`Previsão: ${formatDateOnly(order.estimated_delivery, "dd/MM")}`);
+  }
+  if (parseFloat(order.freight_cost) > 0) partes.push(`frete\u00a0${formatBRL(order.freight_cost)}`);
+  const linha = partes.join(" · ");
+  return linha.charAt(0).toUpperCase() + linha.slice(1);
+}
 
 export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChanged, uiV2 = false, franchiseName = null }) {
   const [orders, setOrders] = useState([]);
@@ -131,17 +149,6 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
     }
   };
 
-  const getStatusBadge = (order) => {
-    const status = order.status;
-    const config = STATUS_CONFIG[status] || STATUS_CONFIG.pendente;
-    return (
-      <Badge className={`${config.color} rounded-full px-2 py-0.5 text-[10px] font-bold gap-1`}>
-        <MaterialIcon icon={config.icon} size={12} />
-        {config.label}
-      </Badge>
-    );
-  };
-
   if (loading) {
     return (
       <div className="space-y-3">
@@ -161,243 +168,132 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
           Nenhum pedido realizado ainda.
         </h4>
         <p className="text-xs text-ink-2">
-          {uiV2
-            ? "Faça seu primeiro pedido tocando em \"Novo pedido\" acima."
-            : "Faça seu primeiro pedido clicando em \"Novo Pedido\" acima."}
+          Faça seu primeiro pedido tocando em &quot;Novo pedido&quot; acima.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <h3 className="text-sm font-bold text-ink font-plus-jakarta flex items-center gap-2">
-        <MaterialIcon icon="history" size={18} className="text-brand" />
-        Histórico de Pedidos
-      </h3>
+    <section aria-labelledby="titulo-historico" className={LISTA}>
+      <h2 id="titulo-historico" className={`${H3_CARTAO} px-4 pb-3 pt-4 sm:px-5`}>Histórico de pedidos</h2>
+      <ul className="divide-y divide-surface-line border-t border-surface-line">
+        {orders.map((order) => {
+          const isExpanded = expandedOrderId === order.id;
+          const items = orderItems[order.id] || [];
+          const volumes = items.reduce((sum, i) => sum + emUnidadesDePedido(i.product_name, parseInt(i.quantity) || 0), 0);
+          const status = STATUS_CONFIG[order.status] || STATUS_CONFIG.pendente;
+          const entrega = linhaEntrega(order);
 
-      {orders.map((order) => {
-        const isExpanded = expandedOrderId === order.id;
-        const items = orderItems[order.id] || [];
-
-        return (
-          <Card
-            key={order.id}
-            className="rounded-2xl shadow-sm border border-ink-shadow/5 bg-white overflow-hidden"
-          >
-            <CardContent className="p-0">
-              {/* Order header - clickable */}
+          return (
+            <li key={order.id}>
               <button
                 type="button"
+                aria-expanded={isExpanded}
                 onClick={() => toggleExpand(order.id)}
-                className="w-full p-4 flex items-center justify-between text-left hover:bg-surface transition-colors"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left touch-manipulation transition-colors active:bg-surface md:hover:bg-surface sm:px-5"
               >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-ink">
-                      {order.ordered_at
-                        ? format(new Date(order.ordered_at), "dd/MM/yyyy 'às' HH:mm", {
-                            locale: ptBR,
-                          })
-                        : "—"}
-                    </span>
-                    {getStatusBadge(order)}
-                  </div>
-
-                  <div className="flex items-center gap-3 mt-1 flex-wrap">
-                    <span className="text-lg font-bold text-ink font-plus-jakarta">
-                      {formatBRL(order.total_amount)}
-                    </span>
-                    {items.length > 0 && (
-                      <span className="text-xs text-ink-2">
-                        {items.length} {items.length === 1 ? "produto" : "produtos"} · {items.reduce((sum, i) => sum + emUnidadesDePedido(i.product_name, parseInt(i.quantity) || 0), 0)} vol.
-                      </span>
-                    )}
-
-                    {order.estimated_delivery && (
-                      <span className="text-xs text-ink-2 flex items-center gap-1">
-                        <MaterialIcon icon="calendar_today" size={12} />
-                        Previsão: {formatDateOnly(order.estimated_delivery)}
-                      </span>
-                    )}
-
-                    {order.freight_cost != null && parseFloat(order.freight_cost) > 0 && (
-                      <span className="text-xs text-ink-2 flex items-center gap-1">
-                        <MaterialIcon icon="local_shipping" size={12} />
-                        Frete: {formatBRL(order.freight_cost)}
-                      </span>
-                    )}
-
-                    {order.delivered_at && (
-                      <span className="text-xs text-ok-ink flex items-center gap-1">
-                        <MaterialIcon icon="check_circle" size={12} />
-                        Entregue {format(new Date(order.delivered_at), "dd/MM", { locale: ptBR })}
-                        {order.ordered_at && (() => {
-                          const diffMs = new Date(order.delivered_at) - new Date(order.ordered_at);
-                          const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-                          const diffHours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                          return ` (${diffDays > 0 ? `${diffDays}d ${diffHours}h` : `${diffHours}h`})`;
-                        })()}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <MaterialIcon
-                  icon={isExpanded ? "expand_less" : "expand_more"}
-                  size={20}
-                  className="text-ink-2 ml-2 flex-shrink-0"
-                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="font-plus-jakarta text-lg font-extrabold tabular-nums text-ink">{formatBRL(order.total_amount)}</span>
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${status.color}`}>{status.label}</span>
+                  </span>
+                  <span className="mt-0.5 block text-sm text-ink-2 md:inline">
+                    {order.ordered_at ? `Pedido em ${dia(order.ordered_at)}` : "Pedido"}
+                    {items.length > 0 && ` · ${items.length} ${items.length === 1 ? "produto" : "produtos"}, ${volumes} ${volumes === 1 ? "volume" : "volumes"}`}
+                  </span>
+                  {entrega && <span className="block text-sm text-ink-2 md:inline md:before:content-['_·_']">{entrega}</span>}
+                </span>
+                <MaterialIcon icon={isExpanded ? "expand_less" : "expand_more"} size={22} className="shrink-0 text-ink-3" aria-hidden="true" />
               </button>
 
-              {/* Expanded items */}
               {isExpanded && (
-                <div className="border-t border-ink-4/20 px-4 pb-4">
+                <div className="space-y-4 border-t border-surface-line bg-surface px-4 py-3 sm:px-5">
                   {items.length === 0 ? (
-                    <p className="text-xs text-ink-2 py-3">Nenhum item encontrado.</p>
+                    <p className="text-sm text-ink-2">Nenhum item encontrado.</p>
                   ) : (
-                    <div className="space-y-2 pt-3">
+                    <ul className="divide-y divide-surface-line">
                       {items.map((item) => {
                         const qtdValor = parseFloat(item.quantity) || 0;
                         return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between text-sm py-1"
-                        >
-                          <div className="flex-1 min-w-0">
-                            <span className="text-ink">{item.product_name}</span>
-                          </div>
-                          <div className="flex items-center gap-4 ml-2">
-                            <span className="text-ink-2">
-                              {qtdTexto(item.product_name, qtdValor)} x {formatBRL(precoDaUnidade(item.product_name, item.unit_price))}
+                          <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                            <span className="min-w-0">
+                              <span className="block text-pretty text-ink">{nomeProduto(item.product_name)}</span>
+                              <span className="block text-xs tabular-nums text-ink-2">
+                                {qtdTexto(item.product_name, qtdValor)} x {formatBRL(precoDaUnidade(item.product_name, item.unit_price))}
+                              </span>
                             </span>
-                            <span className="font-medium text-ink min-w-[80px] text-right">
+                            <span className="shrink-0 font-semibold tabular-nums text-ink">
                               {formatBRL(qtdValor * (parseFloat(item.unit_price) || 0))}
                             </span>
-                          </div>
-                        </div>
+                          </li>
                         );
                       })}
+                    </ul>
+                  )}
 
-                      {uiV2 && order.status !== "cancelado" && (
-                        <div className="pt-3 mt-2 border-t border-ink-4/20">
-                          {printMenuId === order.id ? (
-                            <div className="rounded-xl bg-surface p-3 space-y-2">
-                              <p className="text-xs text-ink-2">
-                                Imprimir para conferir a chegada. Escolha a versão:
-                              </p>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  onClick={() => handlePrint(order, items, false)}
-                                  disabled={!!printingId}
-                                  className="h-auto min-h-[44px] justify-start text-left rounded-xl border-ink-4 py-2"
-                                >
-                                  <span className="flex flex-col items-start">
-                                    <span className="text-sm font-bold text-ink">Só quantidades</span>
-                                    <span className="text-xs text-ink-2 font-normal">sem valores, para quem recebe conferir</span>
-                                  </span>
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  onClick={() => handlePrint(order, items, true)}
-                                  disabled={!!printingId}
-                                  className="h-auto min-h-[44px] justify-start text-left rounded-xl border-ink-4 py-2"
-                                >
-                                  <span className="flex flex-col items-start">
-                                    <span className="text-sm font-bold text-ink">Com valores</span>
-                                    <span className="text-xs text-ink-2 font-normal">preços e total, para o seu controle</span>
-                                  </span>
-                                </Button>
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setPrintMenuId(null)}
-                                disabled={!!printingId}
-                                className="h-9 text-xs text-ink-2"
-                              >
-                                Fechar
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
+                  {order.notes && (
+                    <p className="text-sm text-ink-2">
+                      <b className="font-semibold text-ink">Observação:</b> {order.notes}
+                    </p>
+                  )}
+
+                  {uiV2 && items.length > 0 && order.status !== "cancelado" && (
+                    printMenuId === order.id ? (
+                      <div className="space-y-2">
+                        <p className="text-sm text-ink-2">Imprimir para conferir a chegada. Escolha a versão:</p>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {[
+                            { valores: false, titulo: "Só quantidades", apoio: "sem valores, para quem recebe conferir" },
+                            { valores: true, titulo: "Com valores", apoio: "preços e total, para o seu controle" },
+                          ].map((v) => (
+                            <button
+                              key={v.titulo}
                               type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={(e) => { e.stopPropagation(); setPrintMenuId(order.id); }}
-                              className="w-full min-h-[40px] text-xs text-ink border-ink-4 rounded-xl hover:bg-surface gap-1"
+                              onClick={() => handlePrint(order, items, v.valores)}
+                              disabled={!!printingId}
+                              className="flex min-h-14 flex-col items-start justify-center rounded-xl border border-surface-line bg-white px-4 py-2 text-left touch-manipulation active:bg-surface-2 disabled:opacity-50 md:hover:border-ink-4"
                             >
-                              <MaterialIcon icon={printingId === order.id ? "progress_activity" : "print"} size={14} className={printingId === order.id ? "animate-spin" : ""} />
-                              Imprimir pedido
-                            </Button>
-                          )}
+                              <span className="text-sm font-semibold text-ink">{v.titulo}</span>
+                              <span className="text-xs text-ink-2">{v.apoio}</span>
+                            </button>
+                          ))}
                         </div>
-                      )}
+                        <button type="button" onClick={() => setPrintMenuId(null)} disabled={!!printingId} className={LINK_ACAO}>Fechar</button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setPrintMenuId(order.id)} className={`${BTN_SECUNDARIO} min-h-11 w-full sm:w-auto`}>
+                        <MaterialIcon icon={printingId === order.id ? "progress_activity" : "print"} size={18} className={printingId === order.id ? "animate-spin" : ""} aria-hidden="true" />
+                        Imprimir pedido
+                      </button>
+                    )
+                  )}
 
-                      {order.notes && (
-                        <div className="pt-2 mt-2 border-t border-ink-4/20">
-                          <p className="text-xs text-ink-2">
-                            <span className="font-medium">Obs:</span> {order.notes}
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Cancelar pedido pendente */}
-                      {order.status === "pendente" && (
-                        <div className="pt-3 mt-2 border-t border-ink-4/20">
-                          {confirmCancelId === order.id ? (
-                            <div className="flex items-center justify-between gap-2 bg-surface rounded-xl p-3">
-                              <span className="text-xs text-ink-2">Cancelar este pedido?</span>
-                              <div className="flex gap-2">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={(e) => { e.stopPropagation(); setConfirmCancelId(null); }}
-                                  disabled={cancellingId === order.id}
-                                  className="h-7 text-xs border-ink-4 text-ink-2 rounded-lg"
-                                >
-                                  Não
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  onClick={(e) => { e.stopPropagation(); handleCancelOrder(order.id); }}
-                                  disabled={cancellingId === order.id}
-                                  className="h-7 text-xs bg-[#6b7280] hover:bg-[#4b5563] text-white rounded-lg gap-1"
-                                >
-                                  {cancellingId === order.id ? (
-                                    <MaterialIcon icon="progress_activity" size={12} className="animate-spin" />
-                                  ) : (
-                                    <MaterialIcon icon="cancel" size={12} />
-                                  )}
-                                  Sim, cancelar
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={(e) => { e.stopPropagation(); setConfirmCancelId(order.id); }}
-                              className="w-full h-8 text-xs text-[#6b7280] border-[#6b7280]/30 rounded-xl hover:bg-[#6b7280]/5 gap-1"
-                            >
-                              <MaterialIcon icon="cancel" size={14} />
-                              Cancelar Pedido
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                  {/* Cancelar pedido pendente */}
+                  {order.status === "pendente" && (
+                    confirmCancelId === order.id ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="w-full text-sm font-semibold text-ink sm:w-auto sm:flex-1">Cancelar este pedido?</span>
+                        <button type="button" onClick={() => setConfirmCancelId(null)} disabled={cancellingId === order.id} className={`${BTN_SECUNDARIO} min-h-11 flex-1 sm:flex-none`}>
+                          Não
+                        </button>
+                        <button type="button" onClick={() => handleCancelOrder(order.id)} disabled={cancellingId === order.id} className={`${BTN_PRIMARIO} min-h-11 flex-1 sm:flex-none`}>
+                          {cancellingId === order.id ? "Cancelando..." : "Sim, cancelar"}
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmCancelId(order.id)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-err hover:underline">
+                        <MaterialIcon icon="cancel" size={18} aria-hidden="true" />
+                        Cancelar pedido
+                      </button>
+                    )
                   )}
                 </div>
               )}
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
