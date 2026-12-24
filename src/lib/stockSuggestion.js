@@ -84,17 +84,46 @@ const num = (v) => {
 };
 const ms = (d) => (d instanceof Date ? d.getTime() : new Date(d).getTime());
 
+// Natal (23/12/2026): a venda de 14 a 31/12 é ~3x a de uma semana comum e não se repete em janeiro
+// (Vila Sônia: R$ 10,3 mil sugeridos em 23/12, contra R$ 5 mil sem o Natal). De 24/12 em diante, com
+// os pedidos já para janeiro, esses dias saem da conta: nem a venda nem os dias entram na média.
+// Até 23/12 nada muda, para não faltar massa no próprio Natal. Só o Natal: tirar o Dia das Mães ou
+// o dos Pais, ou cortar qualquer semana de pico, piorou o atendimento no teste com vendas reais.
+const NATAL_DE = "12-14T00:00:00-03:00";
+const NATAL_VALE_DESDE = "12-24T00:00:00-03:00";
+
+/** O último Natal já passado, em ms: [de, ate). `ate` = virada do ano em Brasília. */
+function natalForaDaConta(t0) {
+  let ano = new Date(t0 - 3 * 60 * 60 * 1000).getUTCFullYear();
+  if (t0 < ms(`${ano}-${NATAL_VALE_DESDE}`)) ano -= 1;
+  return { de: ms(`${ano}-${NATAL_DE}`), ate: ms(`${ano + 1}-01-01T00:00:00-03:00`) };
+}
+
+/** A média de hoje está deixando o Natal de fora? (24/12 até o Natal sair das 12 semanas, em março) */
+export function contaSemNatal(agora = new Date()) {
+  const t0 = ms(agora);
+  return natalForaDaConta(t0).ate > t0 - JANELA_LONGA_DIAS * DIA_MS;
+}
+
 /**
  * Venda média por DIA de cada produto: o maior entre as últimas 4 e as últimas 12 semanas
  * (semana fraca não zera o produto; produto que começou a vender agora não fica diluído).
+ * Os dias do Natal ficam de fora: as 4 semanas são os últimos 28 dias comuns, e as 12 dividem só
+ * pelos dias comuns. Produto que só vendeu no Natal não some: vale a venda dele em 12 semanas.
  * Usa sale_items.created_at (como o giro de sempre). @returns {Record<string, number>}
  */
 export function ritmoDeVendaMap(saleItems, agora = new Date()) {
   const t0 = ms(agora);
   const corteLongo = t0 - JANELA_LONGA_DIAS * DIA_MS;
-  const corteCurto = t0 - JANELA_CURTA_DIAS * DIA_MS;
+  const natal = natalForaDaConta(t0);
+  const diasNatal = Math.max(0, Math.min(natal.ate, t0) - Math.max(natal.de, corteLongo)) / DIA_MS;
+  const diasDepois = Math.max(0, t0 - natal.ate) / DIA_MS;
+  const corteCurto = diasDepois >= JANELA_CURTA_DIAS
+    ? t0 - JANELA_CURTA_DIAS * DIA_MS
+    : natal.de - (JANELA_CURTA_DIAS - diasDepois) * DIA_MS;
   const longo = {};
   const curto = {};
+  const noNatal = {};
   for (const si of saleItems || []) {
     const key = si?.inventory_item_id;
     if (!key || !si.created_at) continue;
@@ -102,12 +131,17 @@ export function ritmoDeVendaMap(saleItems, agora = new Date()) {
     if (!Number.isFinite(t) || t < corteLongo || t > t0 + DIA_MS) continue;
     const q = num(si.quantity);
     if (q <= 0) continue;
+    if (t >= natal.de && t < natal.ate) {
+      noNatal[key] = (noNatal[key] || 0) + q;
+      continue;
+    }
     longo[key] = (longo[key] || 0) + q;
     if (t >= corteCurto) curto[key] = (curto[key] || 0) + q;
   }
   const out = {};
+  for (const key of Object.keys(noNatal)) out[key] = noNatal[key] / JANELA_LONGA_DIAS;
   for (const key of Object.keys(longo)) {
-    out[key] = Math.max((curto[key] || 0) / JANELA_CURTA_DIAS, longo[key] / JANELA_LONGA_DIAS);
+    out[key] = Math.max((curto[key] || 0) / JANELA_CURTA_DIAS, longo[key] / (JANELA_LONGA_DIAS - diasNatal));
   }
   return out;
 }

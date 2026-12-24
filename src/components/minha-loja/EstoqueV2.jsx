@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { formatBRL, nomeProduto } from "@/lib/formatters";
-import { explicarSugestao, textoVenda } from "@/lib/stockSuggestion";
+import { contaSemNatal, explicarSugestao, textoVenda } from "@/lib/stockSuggestion";
 import {
   BTN_PRIMARIO,
   BTN_SECUNDARIO,
@@ -262,7 +262,7 @@ export function ItemEstoqueSheet({
               <div>
                 <p className={ROTULO}>Vende</p>
                 <p className="mt-1 text-sm text-ink">{s && s.porSemana > 0 ? `${textoVenda(s).replace("vende ", "")}` : "Sem venda nos últimos 3 meses"}</p>
-                {s && s.porSemana > 0 && <p className="text-xs text-ink-3">média das últimas semanas</p>}
+                {s && s.porSemana > 0 && <p className="text-xs text-ink-3">média das últimas semanas{contaSemNatal() ? ", sem o Natal" : ""}</p>}
               </div>
             </div>
 

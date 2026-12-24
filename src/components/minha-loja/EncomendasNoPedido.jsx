@@ -3,7 +3,6 @@
 // "Somar ao pedido", acrescenta as quantidades ao pedido. Quem soma e quem marca "pedida" é o
 // PurchaseOrderForm (somarEncomendas / envio); aqui só a escolha. Regras: lib/encomendas.js.
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useEncomendas } from "@/hooks/useEncomendas";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { formatDateOnly } from "@/lib/dateOnly";
