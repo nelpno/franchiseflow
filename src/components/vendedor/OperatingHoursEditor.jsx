@@ -1,161 +1,51 @@
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { ACRESCENTAR, Campo, DiasDaSemana, ENTRADA } from "@/components/vendedor/campos";
 import { WEEKDAYS } from "@/lib/franchiseUtils";
+import { rotuloDias } from "@/lib/configSave";
 
 /**
- * Editor de horários de funcionamento por faixa.
- * Permite definir horários diferentes para grupos de dias.
- *
- * Formato: [{ days: ["seg","ter","qua","qui","sex"], open: "09:00", close: "19:00" }]
+ * Horário de retirada por grupo de dias: [{ days: ["seg","ter","qua","qui","sex"], open: "09:00", close: "19:00" }].
+ * HORARIO_PADRAO é o que a tela mostra quando não há nada salvo: quem liga a chave grava esse valor junto, para o
+ * banco (e o robô) terem o mesmo horário que a pessoa está vendo (24/12/2026).
  */
+export const HORARIO_PADRAO = [{ days: ["seg", "ter", "qua", "qui", "sex"], open: "09:00", close: "19:00" }];
 
-const inputClass = "bg-surface-line border-none rounded-xl px-3 py-2 focus:ring-2 focus:ring-brand/20 text-sm outline-none w-24 text-center";
-
-export default function OperatingHoursEditor({ value = [], onChange }) {
-  const ranges = value.length > 0 ? value : [{ days: ["seg", "ter", "qua", "qui", "sex"], open: "09:00", close: "19:00" }];
-
-  const usedDays = ranges.flatMap((r) => r.days);
-  const availableDays = WEEKDAYS.filter((d) => !usedDays.includes(d.value));
-
-  const updateRange = (index, field, val) => {
-    const updated = ranges.map((r, i) => (i === index ? { ...r, [field]: val } : r));
-    onChange(updated);
-  };
-
-  const toggleDay = (rangeIndex, day) => {
-    const range = ranges[rangeIndex];
-    const newDays = range.days.includes(day)
-      ? range.days.filter((d) => d !== day)
-      : [...range.days, day];
-
-    if (newDays.length === 0) {
-      // Remove range if no days selected
-      onChange(ranges.filter((_, i) => i !== rangeIndex));
-      return;
-    }
-    updateRange(rangeIndex, "days", newDays);
-  };
-
-  const addRange = () => {
-    if (availableDays.length === 0) return;
-    onChange([...ranges, { days: [availableDays[0].value], open: "09:00", close: "13:00" }]);
-  };
-
-  const removeRange = (index) => {
-    onChange(ranges.filter((_, i) => i !== index));
-  };
-
-  // Format display text for prompt preview
-  const formatSummary = () => {
-    if (ranges.length === 0) return "Não definido";
-    return ranges
-      .map((r) => {
-        const dayLabels = r.days
-          .sort((a, b) => WEEKDAYS.findIndex((d) => d.value === a) - WEEKDAYS.findIndex((d) => d.value === b))
-          .map((d) => WEEKDAYS.find((w) => w.value === d)?.label)
-          .join(", ");
-        return `${dayLabels}: ${r.open} - ${r.close}`;
-      })
-      .join(" | ");
+export default function OperatingHoursEditor({ value, onChange }) {
+  const grupos = Array.isArray(value) && value.length > 0 ? value : HORARIO_PADRAO;
+  const usados = grupos.flatMap((g) => g.days || []);
+  const livres = WEEKDAYS.map((d) => d.value).filter((d) => !usados.includes(d));
+  const mudar = (i, patch) => onChange(grupos.map((g, j) => (j === i ? { ...g, ...patch } : g)));
+  const alternarDia = (i, dia) => {
+    const dias = grupos[i].days || [];
+    const novos = dias.includes(dia) ? dias.filter((d) => d !== dia) : [...dias, dia];
+    if (novos.length === 0 && grupos.length > 1) onChange(grupos.filter((_, j) => j !== i));
+    else if (novos.length > 0) mudar(i, { days: novos });
   };
 
   return (
-    <div className="space-y-4">
-      {ranges.map((range, index) => (
-        <div
-          key={index}
-          className="bg-white rounded-xl p-4 border border-surface-line/10 space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-2">
-              Faixa {index + 1}
-            </span>
-            {ranges.length > 1 && (
-              <button
-                type="button"
-                onClick={() => removeRange(index)}
-                className="text-xs text-brand hover:underline flex items-center gap-1"
-              >
-                <MaterialIcon icon="close" size={14} />
-                Remover
+    <div className="flex flex-col gap-4">
+      {grupos.map((g, i) => (
+        <div key={i} className={`space-y-3 ${i > 0 ? "border-t border-surface-line pt-4" : ""}`}>
+          <div className="flex min-h-6 items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-ink">{rotuloDias(g.days)}</p>
+            {grupos.length > 1 && (
+              <button type="button" onClick={() => onChange(grupos.filter((_, j) => j !== i))}
+                className="-my-2 inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline">
+                Tirar
               </button>
             )}
           </div>
-
-          {/* Day chips */}
-          <div className="flex flex-wrap gap-2">
-            {WEEKDAYS.map((day) => {
-              const isSelected = range.days.includes(day.value);
-              const isUsedElsewhere =
-                !isSelected &&
-                ranges.some((r, i) => i !== index && r.days.includes(day.value));
-
-              return (
-                <button
-                  key={day.value}
-                  type="button"
-                  disabled={isUsedElsewhere}
-                  onClick={() => toggleDay(index, day.value)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
-                    isSelected
-                      ? "bg-brand text-white"
-                      : isUsedElsewhere
-                      ? "bg-surface-line text-ink-2/30 cursor-not-allowed"
-                      : "bg-surface-line text-ink-2 hover:bg-surface-2"
-                  }`}
-                >
-                  {day.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Time inputs */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-ink-2">Abre:</span>
-              <input
-                type="time"
-                value={range.open}
-                onChange={(e) => updateRange(index, "open", e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <span className="text-ink-2">—</span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-ink-2">Fecha:</span>
-              <input
-                type="time"
-                value={range.close}
-                onChange={(e) => updateRange(index, "close", e.target.value)}
-                className={inputClass}
-              />
-            </div>
+          <DiasDaSemana dias={g.days || []} ocupados={usados} onAlternar={(d) => alternarDia(i, d)} rotulo="Dias de retirada" />
+          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+            <Campo rotulo="Abre"><input type="time" value={g.open || ""} onChange={(e) => mudar(i, { open: e.target.value })} className={ENTRADA} /></Campo>
+            <Campo rotulo="Fecha"><input type="time" value={g.close || ""} onChange={(e) => mudar(i, { close: e.target.value })} className={ENTRADA} /></Campo>
           </div>
         </div>
       ))}
-
-      {/* Add range button */}
-      {availableDays.length > 0 && (
-        <button
-          type="button"
-          onClick={addRange}
-          className="w-full py-3 rounded-xl border-2 border-dashed border-surface-line/30 text-sm font-medium text-ink-2 hover:border-brand/30 hover:text-brand transition-colors flex items-center justify-center gap-2"
-        >
-          <MaterialIcon icon="add" size={18} />
-          Adicionar faixa de horário
+      {livres.length > 0 && (
+        <button type="button" onClick={() => onChange([...grupos, { days: [livres[0]], open: "09:00", close: "13:00" }])} className={ACRESCENTAR}>
+          <MaterialIcon icon="add" size={18} aria-hidden="true" />Dias com outro horário
         </button>
-      )}
-
-      {/* Preview of what the bot will say */}
-      {ranges.length > 0 && (
-        <div className="bg-surface rounded-xl p-3 mt-2">
-          <p className="text-[10px] uppercase tracking-widest font-bold text-ink-2/50 mb-1">
-            O vendedor vai dizer:
-          </p>
-          <p className="text-xs text-ink-2 italic">
-            "Funcionamos {formatSummary()}"
-          </p>
-        </div>
       )}
     </div>
   );

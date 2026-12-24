@@ -1,4 +1,6 @@
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { CHIP, CHIP_ATIVO, CHIP_INATIVO } from "@/components/shared/adminUi";
+import { AvisoCampo } from "@/components/vendedor/campos";
 import { VALE_BANDEIRAS } from "@/lib/franchiseUtils";
 import { alternarBandeira } from "@/lib/vales";
 
@@ -11,35 +13,28 @@ export default function ValeBandeiras({ value, onChange, vr, va }) {
   const naoRevisado = !Array.isArray(value) && vr && !va;
   const quais = [vr && "vale-refeição", va && "vale-alimentação"].filter(Boolean).join(" e ");
   return (
-    <div id="mr-vale" className="scroll-mt-24 border-t border-surface-line/10 pt-4 space-y-2">
-      <h4 className="text-xs font-bold text-ink-2 flex items-center gap-1.5">
-        <MaterialIcon icon="credit_card" size={14} />
-        Bandeiras de vale que você aceita
-      </h4>
-      <p className="text-xs text-ink-3">
-        Valem para o {quais}. O robô fala ao cliente só as bandeiras marcadas; sem nenhuma marcada, ele não promete bandeira e avisa você.
+    <div className="space-y-4">
+      <p className="text-sm text-ink-2">
+        Valem para o {quais}. O robô só fala as bandeiras marcadas; sem nenhuma, ele não promete e avisa você.
       </p>
       {naoRevisado && (
-        <div className="rounded-xl bg-warn-soft border border-warn/30 p-3 text-xs text-warn-ink space-y-2">
+        <AvisoCampo>
           <p>
-            Agora o vale-alimentação é separado do vale-refeição. Se você aceita vale-alimentação, marque na tabela acima.
-            Enquanto você não conferir, o robô não diz sim nem não ao vale-alimentação: ele avisa você.
+            O vale-alimentação agora é separado do vale-refeição. Se você aceita, marque na tabela acima. Enquanto você não
+            conferir, o robô não diz sim nem não: ele avisa você.
           </p>
-          <button type="button" onClick={() => onChange([])}
-            className="font-semibold text-warn-ink underline underline-offset-2">
+          <button type="button" onClick={() => onChange([])} className="mt-1 inline-flex min-h-10 items-center font-semibold underline underline-offset-2">
             Conferi: aceito só vale-refeição
           </button>
-        </div>
+        </AvisoCampo>
       )}
       <div className="flex flex-wrap gap-2">
         {VALE_BANDEIRAS.map((b) => {
           const on = marcadas.includes(b);
           return (
             <button key={b} type="button" role="checkbox" aria-checked={on} onClick={() => onChange(alternarBandeira(value, b))}
-              className={`min-h-9 px-3 rounded-full border text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-brand/30 ${
-                on ? "bg-brand border-brand text-white" : "border-surface-line text-ink-2 hover:border-brand/60"
-              }`}>
-              {on && <MaterialIcon icon="check" size={14} className="-ml-0.5 mr-1 align-[-2px]" />}
+              className={`${CHIP} touch-manipulation gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${on ? CHIP_ATIVO : CHIP_INATIVO}`}>
+              {on && <MaterialIcon icon="check" size={16} className="-ml-1" aria-hidden="true" />}
               {b}
             </button>
           );

@@ -1,6 +1,6 @@
 // node src/lib/feriados.test.mjs — pergunta do feriado na Início (24/12/2026)
 import assert from "node:assert/strict";
-import { feriadosNacionais, feriadoAPerguntar, comFeriadoFechado, semFeriadoFechado } from "./feriados.js";
+import { feriadosNacionais, feriadoAPerguntar, comFeriadoFechado, proximosFeriadosLivres, semFeriadoFechado } from "./feriados.js";
 import { problemasHorarioEspecial } from "./horarioEspecial.js";
 
 let passed = 0;
@@ -59,6 +59,16 @@ test("Vou fechar não mexe quando a data já tem horário especial gravado por o
   const dela = [{ de: "2026-12-24", ate: "2026-12-26", tipo: "horario", abre: "09:00", fecha: "12:00", vale: "ambos" }];
   assert.equal(comFeriadoFechado(dela, "2026-12-25", { hoje: "2026-12-24" }), dela);
   assert.deepEqual(semFeriadoFechado(dela, "2026-12-25"), dela);
+});
+
+test("atalhos do Meu robô: só os próximos, na ordem, sem os que já estão na lista (nem dentro de um período)", () => {
+  const nomes = (lista, hoje, opc) => proximosFeriadosLivres(lista, { hoje, ...opc }).map((f) => f.nome);
+  assert.deepEqual(nomes([], "2026-12-24"), ["Natal", "Ano-Novo"], "60 dias não chegam à Sexta-feira Santa");
+  assert.deepEqual(nomes([{ de: "2026-12-25", ate: "2026-12-25", tipo: "fechado" }], "2026-12-24"), ["Ano-Novo"]);
+  assert.deepEqual(nomes([{ de: "2026-12-24", ate: "2027-01-10", tipo: "fechado" }], "2026-12-24"), []);
+  assert.deepEqual(nomes(null, "2026-10-01"), ["Nossa Senhora Aparecida", "Finados", "Proclamação da República"], "no máximo três");
+  assert.deepEqual(nomes([], "2026-12-25"), ["Natal", "Ano-Novo"], "o próprio dia ainda conta");
+  assert.deepEqual(nomes([], "2026-12-26"), ["Ano-Novo"]);
 });
 
 console.log(`\n${passed} testes ok`);

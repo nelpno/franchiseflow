@@ -1,15 +1,15 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { BTN_SECUNDARIO } from "@/components/shared/adminUi";
+import { Campo, ENTRADA } from "@/components/vendedor/campos";
 import { toast } from "sonner";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { formatPhone } from "@/lib/whatsappUtils";
 import { chaveTelefone, listarBloqueios, bloquearNumero, desbloquearNumero } from "@/lib/roboBloqueios";
 
-const inputClass = "w-full bg-surface-line border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand/20 text-sm outline-none";
-
 /**
  * Números que o robô não responde nesta unidade (fornecedor, maquininha, banco, família).
- * Grava na hora, fora do "Salvar" do assistente: o robô passa a ignorar o número na próxima mensagem.
+ * Grava na hora, fora do botão Salvar da tela: o robô passa a ignorar o número na próxima mensagem.
  */
 export default function NumerosBloqueados({ franchiseId }) {
   const [itens, setItens] = useState([]);
@@ -68,34 +68,37 @@ export default function NumerosBloqueados({ franchiseId }) {
   if (!franchiseId || franchiseId === "default") return null;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input className={inputClass} type="tel" inputMode="tel" value={telefone}
-          onChange={(e) => setTelefone(e.target.value)} placeholder="(11) 98765-4321" aria-label="Telefone" />
-        <input className={inputClass} type="text" value={nome} maxLength={80}
-          onChange={(e) => setNome(e.target.value)} placeholder="Quem é (ex.: fornecedor)" aria-label="Quem é" />
-        <button type="button" onClick={adicionar} disabled={salvando || !telefone.trim()}
-          className="min-h-11 shrink-0 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50">
-          {salvando ? "Salvando..." : "Bloquear"}
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+        <Campo rotulo="Telefone">
+          <input className={ENTRADA} type="tel" inputMode="tel" value={telefone}
+            onChange={(e) => setTelefone(e.target.value)} placeholder="(11) 98765-4321" />
+        </Campo>
+        <Campo rotulo="Quem é">
+          <input className={ENTRADA} type="text" value={nome} maxLength={80}
+            onChange={(e) => setNome(e.target.value)} placeholder="Ex.: fornecedor" />
+        </Campo>
+        <button type="button" onClick={adicionar} disabled={salvando || !telefone.trim()} className={`${BTN_SECUNDARIO} min-h-11`}>
+          {salvando ? "Bloqueando…" : "Bloquear"}
         </button>
       </div>
 
       {carregando ? (
-        <p className="text-xs text-ink-2/60">Carregando...</p>
+        <p className="text-sm text-ink-3">Carregando…</p>
       ) : itens.length === 0 ? (
-        <p className="text-xs text-ink-2/60">Nenhum número bloqueado. O robô responde todo mundo.</p>
+        <p className="text-sm text-ink-3">Nenhum número bloqueado: o robô responde todo mundo.</p>
       ) : (
         <ul className="divide-y divide-surface-line rounded-xl border border-surface-line">
           {itens.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
-              <MaterialIcon icon="block" size={18} className="shrink-0 text-ink-2/50" />
+            <li key={item.id} className="flex min-h-14 items-center gap-3 px-3 py-2">
+              <MaterialIcon icon="block" size={20} className="shrink-0 text-ink-3" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink">{formatPhone(item.phone_raw) || item.phone_raw}</p>
-                {item.label && <p className="truncate text-xs text-ink-2/60">{item.label}</p>}
+                <p className="text-sm font-semibold tabular-nums text-ink">{formatPhone(item.phone_raw) || item.phone_raw}</p>
+                {item.label && <p className="text-xs text-ink-2 [overflow-wrap:anywhere]">{item.label}</p>}
               </div>
               <button type="button" onClick={() => remover(item)} disabled={removendo === item.id}
-                className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-bold text-brand disabled:opacity-50">
-                {removendo === item.id ? "..." : "Desbloquear"}
+                className="min-h-10 shrink-0 px-2 text-sm font-semibold text-brand-dark hover:underline disabled:opacity-50">
+                {removendo === item.id ? "Liberando…" : "Liberar"}
               </button>
             </li>
           ))}

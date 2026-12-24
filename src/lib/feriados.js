@@ -37,6 +37,18 @@ export function feriadosNacionais(ano) {
   ];
 }
 
+/**
+ * Próximos feriados que ainda não estão na lista de horário especial (atalhos do Meu robô): até `quantos`, em `ate` dias.
+ * @returns {{data: string, nome: string}[]}
+ */
+export function proximosFeriadosLivres(lista, { hoje = hojeBRT(), ate = 60, quantos = 3 } = {}) {
+  const ano = Number(hoje.slice(0, 4));
+  const marcado = (data) => (Array.isArray(lista) ? lista : []).some((x) => x?.de && x.de <= data && (x.ate || x.de) >= data);
+  return [...feriadosNacionais(ano), ...feriadosNacionais(ano + 1)]
+    .filter((f) => { const d = diasEntre(hoje, f.data); return d >= 0 && d <= ate && !marcado(f.data); })
+    .slice(0, quantos);
+}
+
 /** Dias da semana em que a unidade atende (horário, entrega ou retirada); vazio = não dá para saber. */
 function diasDeAtendimento(config) {
   const achados = new Set();

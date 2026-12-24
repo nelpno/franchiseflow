@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import HelpTip from "@/components/shared/HelpTip";
+import { BTN_PRIMARIO, BTN_SECUNDARIO, CHIP, CHIP_ATIVO, CHIP_INATIVO } from "@/components/shared/adminUi";
+import { ACRESCENTAR, AvisoCampo, DiasDaSemana, ENTRADA, INVALIDO, Seletor } from "@/components/vendedor/campos";
 import { WEEKDAYS } from "@/lib/franchiseUtils";
 import { rotuloDias } from "@/lib/configSave";
 import { diasPorExtenso, separarDia, novoTipo, fraseDoGrupo, bairrosNosDias, comValorNosDias, moverDiaNosBairros, mesmaTaxa, resumoBairros, textoTaxa, ehGratis, numero, preenchido, limparPricing, dinheiro, horaCurta, PRAZO_MIN, PRAZO_MAX } from "@/lib/freteModelo";
@@ -8,39 +10,39 @@ import { agoraSaoPaulo, somaDias, rotuloCurto } from "@/lib/simulacoesRobo";
 import { cotarFrete } from "@/lib/cotaFrete.gen";
 import { parseSaidas } from "@/lib/saidasEntrega";
 
-// Cartão "Entrega" do Meu Vendedor (plano de frete 12/09/2026, Fase 5b). Edita o modelo de lib/freteModelo.js;
+// Bloco "Entrega" do Meu robô (plano de frete 12/09/2026, Fase 5b). Edita o modelo de lib/freteModelo.js;
 // quem converte para o banco é a página. `estruturado` = unidade no frete calculado (tipos e bairros liberados).
 
-const campo = "bg-surface-line border-none rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand/20";
-const erroRing = " ring-2 ring-err";
-const rotulo = "block text-xs font-semibold text-ink-2 mb-1.5";
-const dica = "text-[11px] text-ink-2/60 mt-1";
+const erroRing = ` ${INVALIDO}`;
+const rotulo = "mb-1.5 flex min-h-5 items-center gap-0.5 text-sm font-semibold text-ink-2";
+const dica = "mt-1.5 text-xs leading-relaxed text-ink-3";
+const corpo = "text-sm leading-relaxed text-ink-2";
+const linkAcao = "-my-2 inline-flex min-h-10 items-center text-left text-sm font-semibold text-brand-dark hover:underline";
+const botaoX = "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink-3 transition-colors hover:text-err";
 
 const HORAS = Array.from({ length: 38 }, (_, i) => {
   const m = 5 * 60 + i * 30;
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${m % 60 === 0 ? "00" : "30"}`;
 });
 const opcoesHora = (valor) => (valor && !HORAS.includes(valor) ? [...HORAS, valor].sort() : HORAS);
-const pill = (ativo) =>
-  `px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${ativo ? "bg-brand text-white" : "bg-surface-line text-ink-2/70 hover:bg-surface-2"}`;
+const pill = (ativo) => `${CHIP} touch-manipulation transition-colors ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`;
 
 function SelectHora({ value, onChange, invalido, ariaLabel }) {
   return (
-    <select aria-label={ariaLabel} className={`${campo} w-[5.75rem] text-center font-mono${invalido ? erroRing : ""}`}
-      value={value || ""} onChange={(e) => onChange(e.target.value)}>
+    <Seletor aria-label={ariaLabel} className="w-[6.25rem] shrink-0 tabular-nums" invalido={invalido} value={value || ""} onChange={(e) => onChange(e.target.value)}>
       <option value="">--:--</option>
       {opcoesHora(value).map((h) => <option key={h} value={h}>{h}</option>)}
-    </select>
+    </Seletor>
   );
 }
 
 function Dinheiro({ value, onChange, invalido, placeholder = "0,00", ariaLabel }) {
   return (
-    <div className={`flex items-center gap-1.5 ${campo} w-28 shrink-0${invalido ? erroRing : ""}`}>
-      <span className="text-xs text-ink-2/60">R$</span>
+    <label className={`flex h-11 w-28 shrink-0 cursor-text items-center gap-1.5 rounded-xl border border-surface-line bg-white px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20${invalido ? erroRing : ""}`}>
+      <span className="text-sm text-ink-3">R$</span>
       <input aria-label={ariaLabel} type="number" inputMode="decimal" step="0.5" min="0" value={value ?? ""}
-        onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full min-w-0 bg-transparent outline-none font-mono" />
-    </div>
+        onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full min-w-0 bg-transparent text-sm tabular-nums text-ink outline-none placeholder:text-ink-3" />
+    </label>
   );
 }
 
@@ -66,8 +68,8 @@ function Taxa({ taxa, onChange, marcas, prefixo, estruturado, temBairros }) {
     onChange(antes.current[novo] || emBranco);
   };
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5">
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
         <button type="button" className={pill(modo === "fixa")} onClick={() => trocar("fixa", { modo: "fixa", valor: "" })}>Valor único</button>
         <button type="button" className={pill(modo === "faixas")} onClick={() => trocar("faixas", { modo: "faixas", faixas: [{ ate: "", valor: "" }] })}>Por distância</button>
         <button type="button" className={pill(modo === "gratis")} onClick={() => trocar("gratis", { modo: "fixa", valor: 0 })}>Grátis</button>
@@ -79,39 +81,37 @@ function Taxa({ taxa, onChange, marcas, prefixo, estruturado, temBairros }) {
         )}
       </div>
       {modo === "outro" && (
-        <p className="text-[11px] text-ink-2/80">
+        <p className={corpo}>
           {textoSuporte ? `Regra combinada com o suporte: ${textoSuporte}. ` : ""}O robô diz ao cliente que você confirma a taxa e te avisa no WhatsApp.
         </p>
       )}
       {modo === "fixa" && (
         <Dinheiro value={taxa.valor} onChange={(v) => onChange({ ...taxa, modo: "fixa", valor: v })} invalido={semNenhuma} ariaLabel="Valor da taxa" />
       )}
-      {modo === "gratis" && <p className="text-[11px] text-ok-ink">O robô diz que a entrega é sem taxa.</p>}
+      {modo === "gratis" && <p className="text-sm text-ok-ink">O robô diz que a entrega é sem taxa.</p>}
       {modo === "faixas" && (
         <div className="space-y-2">
           {faixas.map((f, i) => {
             const marcada = marcas.has(`${prefixo}.faixa${i}`) || (semNenhuma && i === 0);
             return (
               <div key={i} className="flex items-center gap-2">
-                <span className="text-xs text-ink-2/60">Até</span>
+                <span className={corpo}>Até</span>
                 <input type="number" inputMode="decimal" min="0" step="0.5" aria-label={`Faixa ${i + 1}: até quantos km`}
-                  className={`${campo} w-16 text-center font-mono${marcada && !preenchido(f.ate) ? erroRing : ""}`}
+                  className={`${ENTRADA} !w-16 !px-2 text-center tabular-nums${marcada && !preenchido(f.ate) ? erroRing : ""}`}
                   value={f.ate ?? ""} onChange={(e) => setFaixa(i, "ate", e.target.value)} placeholder="5" />
-                <span className="text-xs text-ink-2/60">km:</span>
+                <span className={corpo}>km</span>
                 <Dinheiro value={f.valor} onChange={(v) => setFaixa(i, "valor", v)} invalido={marcada && !preenchido(f.valor)}
                   placeholder="8,00" ariaLabel={`Faixa ${i + 1}: valor`} />
                 {faixas.length > 1 && (
-                  <button type="button" aria-label="Apagar faixa" onClick={() => onChange({ modo: "faixas", faixas: faixas.filter((_, j) => j !== i) })}
-                    className="text-ink-2/40 hover:text-err transition-colors">
-                    <MaterialIcon icon="close" size={18} />
+                  <button type="button" aria-label="Apagar faixa" onClick={() => onChange({ modo: "faixas", faixas: faixas.filter((_, j) => j !== i) })} className={botaoX}>
+                    <MaterialIcon icon="close" size={20} />
                   </button>
                 )}
               </div>
             );
           })}
-          <button type="button" onClick={() => onChange({ modo: "faixas", faixas: [...faixas, { ate: "", valor: "" }] })}
-            className="flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-dark">
-            <MaterialIcon icon="add" size={16} />Adicionar faixa de km
+          <button type="button" onClick={() => onChange({ modo: "faixas", faixas: [...faixas, { ate: "", valor: "" }] })} className={ACRESCENTAR}>
+            <MaterialIcon icon="add" size={18} aria-hidden="true" />Adicionar faixa de km
           </button>
         </div>
       )}
@@ -126,10 +126,10 @@ function CampoSaidas({ saidas, onChange, invalido }) {
   return (
     <span className="flex flex-col gap-1">
       <input aria-label="Horários de saída do entregador" inputMode="text" placeholder="11:00, 15:00, 18:00"
-        className={`${campo} w-48 font-mono${invalido || invalidos.length ? erroRing : ""}`} value={texto}
+        className={`${ENTRADA} sm:max-w-xs tabular-nums${invalido || invalidos.length ? erroRing : ""}`} value={texto}
         onChange={(e) => { setTexto(e.target.value); onChange({ promessa: "saidas", saidas: parseSaidas(e.target.value).saidas }); }}
         onBlur={() => { const p = parseSaidas(texto); if (!p.invalidos.length) setTexto(p.saidas.join(", ")); }} />
-      {invalidos.length > 0 && <span className="text-[11px] text-err">Não entendi {invalidos.map((x) => `"${x}"`).join(", ")}. Escreva assim: 11:00, 15:00</span>}
+      {invalidos.length > 0 && <span className="text-xs text-err">Não entendi {invalidos.map((x) => `"${x}"`).join(", ")}. Escreva assim: 11:00, 15:00</span>}
     </span>
   );
 }
@@ -140,7 +140,7 @@ function ComoChega({ promessa, minutos, saidas, onChange, invalido, invalidoSaid
   const emMin = promessa === "minutos", emSaidas = promessa === "saidas", naJanela = !emMin && !emSaidas;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {/* os minutos e as saídas ficam guardados: voltar para a opção devolve o que estava (só a opção escolhida grava) */}
         <button type="button" className={pill(naJanela)} onClick={() => !naJanela && onChange({ promessa: "janela" })}>Dentro do horário</button>
         <button type="button" className={pill(emMin)} onClick={() => !emMin && onChange({ promessa: "minutos", minutos: numero(minutos) || 60 })}>Em até X min</button>
@@ -148,9 +148,9 @@ function ComoChega({ promessa, minutos, saidas, onChange, invalido, invalidoSaid
         {emMin && (
           <span className="flex items-center gap-1.5">
             <input type="number" min={PRAZO_MIN} max={PRAZO_MAX} step="5" inputMode="numeric" aria-label={`Em até quantos minutos (de ${PRAZO_MIN} a ${PRAZO_MAX})`}
-              className={`${campo} w-16 text-center font-mono${invalido ? erroRing : ""}`}
+              className={`${ENTRADA} !w-20 text-center tabular-nums${invalido ? erroRing : ""}`}
               value={minutos ?? ""} onChange={(e) => onChange({ promessa: "minutos", minutos: e.target.value })} />
-            <span className="text-xs text-ink-2/60">min</span>
+            <span className={corpo}>min</span>
           </span>
         )}
       </div>
@@ -180,9 +180,9 @@ function EscolhaNoCardapio({ modelo, unico, onChange }) {
   const mais2 = `${String(Number(h0) + 2).padStart(2, "0")}:${m0}`;
   const exemplo = !temHora ? "" : unico ? `${horaCurta(t0.inicio)} às ${horaCurta(t0.fim)}` : `${horaCurta(t0.inicio)} às ${horaCurta(mais2 < t0.fim ? mais2 : t0.fim)}`;
   return (
-    <div className="rounded-xl bg-surface p-3">
+    <div>
       <span className={rotulo}>No cardápio, o que o cliente escolhe?</span>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         <button type="button" aria-pressed={!unico} className={pill(!unico)} onClick={() => unico && onChange(false)}>Dia e horário (de 2 em 2 h)</button>
         <button type="button" aria-pressed={!!unico} className={pill(!!unico)} onClick={() => !unico && onChange(true)}>Só o dia</button>
       </div>
@@ -195,7 +195,6 @@ function EscolhaNoCardapio({ modelo, unico, onChange }) {
   );
 }
 
-const linkAcao = "text-xs font-semibold text-brand hover:text-brand-dark text-left";
 const mudarNo = (dias) => (dias.length === 1 ? `Mudar ${diasPorExtenso(dias).toLowerCase()}` : "Mudar nestes dias");
 
 // Preço dos bairros NESTES dias (23/12/2026, Santos): ela mudou a taxa da quinta para R$ 12 e Santos seguiu R$ 10, porque a
@@ -204,7 +203,7 @@ const mudarNo = (dias) => (dias.length === 1 ? `Mudar ${diasPorExtenso(dias).toL
 function BairrosNestesDias({ lista, dias, umGrupoSo, mudou, onValor, onRespondeu, marcas }) {
   const [aberto, setAberto] = useState(false);
   if (!lista.length) return null;
-  if (umGrupoSo) return <p className="text-xs text-ink-2">{resumoBairros(lista, 40)} <span className="text-ink-2/60">(muda na lista, lá em cima)</span></p>;
+  if (umGrupoSo) return <p className={corpo}>{resumoBairros(lista, 40)} <span className="text-ink-3">(muda na lista, lá em cima)</span></p>;
   const invalido = (zi) => dias.some((d) => marcas.has(`z${zi}.por_dia.${d}`));
   const editar = aberto || lista.some((b) => invalido(b.zi));
   const quando = diasPorExtenso(dias).toLowerCase();
@@ -213,7 +212,7 @@ function BairrosNestesDias({ lista, dias, umGrupoSo, mudou, onValor, onRespondeu
       <div className="space-y-2">
         {lista.map((b) => (
           <div key={b.zi} className="flex items-center gap-2">
-            <span className="text-xs text-ink-2 flex-1 min-w-0">{b.nomes.join(", ")}</span>
+            <span className={`min-w-0 flex-1 ${corpo}`}>{b.nomes.join(", ")}</span>
             <Dinheiro value={b.valor} onChange={(v) => onValor(b.zi, v)} invalido={invalido(b.zi)} ariaLabel={`${b.nomes[0]}: valor ${quando}`} />
           </div>
         ))}
@@ -223,17 +222,17 @@ function BairrosNestesDias({ lista, dias, umGrupoSo, mudou, onValor, onRespondeu
   }
   if (mudou) {
     return (
-      <div className="rounded-xl bg-warn-soft border border-warn/30 p-3 space-y-2">
-        <p className="text-xs text-warn-ink"><b>{primeiraMaiuscula(quando)} os bairros continuam assim:</b> {resumoBairros(lista, 40)}. Quer mudar também?</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setAberto(true)} className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand-dark">Mudar</button>
-          <button type="button" onClick={onRespondeu} className="px-3 py-1.5 rounded-lg bg-white text-ink-2 text-xs font-bold">Deixar assim</button>
+      <AvisoCampo>
+        <p><b>{primeiraMaiuscula(quando)} os bairros continuam assim:</b> {resumoBairros(lista, 40)}. Quer mudar também?</p>
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={() => setAberto(true)} className={BTN_PRIMARIO}>Mudar</button>
+          <button type="button" onClick={onRespondeu} className={BTN_SECUNDARIO}>Deixar assim</button>
         </div>
-      </div>
+      </AvisoCampo>
     );
   }
   return (
-    <p className="text-xs text-ink-2">
+    <p className={corpo}>
       {resumoBairros(lista, 40)}{" "}
       <button type="button" className={linkAcao} onClick={() => setAberto(true)}>{mudarNo(dias)}</button>
     </p>
@@ -248,34 +247,32 @@ function Tipo({ tipo, prefixo, estruturado, bairros, perguntando, podeRemover, o
   const embaixo = temBairros && perguntando;
   const set = (patch) => onChange({ ...tipo, ...patch });
   return (
-    <div className="rounded-xl bg-surface p-3 space-y-3">
+    <div className={`space-y-4 ${podeRemover ? "rounded-xl border border-surface-line p-3" : ""}`}>
       {estruturado && (podeRemover || !["", "entrega"].includes(String(tipo.nome ?? "").trim().toLowerCase()) || marcas.has(`${prefixo}.nome`)) && (
         <div className="flex items-center gap-2">
-          <input aria-label="Nome do tipo de entrega" className={`${campo} flex-1 min-w-0 font-semibold${marcas.has(`${prefixo}.nome`) ? erroRing : ""}`}
+          <input aria-label="Nome do tipo de entrega" className={`${ENTRADA} flex-1 font-semibold${marcas.has(`${prefixo}.nome`) ? erroRing : ""}`}
             value={tipo.nome ?? ""} onChange={(e) => set({ nome: e.target.value })} placeholder="Tipo (ex.: Programada)" />
           {podeRemover && (
-            <button type="button" onClick={onRemove} className="text-xs text-brand hover:underline flex items-center gap-1 shrink-0">
-              <MaterialIcon icon="close" size={14} />Remover
-            </button>
+            <button type="button" onClick={onRemove} className={`${linkAcao} shrink-0`}>Tirar</button>
           )}
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <span className={rotulo}>Horário de entrega</span>
           <div className="flex items-center gap-2">
             <SelectHora value={tipo.inicio} onChange={(v) => set({ inicio: v })} invalido={marcas.has(`${prefixo}.janela`)} ariaLabel="Início da entrega" />
-            <span className="text-xs text-ink-2/60">às</span>
+            <span className={corpo}>às</span>
             <SelectHora value={tipo.fim} onChange={(v) => set({ fim: v })} invalido={marcas.has(`${prefixo}.janela`)} ariaLabel="Fim da entrega" />
           </div>
         </div>
         <div>
           <span className={rotulo}>Pedidos até <HelpTip tip="horarioCorte" /></span>
-          <select aria-label="Limite de pedidos" className={`${campo}${marcas.has(`${prefixo}.corte`) ? erroRing : ""}`}
+          <Seletor aria-label="Limite de pedidos" className="max-w-[13.5rem]" invalido={marcas.has(`${prefixo}.corte`)}
             value={tipo.corte || ""} onChange={(e) => set({ corte: e.target.value })}>
             <option value="">o fim do horário</option>
             {opcoesHora(tipo.corte).map((h) => <option key={h} value={h}>{h}</option>)}
-          </select>
+          </Seletor>
           <p className={dica}>
             {tipo.corte ? `Pedido depois das ${tipo.corte} fica para o próximo dia de entrega.` : "Pedido que chega dentro do horário sai no mesmo dia."}
           </p>
@@ -286,14 +283,14 @@ function Tipo({ tipo, prefixo, estruturado, bairros, perguntando, podeRemover, o
         {!embaixo && bairros}
         {temBairros && !embaixo && <span className={`${rotulo} mt-3`}>Outros bairros <HelpTip tip="taxaEntrega" /></span>}
         {taxaIgual ? (
-          <p className="text-xs text-ink-2">
+          <p className={corpo}>
             Mesma taxa de {taxaIgual.dias}.{" "}
             <button type="button" className={linkAcao} onClick={onSeparar}>{mudarNo(dias)}</button>
           </p>
         ) : (
           <>
             <Taxa taxa={tipo.taxa} onChange={(taxa) => set({ taxa })} marcas={marcas} prefixo={prefixo} estruturado={estruturado} temBairros={temBairros} />
-            {podeIgualar && <button type="button" className={`${linkAcao} mt-2`} onClick={onIgualar}>Usar a mesma taxa de {podeIgualar}</button>}
+            {podeIgualar && <button type="button" className={`${linkAcao} !my-0`} onClick={onIgualar}>Usar a mesma taxa de {podeIgualar}</button>}
             {valeTambem && <p className={dica}>Vale também para {valeTambem}.</p>}
           </>
         )}
@@ -305,7 +302,7 @@ function Tipo({ tipo, prefixo, estruturado, bairros, perguntando, podeRemover, o
           <ComoChega promessa={tipo.promessa} minutos={tipo.minutos} saidas={tipo.saidas} onChange={set} invalido={marcas.has(`${prefixo}.minutos`)} invalidoSaidas={marcas.has(`${prefixo}.saidas`)} />
         </div>
       )}
-      {erroMsg && <p className="text-[11px] text-err">{erroMsg}</p>}
+      {erroMsg && <p className="text-sm font-semibold text-err">{erroMsg}</p>}
     </div>
   );
 }
@@ -325,28 +322,12 @@ function Grupo({ grupo, gi, modelo, estruturado, onChange, onRemove, podeRemover
       onValor={(zi, v) => onZonas(zonas.map((z, j) => (j === zi ? comValorNosDias(z, grupo.dias, v) : z)))} />
   );
   return (
-    <div className="rounded-xl border border-surface-line/30 bg-white p-3 sm:p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-ink-2">Dias</span>
-        {podeRemover && (
-          <button type="button" onClick={onRemove} className="text-xs text-brand hover:underline flex items-center gap-1">
-            <MaterialIcon icon="close" size={14} />Remover
-          </button>
-        )}
+    <div className={`space-y-4 ${gi > 0 ? "border-t border-surface-line pt-5" : ""}`}>
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <p className="font-plus-jakarta text-base font-bold text-ink">{rotuloDias(grupo.dias)}</p>
+        {podeRemover && <button type="button" onClick={onRemove} className={linkAcao}>Tirar</button>}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {WEEKDAYS.map((day) => {
-          const marcado = grupo.dias.includes(day.value);
-          const emOutro = !marcado && usadosFora.has(day.value);
-          return (
-            <button key={day.value} type="button" disabled={emOutro} onClick={() => onDia(day.value)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
-                marcado ? "bg-brand text-white" : emOutro ? "bg-surface-line text-ink-2/30 cursor-not-allowed" : "bg-surface-line text-ink-2 hover:bg-surface-2"}`}>
-              {day.label}
-            </button>
-          );
-        })}
-      </div>
+      <DiasDaSemana dias={grupo.dias} ocupados={[...usadosFora]} onAlternar={onDia} rotulo="Dias de entrega" />
       {grupo.tipos.map((t, ti) => (
         <Tipo key={ti} tipo={t} prefixo={`g${gi}.t${ti}`} estruturado={estruturado} bairros={ti === 0 ? bairros : null} perguntando={mudou && modelo.grupos.length > 1} dias={grupo.dias} comoAqui={comoAqui} podeRemover={grupo.tipos.length > 1}
           {...(grupo.tipos.length === 1 ? { ...ligado, onSeparar, onIgualar } : {})}
@@ -354,22 +335,21 @@ function Grupo({ grupo, gi, modelo, estruturado, onChange, onRemove, podeRemover
           marcas={marcas} erroMsg={problemas.find((p) => p.chave.startsWith(`g${gi}.t${ti}.`))?.msg} />
       ))}
       {!comoAqui && grupo.tipos[0]?.promessa === "saidas" && (
-        <div className="rounded-xl bg-surface p-3">
+        <div>
           <span className={rotulo}>Saídas do entregador nestes dias</span>
           <CampoSaidas saidas={grupo.tipos[0].saidas} invalido={grupo.tipos.some((_, ti) => marcas.has(`g${gi}.t${ti}.saidas`))}
             onChange={(p) => onChange({ ...grupo, tipos: grupo.tipos.map((t) => ({ ...t, ...p })) })} />
         </div>
       )}
       {estruturado && (
-        <button type="button" onClick={() => onChange({ ...grupo, tipos: [...grupo.tipos, novoTipo(grupo.tipos[0])] })}
-          className="flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-dark">
-          <MaterialIcon icon="add" size={16} />Outro tipo de entrega nesses dias
+        <button type="button" onClick={() => onChange({ ...grupo, tipos: [...grupo.tipos, novoTipo(grupo.tipos[0])] })} className={ACRESCENTAR}>
+          <MaterialIcon icon="add" size={18} aria-hidden="true" />Outro tipo de entrega nesses dias
         </button>
       )}
       {frase && (
-        <div className="bg-surface rounded-xl p-3">
-          <p className="text-[10px] uppercase tracking-widest font-bold text-ink-2/50 mb-1">O vendedor vai dizer <HelpTip tip="vendedorVaiDizer" /></p>
-          <p className="text-xs text-ink-2 italic">"{frase}"</p>
+        <div className="rounded-xl bg-surface-2 px-3 py-2.5">
+          <p className="flex items-center text-xs font-semibold text-ink-3">O vendedor vai dizer <HelpTip tip="vendedorVaiDizer" /></p>
+          <p className="mt-0.5 text-sm leading-relaxed text-ink">"{frase}"</p>
         </div>
       )}
     </div>
@@ -386,17 +366,17 @@ function NomesBairro({ nomes, onChange, invalido }) {
     if (novos.length !== nomes.length) onChange(novos);
   };
   return (
-    <div className={`min-h-[44px] rounded-xl bg-surface-line px-2 py-1.5 flex flex-wrap gap-1.5 items-center min-w-0${invalido ? erroRing : ""}`}>
+    <div className={`flex min-h-11 min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-surface-line bg-white px-1.5 py-1.5 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20${invalido ? erroRing : ""}`}>
       {nomes.map((n) => (
-        <span key={n} className="flex items-center gap-0.5 pl-2.5 pr-1 py-1 rounded-full bg-white text-xs font-semibold">
-          {n}
-          <button type="button" aria-label={`Tirar ${n}`} onClick={() => onChange(nomes.filter((x) => x !== n))} className="text-ink-2/50 hover:text-err">
-            <MaterialIcon icon="close" size={14} />
+        <span key={n} className="flex min-h-8 items-center rounded-full bg-surface-2 pl-3 text-sm font-medium text-ink">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{n}</span>
+          <button type="button" aria-label={`Tirar ${n}`} onClick={() => onChange(nomes.filter((x) => x !== n))} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-3 hover:text-err">
+            <MaterialIcon icon="close" size={16} />
           </button>
         </span>
       ))}
       <input aria-label="Nome do bairro ou condomínio" value={texto} placeholder={nomes.length ? "+ outro" : "Bairro ou condomínio"}
-        className="flex-1 min-w-[4rem] bg-transparent outline-none text-sm px-1"
+        className="h-8 min-w-[5rem] flex-1 bg-transparent px-1.5 text-sm text-ink outline-none placeholder:text-ink-3"
         onChange={(e) => {
           const partes = e.target.value.split(",");
           if (partes.length > 1) { incluir(partes.slice(0, -1)); setTexto(partes.at(-1)); } else setTexto(e.target.value);
@@ -438,51 +418,41 @@ function LinhaBairro({ z, i, onChange, onRemove, marcas }) {
   const regra = [(z.dias || []).length ? `Só ${diasPorExtenso(z.dias).toLowerCase()}` : "", z.inicio && z.fim ? `das ${horaCurta(z.inicio)} às ${horaCurta(z.fim)}` : ""].filter(Boolean).join(", ");
   const outros = Object.entries(z.por_dia || {}).filter(([, v]) => numero(v) !== null);
   return (
-    <div className="rounded-xl bg-surface p-2.5 space-y-2">
+    <div className="space-y-2 border-b border-surface-line pb-3 last:border-0">
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
           <NomesBairro nomes={z.nomes || []} onChange={(nomes) => onChange({ ...z, nomes })} invalido={marcas.has(`z${i}.nomes`)} />
         </div>
-        {z.nao_atende ? <span className="text-xs text-ink-2/60 px-1">Não entregamos</span> : z.especial ? <span className="text-xs text-ink-2/60 px-1">Regra especial</span> : (
+        {z.nao_atende ? <span className={`flex min-h-11 items-center ${corpo}`}>Não entregamos</span> : z.especial ? <span className={`flex min-h-11 items-center ${corpo}`}>Regra especial</span> : (
           <Dinheiro value={z.valor} onChange={(v) => onChange({ ...z, valor: v })} invalido={marcas.has(`z${i}.valor`)} ariaLabel="Taxa do bairro" />
         )}
-        <button type="button" aria-label="Apagar linha" onClick={onRemove} className="text-ink-2/40 hover:text-err py-2">
-          <MaterialIcon icon="close" size={18} />
+        <button type="button" aria-label="Apagar linha" onClick={onRemove} className={`${botaoX} mt-0.5`}>
+          <MaterialIcon icon="close" size={20} />
         </button>
       </div>
       {!z.nao_atende && !z.especial && !abre && (
-        <p className="text-[11px] text-ink-2/80">
+        <p className={corpo}>
           {regra && <>{primeiraMaiuscula(regra)}. </>}
           {outros.length > 0 && <>{outros.map(([d, v]) => `${primeiraMaiuscula(DIA_EXTENSO[d] || d)} ${numero(v) === 0 ? "grátis" : dinheiro(v)}`).join(" · ")} (muda no dia, abaixo). </>}
-          <button type="button" className={`${linkAcao} text-[11px]`} onClick={() => setAberto(true)}>{temRegra ? "Mudar dias" : "Só entrega em alguns dias?"}</button>
+          <button type="button" className={linkAcao} onClick={() => setAberto(true)}>{temRegra ? "Mudar dias" : "Só entrega em alguns dias?"}</button>
         </p>
       )}
       {!z.nao_atende && !z.especial && abre && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-ink-2/70">Entrega aqui só em:</span>
-            {WEEKDAYS.map((day) => {
-              const marcado = (z.dias || []).includes(day.value);
-              return (
-                <button key={day.value} type="button" aria-pressed={marcado}
-                  onClick={() => onChange(comDias(z, marcado ? (z.dias || []).filter((d) => d !== day.value) : [...(z.dias || []), day.value]))}
-                  className={`px-2 py-1 rounded-full text-[11px] font-bold transition-all${marcas.has(`z${i}.dias`) ? erroRing : ""} ${marcado ? "bg-brand text-white" : "bg-white text-ink-2/70 hover:bg-surface-2"}`}>
-                  {day.label}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-ink-2/70">Das</span>
+        <div className="space-y-2 rounded-xl bg-surface-2 p-3">
+          <p className={rotulo}>Entrega aqui só em</p>
+          <DiasDaSemana dias={z.dias || []} invalido={marcas.has(`z${i}.dias`)} rotulo="Dias em que entrega no bairro"
+            onAlternar={(d) => onChange(comDias(z, (z.dias || []).includes(d) ? (z.dias || []).filter((x) => x !== d) : [...(z.dias || []), d]))} />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={corpo}>Das</span>
             <SelectHora value={z.inicio} onChange={(v) => onChange({ ...z, inicio: v })} invalido={marcas.has(`z${i}.horario`)} ariaLabel="Início da entrega no bairro" />
-            <span className="text-xs text-ink-2/60">às</span>
+            <span className={corpo}>às</span>
             <SelectHora value={z.fim} onChange={(v) => onChange({ ...z, fim: v })} invalido={marcas.has(`z${i}.horario`)} ariaLabel="Fim da entrega no bairro" />
-            <button type="button" className={`${linkAcao} ml-auto`} onClick={() => setAberto(false)}>Pronto</button>
+            <button type="button" className={`${linkAcao} !my-0 ml-auto`} onClick={() => setAberto(false)}>Pronto</button>
           </div>
           <p className={dica}>Sem marcar nada, entrega em todos os seus dias e horários. Isto não muda o preço.</p>
         </div>
       )}
-      {detalheDaZona(z) && <p className="text-[11px] text-ink-2/70">{detalheDaZona(z)}</p>}
+      {detalheDaZona(z) && <p className={corpo}>{detalheDaZona(z)}</p>}
     </div>
   );
 }
@@ -497,22 +467,22 @@ function Bairros({ zonas, onChange, marcas, problemas }) {
     onChange(nomes.length ? [...resto, { nomes, nao_atende: true }] : resto);
   };
   return (
-    <div className="space-y-3 border-b border-surface-line/20 pb-4">
+    <div className="space-y-4 border-b border-surface-line pb-5">
       <div>
-        <p className="text-sm font-bold text-ink-2 flex items-center gap-1.5"><MaterialIcon icon="location_on" size={16} />Bairros com preço próprio <HelpTip tip="bairrosTaxaPropria" /></p>
-        <p className={dica}>Bairro ou condomínio que tem o seu próprio valor (R$ 0 é grátis), mesmo além do raio.</p>
+        <p className="flex min-h-6 items-center gap-0.5 font-plus-jakarta text-base font-bold text-ink">Bairros com preço próprio <HelpTip tip="bairrosTaxaPropria" /></p>
+        <p className={`${dica} !mt-0.5`}>Bairro ou condomínio que tem o seu próprio valor (R$ 0 é grátis), mesmo além do raio.</p>
       </div>
       {zonas.map((z, i) => (soNaoAtende(z) ? null : (
         <LinhaBairro key={i} z={z} i={i} marcas={marcas} onChange={(nz) => onChange(zonas.map((x, j) => (j === i ? nz : x)))} onRemove={() => onChange(zonas.filter((_, j) => j !== i))} />
       )))}
-      <button type="button" onClick={() => onChange([...zonas, { nomes: [], valor: "" }])} className={`flex items-center gap-1 ${linkAcao}`}>
-        <MaterialIcon icon="add" size={16} />Adicionar bairro
+      <button type="button" onClick={() => onChange([...zonas, { nomes: [], valor: "" }])} className={ACRESCENTAR}>
+        <MaterialIcon icon="add" size={18} aria-hidden="true" />Adicionar bairro
       </button>
       <div>
         <span className={rotulo}>Não entregamos em</span>
         <NomesBairro nomes={nomesSem} onChange={setSem} invalido={sem.some((i) => marcas.has(`z${i}.nomes`))} />
       </div>
-      {erros.length > 0 && <p className="text-[11px] text-err">{erros[0].msg}</p>}
+      {erros.length > 0 && <p className="text-sm font-semibold text-err">{erros[0].msg}</p>}
     </div>
   );
 }
@@ -532,26 +502,26 @@ function primeiroDiaComEntrega(pricing, dias, agora) {
 
 function Resultado({ r, km, raio, mostrarRota }) {
   if (!r) return null;
-  const caixa = "rounded-xl border border-surface-line/35 bg-white p-3 space-y-1.5";
+  const caixa = "space-y-1.5 rounded-xl bg-surface-2 px-3 py-3";
   if (r.estado === "ok") {
     const dp = r.data_pedida;
     if (!dp) return null;
     return (
       <div className={caixa}>
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <span className="text-[10px] uppercase tracking-widest font-bold text-ink-2/50">{dp.dia}</span>
-          {r.bairro_com_taxa && <span className="px-2 py-0.5 rounded-md bg-warn-soft text-warn-ink text-[11px] font-semibold">Bairro com taxa própria</span>}
+          <span className="text-xs font-semibold text-ink-3">{primeiraMaiuscula(dp.dia)}</span>
+          {r.bairro_com_taxa && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn-ink">Bairro com preço próprio</span>}
         </div>
         {dp.opcoes.length ? dp.opcoes.map((o) => (
           <div key={o.tipo} className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-xl font-bold font-mono">{o.taxa === 0 ? "Grátis" : dinheiro(o.taxa)}</span>
-            <span className="text-xs text-ink-2">{o.tipo} · das {o.janela} · {String(o.prazo || "").replace("dentro da janela", "dentro do horário")}</span>
+            <span className="font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink">{o.taxa === 0 ? "Grátis" : dinheiro(o.taxa)}</span>
+            <span className="text-sm text-ink-2">{o.tipo} · das {o.janela} · {String(o.prazo || "").replace("dentro da janela", "dentro do horário")}</span>
           </div>
         )) : (
           <p className="text-sm text-ink-2">{primeiraMaiuscula(dp.observacao)}.{r.proximo_dia_com_entrega ? ` Próximo dia com entrega: ${r.proximo_dia_com_entrega}.` : ""}</p>
         )}
-        {mostrarRota && r.hoje?.rota && <p className="text-xs font-semibold text-ink-2">Pedido feito nessa hora vai na {(r.hoje.rota.match(/rota das [^ (]+/) || [""])[0]} e chega ao longo da rota.</p>}
-        {r.aviso && <p className="text-[11px] text-warn-ink">{r.aviso}</p>}
+        {mostrarRota && r.hoje?.rota && <p className="text-sm font-semibold text-ink-2">Pedido feito nessa hora vai na {(r.hoje.rota.match(/rota das [^ (]+/) || [""])[0]} e chega ao longo da rota.</p>}
+        {r.aviso && <p className="text-sm text-warn-ink">{r.aviso}</p>}
       </div>
     );
   }
@@ -562,10 +532,11 @@ function Resultado({ r, km, raio, mostrarRota }) {
     confirmar_bairro: "O robô confirma o bairro com o cliente antes de dizer o valor.",
     precisa_km: "Informe a distância.",
   }[r.estado] || "A unidade confirma a taxa.";
-  return <div className={`${caixa} text-sm text-ink-2`}>{texto}</div>;
+  return <div className={`${caixa} ${corpo}`}>{texto}</div>;
 }
 
-function TesteRapido({ modelo, estruturado }) {
+/** O preço que o robô cobra, antes de salvar. Vai num bloco próprio da aba (24/12/2026): no fim do bloco Entrega ninguém achava. */
+export function TesteRapido({ modelo, estruturado }) {
   const agora = useMemo(agoraSaoPaulo, []);
   const dias = useMemo(() => Array.from({ length: 8 }, (_, i) => somaDias(agora.data, i)), [agora.data]);
   const [bairro, setBairro] = useState("");
@@ -589,72 +560,64 @@ function TesteRapido({ modelo, estruturado }) {
   };
   const r = cotar(entrega);
   const outrosDias = dias.filter((d) => d >= pedeData).slice(0, 5).map((d) => ({ d, r: cotar(d) }));
-  if (!pricing?.grupos?.length) return null;
+  if (!pricing?.grupos?.length) return <p className={corpo}>Preencha os dias e a taxa da entrega para testar.</p>;
 
   return (
-    <section className="rounded-2xl border border-brand-gold/40 bg-brand-gold/[0.06] p-4 space-y-3">
-      <div className="flex items-start gap-2">
-        <MaterialIcon icon="calculate" size={20} className="text-brand-gold-ink mt-0.5" />
-        <div>
-          <p className="text-sm font-bold text-ink">Teste rápido</p>
-          <p className="text-[11px] text-ink-2/70">
-            {estruturado ? "O que o robô cobra, pelo mesmo cálculo dele. Dá para testar antes de salvar." : "O que o robô deve cobrar com a sua tabela. Dá para testar antes de salvar."}
-          </p>
-        </div>
-      </div>
-      <div className={`grid grid-cols-2 ${estruturado ? "sm:grid-cols-3" : ""} gap-2`}>
+    <div className="space-y-4">
+      <p className={corpo}>
+        {estruturado ? "O que o robô cobra, pelo mesmo cálculo dele. Dá para testar antes de salvar." : "O que o robô deve cobrar com a sua tabela. Dá para testar antes de salvar."}
+      </p>
+      <div className={`grid grid-cols-2 ${estruturado ? "sm:grid-cols-3" : ""} gap-3`}>
         {estruturado && (
           <label className="col-span-2 sm:col-span-1">
             <span className={rotulo}>Bairro do cliente</span>
-            <input className={`${campo} w-full`} value={bairro} onChange={(e) => setBairro(e.target.value)} placeholder="Ex.: Centro ou o condomínio" />
+            <input className={ENTRADA} value={bairro} onChange={(e) => setBairro(e.target.value)} placeholder="Ex.: Centro" />
           </label>
         )}
         <label>
           <span className={rotulo}>Distância (km)</span>
-          <input className={`${campo} w-full font-mono`} type="number" min="0" step="0.5" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} placeholder="3" />
+          <input className={`${ENTRADA} tabular-nums`} type="number" min="0" step="0.5" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} placeholder="3" />
         </label>
         <label className="col-span-2 order-last">
           <span className={rotulo}>Cliente pede</span>
-          <div className="flex gap-1.5">
-            <select className={`${campo} min-w-0 flex-1`} value={pedeData} onChange={(e) => setPedeData(e.target.value)}>
+          <div className="flex gap-2">
+            <Seletor className="flex-1" value={pedeData} onChange={(e) => setPedeData(e.target.value)}>
               {dias.map((d) => <option key={d} value={d}>{rotuloCurto(d)}</option>)}
-            </select>
+            </Seletor>
             <SelectHora value={pedeHora} onChange={(v) => v && setPedeHora(v)} ariaLabel="Hora do pedido" />
           </div>
         </label>
         <label>
           <span className={rotulo}>Para entregar</span>
-          <select className={`${campo} w-full`} value={entrega} onChange={(e) => setEntregaData(e.target.value)}>
+          <Seletor value={entrega} onChange={(e) => setEntregaData(e.target.value)}>
             {dias.filter((d) => d >= pedeData).map((d) => <option key={d} value={d}>{rotuloCurto(d)}</option>)}
-          </select>
+          </Seletor>
         </label>
       </div>
       <Resultado r={r} km={kmNum} raio={pricing.raio_km} mostrarRota={entrega === pedeData} />
       {r?.estado === "ok" && (
         <div>
           <p className={rotulo}>Se o cliente pedir para outro dia</p>
-          <div className="rounded-xl border border-surface-line/35 overflow-hidden bg-white">
-            {outrosDias.map(({ d, r: rd }, i) => {
+          <div className="divide-y divide-surface-line overflow-hidden rounded-xl border border-surface-line bg-white">
+            {outrosDias.map(({ d, r: rd }) => {
               const ops = rd?.data_pedida?.opcoes || [];
               return (
-                <div key={d} className={`grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 px-3 py-2 text-xs ${i ? "border-t border-surface-line/20" : ""} ${d === entrega ? "bg-brand/5" : ""}`}>
-                  <span className={`font-semibold font-mono ${d === entrega ? "text-brand" : ""}`}>{rotuloCurto(d)}</span>
+                <button key={d} type="button" aria-pressed={d === entrega} onClick={() => setEntregaData(d)}
+                  className={`grid min-h-11 w-full touch-manipulation grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${d === entrega ? "bg-brand-soft/60" : "active:bg-surface md:hover:bg-surface"}`}>
+                  <span className={`font-semibold tabular-nums ${d === entrega ? "text-brand-dark" : "text-ink"}`}>{rotuloCurto(d)}</span>
                   <span className="text-ink-2">
                     {rd?.estado !== "ok" ? "—" : ops.length
                       ? ops.map((o) => `${o.taxa === 0 ? "grátis" : dinheiro(o.taxa)} ${o.tipo.toLowerCase()} ${o.janela.replace(" às ", "–")}`).join(" · ")
                       : primeiraMaiuscula(rd.data_pedida?.observacao || "")}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
-          <p className={`${dica} flex items-start gap-1`}>
-            <MaterialIcon icon="info" size={12} className="mt-0.5 shrink-0" />
-            Vale sempre a tabela do dia da entrega, não a do dia em que o cliente pede.
-          </p>
+          <p className={dica}>Vale sempre a tabela do dia da entrega, não a do dia em que o cliente pede.</p>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -671,7 +634,7 @@ export function QuemEntrega({ value, onChange }) {
   return (
     <div>
       <span className={rotulo}>Quem leva os pedidos?</span>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {QUEM_ENTREGA.map(([v, txt]) => (
           <button key={v} type="button" aria-pressed={value === v} className={pill(value === v)} onClick={() => onChange(v)}>{txt}</button>
         ))}
@@ -735,22 +698,14 @@ export default function EntregaCard({ modelo, onChange, estruturado, minOrder, o
     onChange({ ...modelo, grupos: modelo.grupos.map((g) => ({ ...g, tipos: g.tipos.map((t) => ({ ...t, ...p })) })) });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Bairros primeiro: para quem cobra por bairro é a regra principal, e no fim do cartão ninguém achava (Ubatuba, 24/09) */}
       {estruturado && <Bairros zonas={modelo.zonas || []} onChange={(zonas) => onChange({ ...modelo, zonas })} marcas={marcas} problemas={problemas} />}
-      <div>
-        <p className="text-sm font-bold text-ink-2">Dias, horários e taxas</p>
-        <p className={dica}>
-          Que horas você entrega, até que horas aceita pedido e quanto cobra.
-        </p>
-      </div>
       {semHorarioSalvo && (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-warn-soft border border-warn/30">
-          <p className="text-xs text-warn-ink flex-1">Ainda não há horário de entrega salvo. O de baixo é só uma sugestão: ajuste ou use como está.</p>
-          <button type="button" onClick={onUsarSugestao} className="px-3 py-2 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand-dark whitespace-nowrap">
-            Usar este horário
-          </button>
-        </div>
+        <AvisoCampo>
+          <p>Ainda não há horário de entrega salvo. O de baixo é só uma sugestão: ajuste ou use como está.</p>
+          <button type="button" onClick={onUsarSugestao} className={`${BTN_PRIMARIO} mt-2`}>Usar este horário</button>
+        </AvisoCampo>
       )}
       {modelo.grupos.map((g, gi) => (
         <Grupo key={gi} grupo={g} gi={gi} modelo={modelo} estruturado={estruturado} podeRemover={modelo.grupos.length > 1}
@@ -767,58 +722,48 @@ export default function EntregaCard({ modelo, onChange, estruturado, minOrder, o
             onChange({ ...modelo, grupos: modelo.grupos.map((x, j) => (j === gi ? { ...x, tipos: [{ ...x.tipos[0], taxa: JSON.parse(JSON.stringify(modelo.grupos[0].tipos[0].taxa)) }] } : x)) }); }} />
       ))}
       {separando ? (
-        <div className="rounded-xl border-2 border-dashed border-brand/30 p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-2">Qual dia é diferente?</span>
+        <div className="space-y-2 rounded-xl bg-surface-2 p-3">
+          <div className="flex min-h-6 items-center justify-between">
+            <span className="text-sm font-semibold text-ink-2">Qual dia é diferente?</span>
             <button type="button" className={linkAcao} onClick={() => setSeparando(false)}>Cancelar</button>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {WEEKDAYS.filter((day) => podeSeparar(day.value)).map((day) => (
-              <button key={day.value} type="button" onClick={() => separar(day.value)}
-                className="px-3 py-1.5 rounded-full text-xs font-bold bg-surface-line text-ink-2 hover:bg-surface-2">{day.label}</button>
-            ))}
-          </div>
+          <DiasDaSemana dias={[]} ocupados={WEEKDAYS.filter((day) => !podeSeparar(day.value)).map((day) => day.value)} onAlternar={separar} rotulo="Dia diferente" />
         </div>
       ) : WEEKDAYS.some((day) => podeSeparar(day.value)) && (
-        <button type="button" onClick={() => setSeparando(true)}
-          className="w-full py-3 rounded-xl border-2 border-dashed border-surface-line/40 text-sm font-medium text-ink-2 hover:border-brand/30 hover:text-brand transition-colors flex items-center justify-center gap-2">
-          <MaterialIcon icon="add" size={18} />Um dia com horário ou preço diferente
+        <button type="button" onClick={() => setSeparando(true)} className={ACRESCENTAR}>
+          <MaterialIcon icon="add" size={18} aria-hidden="true" />Um dia com horário ou preço diferente
         </button>
       )}
       {comoUnico && t0 && (
-        <div className="rounded-xl bg-surface p-3">
+        <div className="border-t border-surface-line pt-5">
           <span className={rotulo}>Como chega ao cliente, em todos os dias</span>
           <ComoChega promessa={t0.promessa} minutos={t0.minutos} saidas={t0.saidas} onChange={comoChegaTodos} invalido={[...marcas].some((k) => k.endsWith(".minutos"))}
             invalidoSaidas={[...marcas].some((k) => k.endsWith(".saidas"))} saidasNoGrupo />
-          {estruturado && modelo.grupos.length > 1 && <button type="button" className={`${linkAcao} mt-1`} onClick={() => setComoPorDia(true)}>É diferente em algum dia?</button>}
+          {estruturado && modelo.grupos.length > 1 && <button type="button" className={`${linkAcao} !my-0`} onClick={() => setComoPorDia(true)}>É diferente em algum dia?</button>}
         </div>
       )}
       {onPeriodoUnicoChange && soPorJanela(modelo) && <EscolhaNoCardapio modelo={modelo} unico={!!periodoUnico} onChange={onPeriodoUnicoChange} />}
       {!estruturado && (
-        <p className="text-[11px] text-ink-2/70 flex items-start gap-1.5">
-          <MaterialIcon icon="lightbulb" size={14} className="mt-0.5 shrink-0 text-brand-gold-ink" />
-          <span>
-            Quer frete grátis ou valor diferente num bairro ou condomínio, ou tem mais de um tipo de entrega no mesmo dia (ex.: programada e imediata)? Fale com o suporte para ligar o frete calculado na sua unidade.
-            <HelpTip tip="freteBairroSemCalculado" />
-          </span>
-        </p>
+        <AvisoCampo tom="neutro" icone="lightbulb">
+          Frete grátis ou valor diferente num bairro, ou mais de um tipo de entrega no mesmo dia? Peça ao suporte para ligar o frete calculado.
+          <HelpTip tip="freteBairroSemCalculado" />
+        </AvisoCampo>
       )}
       {onQuemEntregaChange && <QuemEntrega value={quemEntrega} onChange={onQuemEntregaChange} />}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={rotulo}>Raio máximo de entrega (km)</label>
-          <input className={`${campo} w-full font-mono`} type="number" min="1" max="60" inputMode="decimal"
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <label className="block min-w-0">
+          <span className={rotulo}>Raio máximo de entrega (km)</span>
+          <input className={`${ENTRADA} tabular-nums`} type="number" min="1" max="60" inputMode="decimal"
             value={modelo.raio_km ?? ""} onChange={(e) => onChange({ ...modelo, raio_km: e.target.value === "" ? null : Number(e.target.value) })} placeholder="7" />
-          <p className={dica}>{estruturado ? "O robô recusa endereço além do raio. Os bairros da lista valem mesmo além dele." : "O robô recusa endereço além do raio."}</p>
-        </div>
-        <div>
-          <label className={rotulo}>Pedido mínimo (R$), vale para entrega e retirada <HelpTip tip="pedidoMinimo" /></label>
-          <input className={`${campo} w-full font-mono`} type="number" min="0" inputMode="decimal"
+          <span className={`block ${dica}`}>{estruturado ? "O robô recusa endereço além do raio. Os bairros da lista valem mesmo além dele." : "O robô recusa endereço além do raio."}</span>
+        </label>
+        <label className="block min-w-0">
+          <span className={rotulo}>Pedido mínimo (R$) <HelpTip tip="pedidoMinimo" /></span>
+          <input className={`${ENTRADA} tabular-nums`} type="number" min="0" inputMode="decimal"
             value={minOrder ?? ""} onChange={(e) => onMinOrderChange(e.target.value ? Number(e.target.value) : null)} placeholder="Sem mínimo" />
-          <p className={dica}>Valor mínimo de qualquer pedido, entrega ou retirada. O robô e o cardápio não fecham pedido abaixo dele. Em branco = sem mínimo.</p>
-        </div>
+          <span className={`block ${dica}`}>Vale para entrega e retirada, no robô e no cardápio. Em branco, sem mínimo.</span>
+        </label>
       </div>
-      <TesteRapido modelo={modelo} estruturado={estruturado} />
     </div>
   );
 }
