@@ -135,7 +135,7 @@ export default function AbaEntrega({ form, mudar, aplicar, bloco, frete, onHorar
       </Bloco>
 
       {temEntrega && frete.modelo && (
-        <Bloco {...bloco("teste")} icone="calculate" titulo="Teste rápido" resumo="Veja quanto o robô cobra antes de salvar.">
+        <Bloco {...bloco("teste")} icone="calculate" titulo="Teste rápido" resumo="Quanto o robô cobra de frete">
           <TesteRapido modelo={frete.modelo} estruturado={calculado} />
         </Bloco>
       )}

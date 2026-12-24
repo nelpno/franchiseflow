@@ -18,7 +18,7 @@ export const ACRESCENTAR = "inline-flex min-h-10 items-center gap-1.5 self-start
 /** Rótulo em cima, campo embaixo, dica no pé. `ajuda` = chave de helpTips.js (o "?"). */
 export function Campo({ rotulo, obrigatorio, ajuda, dica, className = "", children }) {
   return (
-    <label className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
+    <label data-obrigatorio={obrigatorio || undefined} className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
       <span className={ROTULO}>
         <span className="min-w-0">{rotulo}{obrigatorio && <span className="text-brand" aria-hidden="true"> *</span>}</span>
         {ajuda && <HelpTip tip={ajuda} />}
@@ -33,7 +33,7 @@ export function Campo({ rotulo, obrigatorio, ajuda, dica, className = "", childr
 export function Seletor({ className = "", invalido = false, children, ...props }) {
   return (
     <span className={`relative block min-w-0 ${className}`}>
-      <select className={`${ENTRADA} appearance-none truncate pr-9 ${invalido ? INVALIDO : ""}`} {...props}>{children}</select>
+      <select aria-invalid={invalido || undefined} className={`${ENTRADA} appearance-none truncate pr-9 ${invalido ? INVALIDO : ""}`} {...props}>{children}</select>
       <MaterialIcon icon="expand_more" size={20} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden="true" />
     </span>
   );

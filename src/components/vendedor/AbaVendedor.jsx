@@ -66,8 +66,8 @@ export default function AbaVendedor({ form, mudar, bloco, franchiseId, onImagem,
 
       <div className="space-y-3 md:space-y-4">
         <Bloco
-          {...bloco("numeros")} icone="block" titulo="Números que o robô não responde"
-          resumo={bloqueados === null ? "" : bloqueados === 0 ? "Nenhum: o robô responde todo mundo" : bloqueados === 1 ? "1 número bloqueado" : `${bloqueados} números bloqueados`}
+          {...bloco("numeros")} icone="block" titulo="Quem o robô não responde"
+          resumo={bloqueados === null ? "" : bloqueados === 0 ? "Ninguém bloqueado" : bloqueados === 1 ? "1 número bloqueado" : `${bloqueados} números bloqueados`}
         >
           <p className="text-sm leading-relaxed text-ink-2">
             Fornecedor, maquininha, banco, família. Vale na hora. <HelpTip tip="numerosBloqueados" />

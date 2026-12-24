@@ -23,9 +23,10 @@ export default function Bloco({ id, icone, titulo, resumo, itens = [], aberto, o
         {!mostra && linhas.map((l) => (
           <span key={l} className="mt-0.5 block text-sm leading-snug text-ink-2 [overflow-wrap:anywhere]">{l}</span>
         ))}
+        {/* fechado: o erro diz o que falta; o aviso só conta, porque o texto dele é longo e aparece ao abrir */}
         {!mostra && itens.length > 0 && (
-          <span className={`mt-1 block text-xs font-semibold leading-snug ${erro ? "text-err" : "text-warn-ink"}`}>
-            {itens[0].msg}{itens.length > 1 ? ` (e mais ${itens.length - 1})` : ""}
+          <span className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug ${erro ? "text-err" : "text-warn-ink"}`}>
+            {erro ? itens.find((i) => i.barra).msg : itens.length === 1 ? "1 ponto para conferir" : `${itens.length} pontos para conferir`}
           </span>
         )}
       </span>

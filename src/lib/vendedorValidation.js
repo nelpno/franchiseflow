@@ -138,19 +138,6 @@ const REGRAS = [
   // Etapa 2 — Entrega e retirada
   { etapa: 2, bloco: "entrega", campos: ["has_delivery", "has_pickup"], checar: (f) => !entrega(f) && !f.has_pickup && "Ligue a entrega ou a retirada: sem nenhuma, o robô não tem como vender." },
   {
-    etapa: 2, bloco: "entrega", campos: ["has_delivery", "max_delivery_radius_km"],
-    checar: (f) => entrega(f) && !(Number(f.max_delivery_radius_km) >= 1 && Number(f.max_delivery_radius_km) <= 60) &&
-      "Raio de entrega entre 1 e 60 km.",
-  },
-  {
-    etapa: 2, bloco: "entrega", campos: ["max_delivery_radius_km", "delivery_schedule"],
-    checar: (f) => {
-      const maior = entrega(f) ? maiorFaixaKm(f.delivery_schedule) : null;
-      return maior !== null && Number(f.max_delivery_radius_km) > 0 && Number(f.max_delivery_radius_km) < maior &&
-        `O raio (${f.max_delivery_radius_km} km) é menor que a maior faixa de frete (${maior} km): o robô recusaria quem está nessa faixa.`;
-    },
-  },
-  {
     etapa: 2, bloco: "entrega", campos: ["has_delivery", "delivery_schedule"],
     checar: (f) => {
       if (!entrega(f)) return null;
@@ -181,6 +168,20 @@ const REGRAS = [
       const modelo = modo === "estruturado" ? f.delivery_pricing : f._frete_modelo || legadoParaModelo(f);
       const p = problemasDoModelo(modelo, { estruturado: modo === "estruturado" });
       return p.length > 0 && `${p[0].msg}${p.length > 1 ? ` (e mais ${p.length - 1})` : ""}`;
+    },
+  },
+  // O raio vem depois das faixas, como na tela: a primeira mensagem é a do primeiro campo errado.
+  {
+    etapa: 2, bloco: "entrega", campos: ["has_delivery", "max_delivery_radius_km"],
+    checar: (f) => entrega(f) && !(Number(f.max_delivery_radius_km) >= 1 && Number(f.max_delivery_radius_km) <= 60) &&
+      "Preencha o raio máximo de entrega, entre 1 e 60 km.",
+  },
+  {
+    etapa: 2, bloco: "entrega", campos: ["max_delivery_radius_km", "delivery_schedule"],
+    checar: (f) => {
+      const maior = entrega(f) ? maiorFaixaKm(f.delivery_schedule) : null;
+      return maior !== null && Number(f.max_delivery_radius_km) > 0 && Number(f.max_delivery_radius_km) < maior &&
+        `O raio (${f.max_delivery_radius_km} km) é menor que a maior faixa de frete (${maior} km): o robô recusaria quem está nessa faixa.`;
     },
   },
   // Entrega só "Dentro da janela" com janela longa (23/11/2026, 16 unidades): "quando chega?" vira "entre 9h e 18h".

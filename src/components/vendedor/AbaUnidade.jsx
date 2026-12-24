@@ -1,6 +1,7 @@
 // Meu robô › Sua unidade (24/12/2026): endereço, nome com Instagram e quem recebe os avisos do robô.
 import Bloco from "@/components/vendedor/Bloco";
 import { AREA, Campo, DICA, ENTRADA } from "@/components/vendedor/campos";
+import { formatarCep } from "@/lib/cep";
 import { resumoAvisos, resumoEndereco, resumoNome } from "@/lib/resumoMeuRobo";
 
 const LIMITE_REFERENCIA = 400;
@@ -37,7 +38,7 @@ export default function AbaUnidade({ form, mudar, bloco, cepStatus, onCep }) {
         <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-3">
           <Campo rotulo="CEP" className="order-1">
             <input type="text" inputMode="numeric" autoComplete="postal-code" placeholder="00000-000"
-              value={form.cep || ""} onChange={(e) => onCep(e.target.value)} className={`${ENTRADA} tabular-nums`} />
+              value={formatarCep(form.cep)} onChange={(e) => onCep(e.target.value)} className={`${ENTRADA} tabular-nums`} />
           </Campo>
           <p className={`order-2 -mt-2 sm:order-3 sm:col-span-3 ${DICA}`} role="status">
             {cepStatus || "Digite o CEP: rua, bairro e cidade vêm sozinhos."}
@@ -82,7 +83,7 @@ export default function AbaUnidade({ form, mudar, bloco, cepStatus, onCep }) {
         </Campo>
       </Bloco>
 
-      <Bloco {...bloco("avisos")} icone="notifications" titulo="Quem recebe os avisos do robô" resumo={resumoAvisos(form)}>
+      <Bloco {...bloco("avisos")} icone="notifications" titulo="Quem recebe os avisos" resumo={resumoAvisos(form)}>
         <Campo rotulo="Seu WhatsApp" obrigatorio dica="Recebe cada pedido fechado e os pedidos de ajuda do robô. Não é o número que atende os clientes.">
           <Telefone valor={form.personal_phone_for_summary} onChange={(v) => mudar("personal_phone_for_summary", v)} />
         </Campo>

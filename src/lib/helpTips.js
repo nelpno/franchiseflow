@@ -100,7 +100,7 @@ export const HELP_TIPS = {
     exemplo: "Pedido de R$ 74,90 para retirar: o cliente copia o código, cola no banco e o valor já aparece certo.",
   },
   reservaOutroDia: {
-    titulo: "Pedido para outro dia sem pagar antes",
+    titulo: "Para outro dia, paga no dia",
     texto:
       "Ligado, quando o cliente pede para outro dia (até 14 dias à frente, só em dia que você atende), o robô fecha o pedido sem cobrar na hora. Ele entra em Vendas como a receber, na data da entrega, e o resumo chega no seu WhatsApp. O cliente paga na entrega ou na retirada; no Pix, paga no dia. Desligado, para outro dia o robô só fecha sem cobrar se for em dinheiro ou cartão; no Pix, o cliente paga hoje. Se o cliente sumir, exclua a venda em Vendas.",
     exemplo: "Hoje é terça e o cliente quer para sábado, no Pix. Ligado, ele paga no sábado. Desligado, ele paga hoje.",
@@ -112,7 +112,7 @@ export const HELP_TIPS = {
     exemplo: "Visa 3,2% e Elo 4,1%: na venda, tocar em Elo põe a taxa de 4,1%.",
   },
   numerosBloqueados: {
-    titulo: "Números que o robô não responde",
+    titulo: "Quem o robô não responde",
     texto:
       "Para quem não é cliente: fornecedor, maquininha, banco, família. O robô para de responder esse número na hora e você continua conversando normalmente. Pode digitar com ou sem o 9. Para ele voltar a responder, toque em Liberar.",
     exemplo: "Bloqueou o fornecedor: ele escreve no WhatsApp da unidade e só você responde.",

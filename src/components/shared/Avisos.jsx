@@ -1,5 +1,6 @@
 // Avisos flutuantes do app (24/12/2026). No celular ficam no alto: embaixo cobriam o menu e o "Nova venda" depois
-// de cada ação, e o "Desfazer" tinha 24 px de altura. No computador seguem no canto de baixo.
+// de cada ação, e o "Desfazer" tinha 24 px de altura. No computador seguem no canto de baixo, e sobem quando a tela
+// tem barra presa embaixo (--avisos-base, em RodapeFixo.jsx).
 import { Toaster } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -22,6 +23,7 @@ export default function Avisos() {
   return (
     <Toaster
       position={celular ? "top-center" : "bottom-right"}
+      offset={{ bottom: "var(--avisos-base, 1.5rem)", right: 24 }}
       mobileOffset={{ top: "calc(0.75rem + env(safe-area-inset-top))", left: 12, right: 12 }}
       duration={5000}
       toastOptions={OPCOES}

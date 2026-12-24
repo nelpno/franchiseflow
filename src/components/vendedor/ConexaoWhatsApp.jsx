@@ -11,7 +11,7 @@ export default function ConexaoWhatsApp({ status, conferindo, gerando, conferido
       <div className={LISTA}>
         <AvisoLinha
           tom="ok" icone="check_circle" titulo="WhatsApp conectado"
-          detalhe={conferindo ? "Conferindo agora…" : `O robô está recebendo as mensagens.${conferidoEm ? ` Conferido às ${format(conferidoEm, "HH:mm")}.` : ""}`}
+          detalhe={conferindo ? "Conferindo agora…" : conferidoEm ? `Conferido às ${format(conferidoEm, "HH:mm")}` : "O robô está recebendo as mensagens."}
           acao="Conferir" onClick={onConferir}
         />
       </div>

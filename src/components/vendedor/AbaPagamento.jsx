@@ -106,20 +106,20 @@ export default function AbaPagamento({ form, mudar, aplicar, bloco }) {
           )}
           {pixNaRetirada && (
             <div>
-              <Chave titulo="Código Pix no cardápio, na retirada" ajuda="pixNoCardapio" checked={form.pix_no_cardapio} onChange={(v) => mudar("pix_no_cardapio", v)}
-                texto="O cliente copia o código com o valor pronto e manda o comprovante." />
+              <Chave titulo="Código Pix no cardápio" ajuda="pixNoCardapio" checked={form.pix_no_cardapio} onChange={(v) => mudar("pix_no_cardapio", v)}
+                texto="Na retirada, o cliente copia o código com o valor pronto e manda o comprovante." />
             </div>
           )}
           <div>
-            <Chave titulo="Pedido para outro dia sem pagar antes" ajuda="reservaOutroDia"
+            <Chave titulo="Para outro dia, paga no dia" ajuda="reservaOutroDia"
               checked={form.accepts_reservation_without_payment} onChange={(v) => mudar("accepts_reservation_without_payment", v)}
-              texto="O robô fecha e o cliente paga no dia. Entra em Vendas como “a receber”." />
+              texto="O robô fecha o pedido sem cobrar antes. Entra em Vendas como “a receber”." />
           </div>
         </div>
       </Bloco>
 
       {(usa("pix") || form.pix_key_data) && (
-        <Bloco {...bloco("pix")} icone="pix" titulo="Chave Pix" resumo={resumoPix(form)}>
+        <Bloco {...bloco("pix")} icone="qr_code_2" titulo="Chave Pix" resumo={resumoPix(form)}>
           <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
             <Campo rotulo="Tipo da chave">
               <Seletor value={form.pix_key_type || ""} onChange={(e) => mudar("pix_key_type", e.target.value)}>

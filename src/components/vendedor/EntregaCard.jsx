@@ -40,7 +40,7 @@ function Dinheiro({ value, onChange, invalido, placeholder = "0,00", ariaLabel }
   return (
     <label className={`flex h-11 w-28 shrink-0 cursor-text items-center gap-1.5 rounded-xl border border-surface-line bg-white px-3 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20${invalido ? erroRing : ""}`}>
       <span className="text-sm text-ink-3">R$</span>
-      <input aria-label={ariaLabel} type="number" inputMode="decimal" step="0.5" min="0" value={value ?? ""}
+      <input aria-label={ariaLabel} aria-invalid={invalido || undefined} type="number" inputMode="decimal" step="0.5" min="0" value={value ?? ""}
         onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full min-w-0 bg-transparent text-sm tabular-nums text-ink outline-none placeholder:text-ink-3" />
     </label>
   );
@@ -96,7 +96,7 @@ function Taxa({ taxa, onChange, marcas, prefixo, estruturado, temBairros }) {
             return (
               <div key={i} className="flex items-center gap-2">
                 <span className={corpo}>Até</span>
-                <input type="number" inputMode="decimal" min="0" step="0.5" aria-label={`Faixa ${i + 1}: até quantos km`}
+                <input type="number" inputMode="decimal" min="0" step="0.5" aria-label={`Faixa ${i + 1}: até quantos km`} aria-invalid={(marcada && !preenchido(f.ate)) || undefined}
                   className={`${ENTRADA} !w-16 !px-2 text-center tabular-nums${marcada && !preenchido(f.ate) ? erroRing : ""}`}
                   value={f.ate ?? ""} onChange={(e) => setFaixa(i, "ate", e.target.value)} placeholder="5" />
                 <span className={corpo}>km</span>
@@ -125,7 +125,7 @@ function CampoSaidas({ saidas, onChange, invalido }) {
   const { invalidos } = parseSaidas(texto);
   return (
     <span className="flex flex-col gap-1">
-      <input aria-label="Horários de saída do entregador" inputMode="text" placeholder="11:00, 15:00, 18:00"
+      <input aria-label="Horários de saída do entregador" aria-invalid={!!invalido || invalidos.length > 0 || undefined} inputMode="text" placeholder="11:00, 15:00, 18:00"
         className={`${ENTRADA} sm:max-w-xs tabular-nums${invalido || invalidos.length ? erroRing : ""}`} value={texto}
         onChange={(e) => { setTexto(e.target.value); onChange({ promessa: "saidas", saidas: parseSaidas(e.target.value).saidas }); }}
         onBlur={() => { const p = parseSaidas(texto); if (!p.invalidos.length) setTexto(p.saidas.join(", ")); }} />
@@ -147,7 +147,7 @@ function ComoChega({ promessa, minutos, saidas, onChange, invalido, invalidoSaid
         <button type="button" className={pill(emSaidas)} onClick={() => !emSaidas && onChange({ promessa: "saidas", saidas: saidas || [] })}>Saídas fixas</button>
         {emMin && (
           <span className="flex items-center gap-1.5">
-            <input type="number" min={PRAZO_MIN} max={PRAZO_MAX} step="5" inputMode="numeric" aria-label={`Em até quantos minutos (de ${PRAZO_MIN} a ${PRAZO_MAX})`}
+            <input type="number" min={PRAZO_MIN} max={PRAZO_MAX} step="5" inputMode="numeric" aria-label={`Em até quantos minutos (de ${PRAZO_MIN} a ${PRAZO_MAX})`} aria-invalid={invalido || undefined}
               className={`${ENTRADA} !w-20 text-center tabular-nums${invalido ? erroRing : ""}`}
               value={minutos ?? ""} onChange={(e) => onChange({ promessa: "minutos", minutos: e.target.value })} />
             <span className={corpo}>min</span>
@@ -250,7 +250,7 @@ function Tipo({ tipo, prefixo, estruturado, bairros, perguntando, podeRemover, o
     <div className={`space-y-4 ${podeRemover ? "rounded-xl border border-surface-line p-3" : ""}`}>
       {estruturado && (podeRemover || !["", "entrega"].includes(String(tipo.nome ?? "").trim().toLowerCase()) || marcas.has(`${prefixo}.nome`)) && (
         <div className="flex items-center gap-2">
-          <input aria-label="Nome do tipo de entrega" className={`${ENTRADA} flex-1 font-semibold${marcas.has(`${prefixo}.nome`) ? erroRing : ""}`}
+          <input aria-label="Nome do tipo de entrega" aria-invalid={marcas.has(`${prefixo}.nome`) || undefined} className={`${ENTRADA} flex-1 font-semibold${marcas.has(`${prefixo}.nome`) ? erroRing : ""}`}
             value={tipo.nome ?? ""} onChange={(e) => set({ nome: e.target.value })} placeholder="Tipo (ex.: Programada)" />
           {podeRemover && (
             <button type="button" onClick={onRemove} className={`${linkAcao} shrink-0`}>Tirar</button>
@@ -375,7 +375,7 @@ function NomesBairro({ nomes, onChange, invalido }) {
           </button>
         </span>
       ))}
-      <input aria-label="Nome do bairro ou condomínio" value={texto} placeholder={nomes.length ? "+ outro" : "Bairro ou condomínio"}
+      <input aria-label="Nome do bairro ou condomínio" aria-invalid={invalido || undefined} value={texto} placeholder={nomes.length ? "+ outro" : "Bairro ou condomínio"}
         className="h-8 min-w-[5rem] flex-1 bg-transparent px-1.5 text-sm text-ink outline-none placeholder:text-ink-3"
         onChange={(e) => {
           const partes = e.target.value.split(",");
@@ -753,7 +753,7 @@ export default function EntregaCard({ modelo, onChange, estruturado, minOrder, o
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <label className="block min-w-0">
           <span className={rotulo}>Raio máximo de entrega (km)</span>
-          <input className={`${ENTRADA} tabular-nums`} type="number" min="1" max="60" inputMode="decimal"
+          <input className={`${ENTRADA} tabular-nums${marcas.has("raio") ? erroRing : ""}`} aria-invalid={marcas.has("raio") || undefined} type="number" min="1" max="60" inputMode="decimal"
             value={modelo.raio_km ?? ""} onChange={(e) => onChange({ ...modelo, raio_km: e.target.value === "" ? null : Number(e.target.value) })} placeholder="7" />
           <span className={`block ${dica}`}>{estruturado ? "O robô recusa endereço além do raio. Os bairros da lista valem mesmo além dele." : "O robô recusa endereço além do raio."}</span>
         </label>
