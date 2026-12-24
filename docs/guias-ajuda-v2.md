@@ -784,8 +784,8 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: lista do Mais. Seta em **Meu robô**.
 2. No alto, toque na etapa **Entrega e retirada**. Desça até **Dias, horários e taxas**.
    - Imagem: etapas no alto. Círculo em **Entrega e retirada**.
-3. Marque os dias (Seg, Ter, Qua…) e acerte a **Janela de entrega** (das tantas às tantas).
-   - Imagem: dias marcados e janela de entrega. Círculo nos dias.
+3. Marque os dias (Seg, Ter, Qua…) e acerte o **Horário de entrega** (das tantas às tantas).
+   - Imagem: dias marcados e horário de entrega. Círculo nos dias.
 4. Se quiser, escolha **Pedidos até**: o horário limite para o pedido sair no mesmo dia.
    - Imagem: campo **Pedidos até** e o "?" ao lado. Seta no campo.
 5. Toque em **Próximo**, embaixo. Aparece "Configurações salvas com sucesso!".
@@ -824,7 +824,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 **Dica:** o robô calcula a distância até o endereço do cliente antes de falar o frete. Por isso o endereço da unidade, na etapa **Sua unidade**, precisa estar certo.
 
-**Erro comum:** tocar em outro tipo de taxa só para olhar e salvar sem querer. Antes de tocar em **Próximo**, confira se o tipo escolhido é o que você quer. Outro: escrever frete grátis de condomínio ou bairro em **Promoções ativas**. O lugar é o quadro **Bairros com taxa própria**, no alto desta etapa (R$ 0 é grátis); sem esse quadro, fale com o suporte para ligar o frete calculado. Outro ainda: marcar o bairro em **Só em** para cobrar outro valor num dia, o que corta a entrega nos outros dias. O certo é **Outro valor em**, na linha do bairro (ex.: R$ 10 na semana e R$ 12 no domingo).
+**Erro comum:** tocar em outro tipo de taxa só para olhar e salvar sem querer. Antes de tocar em **Próximo**, confira se o tipo escolhido é o que você quer. Outro: escrever frete grátis de condomínio ou bairro em **Promoções ativas**. O lugar é o quadro **Bairros com preço próprio**, no alto desta etapa (R$ 0 é grátis); sem esse quadro, fale com o suporte para ligar o frete calculado. Outro ainda: marcar o bairro em **Só entrega em alguns dias?** para cobrar outro preço num dia, o que corta a entrega nos outros dias. O certo é **Um dia com horário ou preço diferente** (ex.: R$ 10 na semana e R$ 12 no domingo).
 
 **Se não resolver:** o robô fala um frete diferente do que está na tela? Falar com a Maxi (guia 30), com um print da conversa.
 

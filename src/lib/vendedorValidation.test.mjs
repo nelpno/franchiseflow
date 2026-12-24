@@ -52,7 +52,7 @@ const editando = { ...base, _frete_modelo: { raio_km: 15, zonas: [], grupos: [{ 
 assert.match(validarEtapa(2, editando, ["_frete_modelo"]).erros[0], /^Seg: diga em até quantos minutos/);
 // frete calculado: bairro sem valor barra
 const calculado = { ...base, delivery_pricing: { raio_km: 15, grupos: editando._frete_modelo.grupos.map((g) => ({ ...g, tipos: [{ ...g.tipos[0], promessa: "janela" }] })), zonas: [{ nomes: ["Centro"], valor: "" }] } };
-assert.match(validarEtapa(2, calculado, ["delivery_pricing"]).erros[0], /^Bairros com taxa própria, linha 1: falta o valor/);
+assert.match(validarEtapa(2, calculado, ["delivery_pricing"]).erros[0], /^Bairros com preço próprio, Centro: falta o valor/);
 // retirada que fecha antes de abrir
 const retirada = { ...base, has_pickup: true, has_custom_pickup_hours: true, payment_pickup: ["pix"], pickup_schedule: [{ days: ["sab"], open: "14:00", close: "12:00" }] };
 assert.match(validarEtapa(2, retirada, ["pickup_schedule"]).erros[0], /fechamento tem de ser depois/);
@@ -62,7 +62,7 @@ const semTerca = [base.delivery_schedule[0], { ...base.delivery_schedule[0], day
   .map((g, i) => (i === 0 ? { ...g, days: ["seg", "qua", "qui", "sex"] } : g));
 const imirim = validarEtapa(2, { ...base, delivery_schedule: semTerca }, ["delivery_schedule", "_frete_modelo"]);
 assert.equal(imirim.erros.length, 1, JSON.stringify(imirim.erros));
-assert.match(imirim.erros[0], /^Ter: preencha a janela de entrega/);
+assert.match(imirim.erros[0], /^Ter: preencha o horário de entrega/);
 assert.match(imirim.erros[0], /Remover estes dias/);
 assert.equal(validarTudo({ ...base, delivery_schedule: semTerca }, ["delivery_schedule"]).etapaErro, 2);
 // grupo único sem horário: não existe o botão "Remover estes dias", então a dica não aparece
@@ -115,7 +115,7 @@ assert.match(validarEtapa(1, { ...base, personal_phone_extra: "5513974088382" },
 
 console.log("vendedorValidation: ok");
 
-// ── entrega só "Dentro da janela" com janela longa = aviso (23/11/2026); 3 h (Bauru) ou "Em até X min" = nada ──
+// ── entrega só "Dentro do horário" com horário longo = aviso (23/11/2026); 3 h (Bauru) ou "Em até X min" = nada ──
 {
   const longa = { ...base, delivery_schedule: [{ ...base.delivery_schedule[0], delivery_start: "09:00", delivery_end: "18:00", order_cutoff: "17:00" }] };
   const r = validarEtapa(2, longa, Object.keys(longa));

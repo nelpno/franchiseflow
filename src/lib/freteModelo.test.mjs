@@ -196,7 +196,7 @@ console.log("freteModelo: ok");
   const t0 = mod.grupos[0].tipos[0];
   const comSaidas = (saidas) => ({ ...mod, grupos: [{ ...mod.grupos[0], tipos: [{ ...t0, saidas }] }] });
   assert.deepEqual(pm(comSaidas([])).map((p) => p.chave), ["g0.t0.saidas"]);
-  assert.match(pm(comSaidas(["07:00", "11:00"]))[0].msg, /saída das 7h fica fora da janela \(8h às 19h\)/);
+  assert.match(pm(comSaidas(["07:00", "11:00"]))[0].msg, /saída das 7h fica fora do horário de entrega \(8h às 19h\)/);
   assert.deepEqual(pm(mod), []);
   // bairro só na quarta: limpeza ordena e some quando vazio
   const ind = { versao: 1, raio_km: 10, grupos: [{ dias: ["seg", "ter", "qua", "qui", "sex", "sab"], tipos: [{ nome: "Entrega", inicio: "09:00", fim: "18:00", promessa: "janela", taxa: { modo: "fixa", valor: 8 } }] }],
@@ -274,7 +274,7 @@ console.log("freteModelo: ok");
   assert.deepEqual(problemasDoModelo(com({ por_dia: { seg: 9, ter: 9, qua: 9, qui: 9, sex: 9, sab: 9 } }), { estruturado: true }), []);
   // bairro "só em" alguns dias: o grupo conta só esses dias
   assert.deepEqual(problemasDoModelo(com({ dias: ["sab", "dom"], por_dia: { sab: 15 } }), { estruturado: true }), []);
-  assert.match(problemasDoModelo(com({ dias: ["dom"], por_dia: { sab: 15 } }), { estruturado: true })[0].msg, /não está marcado em "Só em"/);
+  assert.match(problemasDoModelo(com({ dias: ["dom"], por_dia: { sab: 15 } }), { estruturado: true })[0].msg, /não está em "Entrega aqui só em"/);
   // dia sem entrega
   const semDom = { ...base, grupos: [base.grupos[0]], zonas: [{ nomes: ["Santos"], valor: 10, por_dia: { dom: 12 } }] };
   assert.match(problemasDoModelo(semDom, { estruturado: true })[0].msg, /não tem entrega/);

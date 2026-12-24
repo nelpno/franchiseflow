@@ -38,7 +38,7 @@ assert.equal(por("entrega no mesmo dia").resposta,
   "Hoje dá para receber na programada, das 16h às 19h, por R$ 10, ou na imediata, das 10h às 19h, que chega em até 60 min, por R$ 15.");
 assert.equal(por("pede para amanhã").rotulo, "Sexta, 18/09, 18h30 · pede para amanhã");
 assert.equal(por("pede para amanhã").resposta, "Entregamos sim! Amanhã, sábado, a entrega fica das 10h às 13h, por R$ 15.", "vale a tabela do dia da entrega");
-const bairros = g.filter((x) => x.rotulo === "Bairro com taxa própria");
+const bairros = g.filter((x) => x.rotulo === "Bairro com preço próprio");
 assert.equal(bairros.length, 2);
 assert.equal(bairros[0].resposta, "Entregamos! No Acapulco a entrega é R$ 20 em qualquer horário: das 16h às 19h ou das 10h às 19h (em até 60 min).");
 assert.equal(por("depois do horário").resposta,
@@ -48,8 +48,8 @@ assert.equal(por("Pagamento").resposta,
   "Na entrega aceitamos Pix, crédito, débito e dinheiro. O cartão é na maquininha, na hora da entrega. Na retirada, Pix e dinheiro. Pode buscar sim, com horário combinado aqui pelo WhatsApp, na Rua Nove, 94, Vila Zilda.");
 
 const conf = montarConferencias(GUARUJA);
-assert.ok(conf.some((c) => c.texto === "De segunda a sexta: o prazo em minutos aparece só na imediata; a programada fala só da janela."));
-assert.ok(conf.some((c) => c.texto.startsWith("Os bairros com taxa própria valem")));
+assert.ok(conf.some((c) => c.texto === "De segunda a sexta: o prazo em minutos aparece só na imediata; a programada fala só o horário."));
+assert.ok(conf.some((c) => c.texto.startsWith("Os bairros com preço próprio valem")));
 assert.ok(conf.some((c) => c.texto === "Sábado e domingo: pedidos até as 13h. Depois disso, fica para o próximo dia de entrega."));
 
 // ---- frete por faixa de km (a maioria): mesma conta que o robô faz lendo a tabela

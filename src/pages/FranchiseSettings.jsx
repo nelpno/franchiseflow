@@ -1198,7 +1198,7 @@ function FranchiseSettingsContent() {
                   <div className="flex items-start gap-2 p-3 rounded-xl bg-warn-soft border border-warn/30">
                     <MaterialIcon icon="info" size={16} className="text-warn-ink mt-0.5 shrink-0" />
                     <p className="text-xs text-warn-ink">
-                      Seu frete está em texto livre ("por modalidade"). O cartão novo, com tipos de entrega e bairros com taxa própria, entra quando o suporte passar o seu frete para o formato novo com você.
+                      Seu frete está em texto livre ("por modalidade"). O cartão novo, com tipos de entrega e bairros com preço próprio, entra quando o suporte passar o seu frete para o formato novo com você.
                     </p>
                   </div>
                   <QuemEntrega value={formData.delivery_method} onChange={(v) => handleInputChange('delivery_method', v)} />
@@ -1614,7 +1614,7 @@ function FranchiseSettingsContent() {
                         <MaterialIcon icon="warning" size={14} className="mt-0.5 shrink-0" />
                         <span>
                           {modoFrete === 'estruturado'
-                            ? 'Frete por bairro ou condomínio não vale aqui: o robô cobra o frete do cadastro. Cadastre na etapa Entrega e retirada, em Bairros com taxa própria (R$ 0 é grátis), e apague daqui.'
+                            ? 'Frete por bairro ou condomínio não vale aqui: o robô cobra o frete do cadastro. Cadastre na etapa Entrega e retirada, em Bairros com preço próprio (R$ 0 é grátis), e apague daqui.'
                             : 'Frete por bairro ou condomínio não vale aqui: o robô pode cobrar errado. Fale com o suporte para ligar o frete calculado e cadastrar o lugar com a taxa certa.'}
                         </span>
                       </p>

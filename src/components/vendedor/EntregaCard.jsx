@@ -540,7 +540,7 @@ function Resultado({ r, km, raio, mostrarRota }) {
       <div className={caixa}>
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <span className="text-[10px] uppercase tracking-widest font-bold text-ink-2/50">{dp.dia}</span>
-          {r.bairro_com_taxa && <span className="px-2 py-0.5 rounded-md bg-warn-soft text-warn-ink text-[11px] font-semibold">Bairro com taxa própria</span>}
+          {r.bairro_com_taxa && <span className="px-2 py-0.5 rounded-md bg-warn-soft text-warn-ink text-[11px] font-semibold">Bairro com preço próprio</span>}
         </div>
         {dp.opcoes.length ? dp.opcoes.map((o) => (
           <div key={o.tipo} className="flex flex-wrap items-baseline gap-x-2">
