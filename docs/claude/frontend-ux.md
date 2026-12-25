@@ -9,6 +9,7 @@
 - Listas Supabase: SEMPRE sort explícito no frontend (ordem muda após updates)
 - Inline edit mobile: `onClick={e => e.stopPropagation()}` + `inputMode="numeric"`. `active:` (NÃO `hover:`)
 - Queries: tabelas que crescem (Sale, Expense, DailySummary, ConversationMessage) DEVEM usar `fetchAll: true` (pagina internamente de 1000 em 1000). Tabelas pequenas/fixas podem usar `limit` numérico
+- **`fetchAll` pagina pela coluna `id`** (24/12/2026): view ou tabela sem `id` dá 400 e a tela mostra vazio. Passe `chave: "<coluna única>"` (ex.: `cliente_credito_saldos` com `chave: "contact_id"`; sem isso o saldo de crédito nunca apareceu em Meus Clientes).
 - AdminDashboard: 10 queries paralelas `Promise.allSettled` — maioria com `fetchAll: true`. Auto-retry na query de franquias
 - AdminDashboard layout order: Stats → Mini-cards (Bot+Financeiro) → Ranking → Gráfico → Alertas (colapsado) → Health Score (colapsado). `CollapsibleSection` local usa Radix Collapsible
 - BotSummaryCard: SEMPRE filtrar `startOfMonth` (mês atual). Após refactor d1828d3, consome `botSummary` aggregates (per-franchise per-day) do RPC `get_bot_conversation_summary` em vez do array bruto de conversas

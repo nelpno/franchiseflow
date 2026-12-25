@@ -5,6 +5,7 @@
 ### Customer Success Cockpit (20/06/2026)
 Fila priorizada de saúde da rede pro papel `customer_success` (Celso): quem precisa de atenção, por quê, e worklist de ação. Tiers 🔴 crítico / 🟡 atenção / 🏆 destaque / 🟢 saudável / ⚪ dormente.
 
+> **Tela atual = seção "24/12/2026" no fim deste arquivo** (lista à esquerda, unidade à direita). O quadro de 4 colunas, o Radar, `FranchiseDrawer.jsx`, `CsBoard`, `CsCard`, `CsRadarPanel` e `tierConfig.js`, citados abaixo, não existem mais; o que segue vale pelo banco (`cs_tasks`, RPCs, papéis).
 > **⚠️ v2 — Mural Kanban (30/06/2026): os bullets ABAIXO descrevem o v1 (lista). O modelo mudou pra board de tarefas.**
 - **Modelo atual = `cs_tasks`** (N cartões/franquia + cartões sem franquia). A `cs_worklist` (1 status/franquia) ficou **deprecada** (mantida, não dropada; migrada 1:1 → `cs_tasks source='manual'`). `cs_worklist_events` ganhou `task_id` (eventos por cartão) + tipos `move/auto_open/auto_resolve`; `franchise_id` virou nullable.
 - **UI**: board de 4 colunas `a_fazer→em_andamento→aguardando_retorno→feito` (drag-drop `@hello-pangea/dnd` + "mover para" no mobile; coluna Feito recolhível) + aba **Radar** (reusa a lista por tier, preserva a visão rede-inteira). Detalhe do card = **Dialog central estilo Trello** (`FranchiseDrawer.jsx` — apesar do nome, é Dialog não Sheet; 3 modos franquia/geral/preview-Radar; raio-x colapsável). Componentes novos: `CsBoard/CsCard/QuickAddCard/CsRadarPanel` + `COLUMN_CONFIG` em `tierConfig.js`.

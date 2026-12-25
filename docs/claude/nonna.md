@@ -26,3 +26,4 @@ Uso que decidiu: quase toda pergunta vinha das 4 sugestões, iguais em toda tela
 - **Base**: fatos novos (robô, alergia, conservação, porção, massa de pastel, mapa, retorno do investimento) tirados do guia/FAQ, da tela e da ficha de produção usada pelo robô vendedor. "Desligar o robô de vez" continua sendo Falar com a Maxi (não há botão nem horário marcado).
 - **Gerar a base numa worktree**: `universidade.md` não vem no git; o gerador agora para se ele faltar (antes saía sem as apostilas, calado).
 - **Rodar sem deploy** (sem Deno nesta máquina): `.tmp/cs-nonna-menu/nonna/servir.mjs` sobe a função do worktree em `localhost:8787`; `rodar-eval.mjs` manda as 25 perguntas de `eval-nonna.json`.
+- **Histórico de 6 meses** (Nelson, 24/12/2026): o cron `assistente-log-retencao-6m` (04:35 UTC) apaga pergunta com mais de 6 meses; SQL `supabase/2026-12-24-nonna-historico-6-meses.sql`. A Nonna diz isso quando perguntam.

@@ -13,3 +13,12 @@
 - Passo novo num guia também muda a contagem do `docs/guias-ajuda-v2.md` (o teste compara passo a passo): texto a mais cabe num passo que já existe; passo novo = mexer no documento junto.
 - Harness: nunca `remove()` no toast do sonner (o React quebra com `insertBefore` e a tela some); para esconder entre fotos, `style.display='none'`. Tabela nova lida pela tela = linha no `T` de `mocks/supabase.js` (ex.: `produto_codigo_barras`, prévia `s-bipar.mjs <pasta-saida>`).
 - `gera.mjs` do manual lança o Edge e falha ("Failed to launch the browser process"): rodar uma cópia com `executablePath` do Chrome (`sed 's#executablePath: EDGE#executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe"#' gera.mjs > gera-chrome.mjs`) e apagar depois.
+
+## Tela com sessão real, só leitura (24/12/2026)
+
+Pasta `.tmp/cs-nonna-menu/` (não versionada). Existe porque uma varredura sem trava derrubou consultas do robô e do cardápio e chamou webhook de produção.
+
+- `sessao.mjs`: `navegador()` e `pagina(b, "admin"|"franq", base, { L, A })`. `COMO=manager|customer_success` mostra a tela com outro papel. `COMO=franchisee UNIDADE=<código>` mostra o app como a dona daquela unidade, com os dados dela, sem gerar login; `p.semFiltro` lista as tabelas lidas sem filtro de unidade (na conta dela o banco filtraria).
+- `trava.mjs`: só localhost, o app, o Supabase e as fontes passam; gravação, webhook do n8n, zuck e troca de senha são barrados. `guarda.mjs`: cada leitura vai ao banco uma vez e depois sai do disco (20 h), no máximo 2 por vez; `SEM_BANCO=1` nunca vai ao banco.
+- No máximo 3 páginas abertas somando todos os processos (vaga em `respostas/pagina-*`): fechar com `p.browserContext().close()`.
+- `no-ar.mjs [franq|admin]` confere a versão publicada; `auditoria.mjs` mede letra, contraste, alvo de toque e vazamento em cada largura.
