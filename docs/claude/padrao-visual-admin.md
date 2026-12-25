@@ -15,7 +15,7 @@
 
 | Peça | Arquivo | Cobre |
 |---|---|---|
-| Classes do padrão (constantes) | `shared/adminUi.js` | `PAGINA`/`PAGINA_LARGA` (P1/P2), `H1`, `SUBTITULO`, `LINK_VOLTAR`, `CARTAO`/`CARTAO_CLICAVEL`/`H3_CARTAO` (K1/K2/K11), `TOM_MAXI`/`TOM_CHEGADA`/`TOM_ATENCAO` (K5), `ROTULO`/`NUMERO_GRANDE`/`COMPARACAO` (K6), `H2`, `BTN_PRIMARIO`/`BTN_SECUNDARIO`/`BTN_CONTORNO_MARCA`/`LINK_ACAO` (B1–B4), `LISTA`/`CABECALHO_LISTA` (T1/T3), `CHIP*` (F1–F3) |
+| Classes do padrão (constantes) | `shared/adminUi.js` | `PAGINA`/`PAGINA_LARGA` (P1/P2), `H1`, `SUBTITULO`, `LINK_VOLTAR`, `CARTAO`/`CARTAO_CLICAVEL`/`H3_CARTAO` (K1/K2/K11), `TOM_MAXI`/`TOM_CHEGADA`/`TOM_ATENCAO` (K5), `ROTULO`/`COMPARACAO` (K6), `H2`, `BTN_PRIMARIO`/`BTN_SECUNDARIO`/`BTN_CONTORNO_MARCA`/`LINK_ACAO` (B1–B4), `LISTA`/`CABECALHO_LISTA` (T1/T3), `CHIP*` (F1–F3) |
 | Cabeçalho da página | `shared/PageHeader.jsx` | C1–C10: `voltar` ("← Voltar para X"), `acima` (data da saudação), `titulo`, `subtitulo`, slot `mes`, `situacao` (C9), slot `acao`. Exporta também `BuscaCabecalho` (C5–C7) e `AcaoPrincipal` (B1 h-11; ícone de 44 px no celular) |
 | Seletor de mês | `shared/MonthStepper.jsx` | C8 (extraído do Financeiro): `mes`, `min`, `max`, `onChange` em "yyyy-MM" |
 | Mais ações | `shared/MaisAcoesMenu.jsx` | C11, C12, B7: 1 item vira botão secundário, 0 itens não renderiza, `perigo: true` em `text-err`. `pedidos/MaisAcoesMenu.jsx` virou reexport |
@@ -30,11 +30,27 @@ Galeria (prévia sem login): `npx vite --config .tmp/harness-shared/vite.config.
 
 | # | Regra | Classes |
 |---|---|---|
-| P1 | Toda página admin usa o mesmo invólucro | `mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8` |
+| P1 | Toda página admin usa o mesmo invólucro | `PAGINA`; tela de trabalho diário (Hoje, Pedidos, Financeiro, Marketing, Canais) usa `PAGINA_DENSA` (`space-y-4`), sem subtítulo que só explica a tela |
 | P2 | Exceção de largura só no quadro Kanban do Mural (colunas lado a lado) | mesmo padding, `max-w-none` |
 | P3 | Espaço entre blocos da página = `space-y-6`. Dentro de um bloco = `space-y-3` (lista) ou `gap-3` (grade) | nunca `space-y-5`/`space-y-7` misturados |
 | P4 | Fundo da página vem do Layout (`bg-surface`); a página não repinta o fundo | tirar `bg-surface` das páginas |
 | P5 | No celular o conteúdo não fica atrás da barra de baixo | último bloco com `pb-24 md:pb-0` quando houver barra fixa própria (Ficha: `pb-36`) |
+
+### Larguras: `csm`/`cmd`/`clg`, não `sm`/`md`/`lg` (24/12/2026)
+
+O menu lateral come 256 px a partir de 768 de janela, então `md:` ligava com 512 px de conteúdo e cortava texto no tablet.
+Nas telas da equipe use as variantes do `tailwind.config.js` medidas no espaço que sobra: `csm` = 640, `cmd` = 768 e
+`clg` = 1024 px de **conteúdo** (janela de 1280 para cima). `md:` fica só para o que depende do menu em si.
+
+| # | Regra |
+|---|---|
+| L1 | Tabela larga só em `clg`; abaixo disso, linha de lista com o que decide (nome, número, motivo) |
+| L2 | Lista comprida mostra 15 e o botão "Ver as outras N"; filtro ou busca procura em todas |
+| L3 | A linha inteira (ou o cartão inteiro) é o alvo, com seta à direita; texto que parece link e não leva a nada não existe |
+| L4 | Chegou filtrado por uma unidade: faixa "Mostrando só X · Ver todas →"; a volta à ficha é do `PageHeader` |
+| L5 | Detalhe que não muda a decisão do dia vai em `<details>` com seta |
+
+Conferir antes de publicar: nenhum texto cortado ou sobreposto em 390, 430, 768, 820, 1024, 1366 e 1920.
 
 ## 2. Cabeçalho da página
 
@@ -48,14 +64,14 @@ Subtítulo de uma frase
 |---|---|---|
 | C1 | Contêiner do cabeçalho | `flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between` |
 | C2 | Título h1, **sem ícone** | `font-plus-jakarta text-2xl sm:text-3xl font-extrabold tracking-tight text-ink` |
-| C3 | Subtítulo: uma frase que diz o trabalho da tela, sem dica de teclado | `mt-1 max-w-2xl text-sm text-ink-2` |
+| C3 | Subtítulo só quando traz dado (período, data, situação); nunca para explicar a tela | `mt-1 max-w-2xl text-sm text-ink-2` |
 | C4 | Volta: texto completo "← Voltar para Hoje" (nunca só "← Hoje") | `text-sm font-semibold text-brand-dark hover:underline` |
 | C5 | Controles do cabeçalho têm a mesma altura | `h-11 rounded-xl` (busca, ação, caixa do seletor de mês) |
 | C6 | Busca ocupa a linha inteira no celular; a ação fica ao lado dela | busca `flex-1 sm:w-72`; ação "Nova X" como ícone `add` 44 px no celular |
 | C7 | Placeholder da busca cabe em 390 px e em 1440 px | até ~24 caracteres ("Buscar unidade ou pessoa"); texto completo no `sr-only` |
 | C8 | Seletor de mês = o do Financeiro | caixa `rounded-xl border border-surface-line bg-white p-1`; setas `h-10 w-10 rounded-lg text-ink-2 hover:bg-surface`, `aria-label="Mês anterior"/"Próximo mês"`; mês `min-w-[140px] text-sm font-semibold text-ink` |
 | C9 | Tela que mostra situação atual (não do mês) põe no lugar do seletor | `text-sm text-ink-3`: "Situação de hoje, 26/09" |
-| C10 | Hoje é a única com saudação: data acima (`text-sm text-ink-3`) e a saudação usa a mesma classe de C2 | nada de `md:text-[32px]` |
+| C10 | Hoje é a única com saudação: data embaixo (`text-sm text-ink-3`) e a saudação usa a mesma classe de C2 | nada de `md:text-[32px]` |
 | C11 | Ações raras ou perigosas (excluir, reajustar valor de todos, cadastro em lote) ficam em "Mais ações", nunca soltas ao lado da ação principal | `components/shared/MaisAcoesMenu.jsx` |
 | C12 | Menu "Mais ações" com um só item não existe: vira botão secundário | — |
 

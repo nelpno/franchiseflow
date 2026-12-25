@@ -40,7 +40,7 @@
 - **Dois elementos visualmente idênticos lado a lado (input editável + display calculado) = dead clicks garantidos**. Differenciar o display read-only com `bg-[#f5f3f0] rounded-md cursor-default select-none` + `title="..."`. Aplicado em [SaleForm.jsx:1093](../../src/components/minha-loja/SaleForm.jsx#L1093) (commit `2e5769b`) — subtotal por linha resolvia 49 dead clicks em `SPAN.text-sm[2]` (franqueado clicava no subtotal achando ser input)
 - **Tap target mínimo 48px** (Apple/Google) em botões de seleção grupada (PIX/Crédito/etc): `p-3 min-h-[48px] border-2` + `font-bold` quando selecionado. Sem isso, heatmap mostra calor disperso ENTRE os botões. Aplicado em SaleForm Pagamento (commit `2e5769b`)
 - Clickable text pattern: `cursor-pointer hover:underline hover:text-[#b91c1c] transition-colors`
-- Cards navegáveis: usar `Link` condicional (não `onClick+navigate`) para a11y (Tab+Enter, right-click). Ex: StatsCard `href` prop
+- Cards navegáveis: usar `Link` condicional (não `onClick+navigate`) para a11y (Tab+Enter, right-click).
 - TabEstoque inline edit: NUNCA onClick na `<TableRow>` (conflita com handleCellClick em quantity/min_stock/sale_price). Apenas `product_name` clicável
 - TabEstoque card view (mobile): DEVE ter 3 botões (edit, ocultar, delete) — manter paridade com table view (desktop)
 - TabEstoque adicionar produto: autocomplete mostra produtos padrão da rede (RPC `get_standard_product_catalog`). Seleção preenche campos e marca `created_by_franchisee: false`
@@ -55,7 +55,6 @@
 - **Priorizar fixes UX por VOLUME × RATE** (não só rate). Caso 28/05: quase pulei `/Vendas` (148 dead clicks PC, 25% rate) priorizando `/Gestao?tab=reposicao` (23 dead, 29% rate). Volume absoluto importa mais — Vendas ficou no top
 - **Dead clicks nesta app são predominantemente DESKTOP** (validado 28/05/2026): `/Vendas` PC 148 vs Mobile 12, `/FranchiseSettings` PC 47 vs Mobile 4, `/Gestao` PC 43 vs Mobile 7. Mobile UX está saudável. NÃO auto-priorizar mobile sem dados — contra a intuição padrão
 - Mensagens de UI com horário: usar "às 02h" (preposição = ponto no tempo), NUNCA "após 02h" (interpretado como "a cada 2 horas")
-- `getFranchiseDisplayName(f)` SEM passar `config` (segundo arg) cai em fallback `f.city`. Para dropdown/seleção sem config carregado, usar diretamente `f.name + ' — ' + f.city + '/' + f.state_uf`
 - `TabResultado.jsx:643` aceita prop `franchiseId` — fetcha sales/expenses/inventory/auditLogs da franquia. Reusável em admin (ex: /Financeiro tab "Por Unidade" passa franchiseId selecionado pra mostrar visão idêntica do franqueado, com poder de editar)
 - **`TabResultado` carrega o histórico INTEIRO** (`Sale`/`Expense`/`SaleItem`/`InventoryItem` com `fetchAll: true`, sem janela de data) → agregações cross-mês/ano saem client-side **sem RPC/query nova**. Card **"Acumulado em {ano}"** (`ResumoAnoCard`, commit `edc3f73` 25/06): soma `lucroCaixa` de jan→mês selecionado (segue o ano do mês navegado) + 3 stats (melhor mês / meses no azul / média) + mini-curva cumulativa (recharts `AreaChart` ancorado no zero, `domain={[min→Math.min(0,min), ...]}`); some sozinho com <2 meses de dado no ano. A "Evolução · 6 meses" continua como visão operacional separada (não fundir)
 

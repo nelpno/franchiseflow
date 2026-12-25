@@ -15,7 +15,7 @@ npm run test:unit   # para no 1º que falha. Todos um a um: for f in $(grep -o '
 node .tmp/deploy.mjs                   # force update do serviço no Portainer (depois do push)
 npx supabase functions deploy <nome> --project-ref sulgicnqqopyhulglakd [--no-verify-jwt] --yes   # SUPABASE_ACCESS_TOKEN = SUPABASE_MANAGEMENT_TOKEN do .env; asaas-billing: conferir antes com npx deno check index.ts
 ```
-- ⏳ `src/lib/mensagemFranqueado.test.mjs` falha no "aviso de entrega (L3)" desde o guard de voz de 23/10 e para ali (os testes seguintes não rodam).
+- **Teste de tela com sessão real não encosta em produção (24/12/2026):** passar por trava (só localhost, Supabase e fontes; gravação e webhook do n8n barrados) + guarda-respostas (cada leitura vai ao banco 1 vez), no máximo 3 páginas por vez. Varredura sem isso derrubou consultas do robô e do cardápio (~150 estouros em 1 h) e chamou webhook do CAPI. → previas-e-manual
 - Deploy = push → `node .tmp/deploy.mjs` → conferir pelo **conteúdo** no live (~75 s de 502). Push: `git -c credential.helper= -c "credential.helper=!gh auth git-credential" push origin main` (`git push` puro TRAVA). Prova: `git ls-remote origin main` = `git rev-parse main`. Qual chunk grepar: `deploy-verificacao.md`.
 - ASAAS sem o painel: `select public.cron_sync_asaas_subscriptions();` e ler `net._http_response` (a service role do `.env` dá 401 na edge). Outra ação admin da edge: `net.http_post` com o segredo `asaas_sync_key` do Vault e `body` `{action, franchise_id}` (ex.: CPF→CNPJ = `update franchises set cpf_cnpj` + `sync-customer-document`). → asaas
 

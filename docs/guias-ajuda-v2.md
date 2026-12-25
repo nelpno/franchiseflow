@@ -13,7 +13,7 @@
 **No celular**, a barra de baixo tem 5 botões: **Início** · **Vendas** · **Nova venda** (o redondo com +, no meio) · **Estoque** · **Mais**.
 - **Estoque** abre a tela Estoque, com duas abas no alto: **Estoque** (o que você tem e quanto vende) e **Reposição** (onde se faz o pedido à fábrica).
 - **Mais** abre a lista: Gestão, Meus Clientes, Marketing, Meu robô, Pagamentos e Ajuda. Enquanto a unidade está começando, "Primeiros passos" aparece em primeiro.
-- **Mais › Gestão** abre o **Resultado** (quanto sobrou no mês). Na Início, o atalho **Resultado do mês** leva ao mesmo lugar.
+- **Mais › Gestão** abre o **Resultado** (quanto sobrou no mês). Na Início, o atalho **Resultado** leva ao mesmo lugar.
 - **Falar com a Maxi** fica em **Mais › Ajuda** (no fim da tela) e no fim de cada guia.
 - Para sair do app: toque na bolinha com a sua inicial, no alto à direita, e em **Sair da conta**.
 - O botão **Nonna**, no alto de cada tela (ao lado do sino), abre a assistente da Maxi; quando a tela tem guia, ele aparece ali como **Guia desta tela**. Até 16/12/2026 era um **?** que abria só o guia.
@@ -88,26 +88,24 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Quando usar:** sua unidade está abrindo e você quer saber o que fazer primeiro.
 
 **Passos**
-1. Na tela Início, toque em **Continuar**, no cartão vermelho (ou toque em **Mais** e em **Primeiros passos**). Abre a trilha com os 5 passos.
-   - Imagem: cartão vermelho "Primeiros passos" da Início. Círculo em **Continuar**. (existe: `primeiros-passos-6.webp`)
-2. No alto da trilha, leia o cartão "Agora". Ele mostra a próxima tarefa. Toque no botão vermelho dele para ir à tela certa.
-   - Imagem: cartão "Agora". (existe: `primeiros-passos-1.webp`)
-3. Siga os 5 passos na ordem: seus dados, primeiro pedido, seu robô vendedor, seu espaço e a chegada do pedido, lançamento e primeira venda. Passo pronto fica verde. Nenhum passo trava o outro (ordem nova desde 29/11/2026: o pedido vem cedo porque fecha no domingo às 21h e chega em até 10 dias).
+1. Na Início, no cartão vermelho, toque em **Ver os 5 passos** (ou toque em **Mais** e em **Primeiros passos**).
+   - Imagem: cartão vermelho da Início. Contorno em **Ver os 5 passos**. (existe: `primeiros-passos-6.webp`)
+2. O primeiro cartão mostra a próxima tarefa. Toque no botão vermelho dele para ir à tela certa, ou em **Como fazer** para ler o passo a passo.
+   - Imagem: cartão da próxima tarefa. (existe: `primeiros-passos-1.webp`)
+3. Siga os 5 passos: seus dados, primeiro pedido, seu robô vendedor, chegada do pedido e primeira venda. Passo pronto fica verde. Nenhum passo trava o outro.
    - Imagem: lista dos 5 passos. (existe: `primeiros-passos-2.webp`)
-4. Toque num passo para ver as tarefas. Em **Como fazer** está o passo a passo.
+4. Toque num passo para ver as tarefas e as dicas. Toque numa linha para abrir o texto e os botões dela.
    - Imagem: passo aberto. (existe: `primeiros-passos-3.webp`)
-5. O que acontece fora do app, você confirma. Toque em **Marcar como feito**. A tarefa fica verde.
-   - Imagem: tarefa de confirmação. (existe: `primeiros-passos-4.webp`)
-6. Veja no bloco dourado **A Maxi faz por você** a parte da equipe: contrato, reunião de início, redes sociais, grupo, teste do robô e anúncios.
-   - Imagem: bloco dourado. (existe: `primeiros-passos-5.webp`)
+5. Veja no quadro dourado **A Maxi faz por você** a parte da equipe: redes sociais, grupo das franquias, pedido de teste no robô e anúncios.
+   - Imagem: quadro dourado. (existe: `primeiros-passos-5.webp`)
 
-**O que o app marca sozinho:** seus dados, o cardápio, o Meu robô preenchido, o robô respondendo, o primeiro pedido, a entrega e a primeira venda.
+**O que o app marca sozinho:** seus dados, o primeiro pedido, o Meu robô preenchido, o cardápio do robô, o WhatsApp respondendo, a entrega, o Cardápio digital na bio e a primeira venda. Não há nada para marcar; o resto da lista são dicas.
 
 **Deu certo quando:** os 5 passos ficam verdes. A equipe Maxi é avisada e confere tudo com você. Depois disso, "Primeiros passos" sai do menu.
 
-**Dica:** quando a trilha leva você para outra tela, aparece uma faixa no alto. Toque em **Voltar aos Primeiros passos** para voltar.
+**Dica:** quando a trilha leva você para outra tela, aparece uma faixa no alto. Toque nela para voltar.
 
-**Erro comum:** tocou em **Marcar como feito** sem querer. O botão passa a dizer **Feito · toque para desfazer**: toque nele de novo.
+**Erro comum:** procurar um botão para marcar a tarefa como feita. Não há: o app marca sozinho quando o dado aparece.
 
 **Se não resolver:** Falar com a Maxi (guia 30).
 
@@ -127,16 +125,16 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: aviso com o e-mail escrito. Seta no aviso.
 4. Abra o seu e-mail e toque no link da Maxi Massas.
    - Imagem: e-mail recebido (e-mail fictício). Círculo no link.
-5. Na tela "Crie sua senha", digite a senha em **Nova senha** e de novo em **Repita a senha**. Toque em **Criar senha e entrar**. O app abre na Início.
+5. Na tela "Crie sua senha", digite a senha em **Nova senha** (8 caracteres ou mais, com letras e números). Toque em **Criar senha e entrar**. O app abre na Início; unidade nova abre nos Primeiros passos.
    - Imagem: tela "Crie sua senha". Seta em **Criar senha e entrar**.
 
 **Deu certo quando:** você entra e vê a tela Início da sua unidade.
 
 **Dica:** o link vale por 24 horas e serve uma vez só. A senha precisa de 8 caracteres ou mais, com letras e números.
 
-**Erro comum:** o e-mail não chega. Olhe a caixa de spam e confira o e-mail digitado: a mensagem mostra o endereço que você escreveu. Se aparecer "Esse link já foi usado ou venceu", peça um link novo (passo 1).
+**Erro comum:** o e-mail não chega. Olhe a caixa de spam e confira o e-mail digitado: a mensagem mostra o endereço que você escreveu. Se aparecer "Esse link já foi usado ou venceu", toque em **Ainda não: receber outro link**.
 
-**Se não resolver:** na tela de entrada, toque em **Falar com a Maxi no WhatsApp** e diga o e-mail que você usa.
+**Se não resolver:** na tela de entrada, toque em **Não conseguiu? Fale com a Maxi** e diga o e-mail que você usa.
 
 ---
 
@@ -167,29 +165,31 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 ## 4. Lançar uma venda
 `slug: vendas` · **Onde começa:** botão redondo **Nova venda**, no meio da barra de baixo (no computador: Vendas › **Nova Venda**) · **Tempo:** 2 a 4 minutos
-> Fotos (S21.1): `vendas-1.webp`..`vendas-6.webp`, `vendas-kit.webp` (passo 4, 24/11/2026) e `pagamento-dividido-2.webp` (passo 6, 09/12/2026).
+> Fotos (refeitas em 24/12/2026): `vendas-1.webp`..`vendas-6.webp`, `vendas-kit.webp` (passo 4, 24/11/2026) e `pagamento-dividido-2.webp` (passo 6, 09/12/2026).
 
 **Quando usar:** você vendeu fora do robô (telefone, conhecido, balcão) e quer que a venda conte no mês e desconte do estoque.
 
 **Passos**
 1. Toque em **Nova venda**, o botão redondo com + no meio da barra de baixo. Abre a venda nova.
    - Imagem: barra de baixo. Seta no botão redondo. (existe: `vendas-1.webp`)
-2. Em **Cliente**, digite o nome ou o telefone e toque na pessoa. Cliente novo? Toque em **Novo contato**, preencha o nome e o telefone com DDD e toque em **Criar e selecionar**.
+2. Em **Cliente**, digite o nome ou o telefone e toque na pessoa. Cliente novo? Toque em **Cliente novo**, no fim da lista, e complete o que o app pedir (nome e WhatsApp com DDD): o cadastro é feito junto com a venda.
    - Imagem: campo **Cliente** com uma sugestão. (existe: `vendas-2.webp`)
 3. Em **Produtos**, busque cada produto e digite a quantidade em **Qtd.**. Para mais um produto, toque em **Adicionar produto**. Tem leitor de código de barras? Toque na busca e bipe a embalagem: cada bip soma 1 (os molhos de 250 g e o pão de queijo ainda não têm código).
    - Imagem: produtos da venda. (existe: `vendas-3.webp`)
 4. Vendeu um kit da promoção? Toque em **Kit da promoção**, embaixo dos produtos, escolha o kit e o sabor de cada item à escolha e toque em **Pôr o kit na venda**. Os produtos entram na venda (a bolsa também, e sai do Estoque) e a diferença até o preço do kit vai para o **Desconto**, com o motivo Promoção. Levou dois kits? Faça de novo. O botão só aparece quando a unidade tem kit no Cardápio digital (desde 24/11/2026).
    - Imagem: janela do kit com os sabores escolhidos. Contorno em **Pôr o kit na venda**. (existe: `vendas-kit.webp`)
-5. Em **Pagamento**, toque em como o cliente pagou (PIX, Dinheiro, Crédito…). O cliente ainda vai pagar? Ligue **Ainda vou receber**, logo abaixo.
+5. Em **Pagamento**, toque na forma: PIX, Crédito, Débito ou Dinheiro. Vale, link e aproximação ficam em **Vale, link ou 2 formas**. O cliente ainda vai pagar? Ligue **Ainda vou receber**.
    - Imagem: botões de pagamento. (existe: `vendas-4.webp`)
-6. Pagou em 2 formas (ex.: metade no PIX e o resto no cartão)? Escolha a 1ª forma e toque em **+ Pagou em 2 formas**, embaixo dos botões. Digite quanto foi na 1ª (ou toque em **Metade**) e escolha a forma do resto: o app mostra quanto falta. A taxa do cartão entra só na parte do cartão. Mudou de ideia? **Voltar a 1 forma** (desde 09/12/2026, pedido da Suzano e da Mogi).
+6. Pagou em 2 formas (ex.: metade no PIX e o resto no cartão)? Escolha a 1ª forma, toque em **Vale, link ou 2 formas** e depois em **+ Pagou em 2 formas**. Digite quanto foi na 1ª (ou toque em **Metade**) e escolha a forma do resto: o app mostra quanto falta. A taxa do cartão entra só na parte do cartão. Mudou de ideia? **Voltar a 1 forma** (desde 09/12/2026, pedido da Suzano e da Mogi).
    - Imagem: bloco "Pago em 2 formas" com Metade e Crédito escolhidos. (existe: `pagamento-dividido-2.webp`)
-7. Em **Entrega**, toque no botão **Entrega** se foi entrega. Confira o endereço e o **Frete (R$)**. O frete entra no valor da venda.
+7. Em **Entrega ou retirada**, toque em **Entrega** se foi entrega. Confira o endereço e o **Frete (R$)**. O frete entra no valor da venda.
    - Imagem: bloco Entrega. (existe: `vendas-5.webp`)
 8. Confira o total no rodapé e toque em **Registrar venda**. Aparece "Venda registrada!", com o botão **Comprovante**.
    - Imagem: rodapé com o total. Seta em **Registrar venda**. (existe: `vendas-6.webp`)
 9. À parte: pedido para outro dia? Em **Vendas**, toque na aba **Encomendas** e em **Nova encomenda**: cliente, produtos e o dia de entregar. A encomenda não baixa o Estoque nem entra no faturamento. No dia, toque em **Já entreguei**: abre a venda já preenchida. Ao montar o pedido à fábrica, as encomendas aparecem num quadro amarelo: marque e toque em **Somar ao pedido** (desde 24/11/2026).
    - Imagem: aba Encomendas com a encomenda aberta. Seta em **Nova encomenda**. (existe: `vendas-encomenda.webp`)
+
+**No computador, sem o mouse:** as setas andam na lista, Enter escolhe, Esc fecha a lista, Enter na quantidade abre o próximo produto e Ctrl + Enter registra a venda.
 
 **Deu certo quando:** aparece "Venda registrada!" e a venda está na lista de **Vendas**, com o valor certo.
 
@@ -238,7 +238,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: venda aberta. Círculo nos botões.
 
 **Caminho A — corrigir**
-3. Toque em **Editar**. Abre a venda já preenchida.
+3. Toque em **Editar**, ou direto nos produtos da venda. Abre a venda já preenchida.
    - Imagem: venda aberta. Seta em **Editar**.
 4. Mude o que estava errado e toque em **Salvar mudanças**. Pronto, não precisa mexer mais nela.
    - Imagem: rodapé da venda em edição. Seta em **Salvar mudanças**.
@@ -464,8 +464,8 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Caminho A — cadastrar produto próprio**
 1. Toque em **Estoque** (no celular, na barra de baixo; no computador, no menu à esquerda) e em **Adicionar**, acima da lista.
    - Imagem: botões acima da lista. Contorno em **Adicionar**. (existe: `produto-proprio-1.webp`)
-2. Em **Nome do Produto**, escreva o nome do que você vende. Depois, a quantidade que você tem, o custo (quanto você paga por uma unidade) e o preço de venda (quanto o cliente paga por uma unidade). A **Categoria** aparece só como texto e muda sozinha pelo nome. Serve também para o que não é massa (bolsa térmica, embalagem, vinho, cesta): cadastre com preço e quantidade e ponha no kit da promoção.
-   - Imagem: formulário "Adicionar Produto". (existe: `produto-proprio-2.webp`)
+2. Em **Nome do produto**, escreva o nome do que você vende. Depois, o custo (quanto você paga por uma unidade), o preço de venda (quanto o cliente paga) e, em **Quantos você tem**, a quantidade. **Avisar abaixo de** é o número em que o produto passa a aparecer como acabando. A categoria aparece embaixo do nome e muda sozinha. Serve também para o que não é massa (bolsa térmica, embalagem, vinho, cesta): cadastre com preço e quantidade e ponha no kit da promoção.
+   - Imagem: formulário "Adicionar produto". (existe: `produto-proprio-2.webp`)
 3. Toque em **Adicionar**, no fim do formulário. Aparece "Produto adicionado ao estoque." Pronto.
    - Imagem: fim do formulário. Contorno em **Adicionar**. (existe: `produto-proprio-3.webp`)
 
@@ -574,7 +574,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Quando usar:** saber se o mês deu resultado e para onde foi o dinheiro.
 
 **Passos**
-1. No celular, toque em **Mais** e em **Gestão**; no computador, em **Gestão** no menu à esquerda. Abre o **Resultado**. (Na Início, o atalho **Resultado do mês** leva ao mesmo lugar.)
+1. No celular, toque em **Mais** e em **Gestão**; no computador, em **Gestão** no menu à esquerda. Abre o **Resultado**. (Na Início, o atalho **Resultado** leva ao mesmo lugar.)
    - Imagem: tela **Resultado**. (existe: `resultado-1.webp`)
 2. Escolha o mês com as setas ao lado do nome do mês. **Tudo** soma desde o início, e em **Datas** você escolhe o começo e o fim.
    - Imagem: setas do mês. (existe: `resultado-2.webp`)
@@ -889,7 +889,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Passos**
 1. Abra o app no computador ou em outro celular. O celular da unidade vai ler o código que aparece nessa tela.
    - Imagem: sem recorte (ilustração de dois aparelhos).
-2. Toque em **Mais** e em **Meu robô**. No alto aparece **WhatsApp conectado** ou **WhatsApp desconectado**. Na dúvida, toque para conferir na hora.
+2. Toque em **Mais** e em **Meu robô**. No alto aparece **WhatsApp conectado**. Se caiu, aparece **WhatsApp desconectado** ou **Falta ler o QR Code**: toque em **Conferir de novo** para ter certeza.
    - Imagem: alto do Meu robô. Círculo no quadro do WhatsApp.
 3. Toque em **Gerar QR Code**. A janela abre com o código, que vale uns 2 minutos. Venceu? Toque em **Gerar outro**.
    - Imagem: janela com o código.
@@ -952,7 +952,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 
 **Deu certo quando:** a mensagem foi enviada. Um tique = enviada; dois tiques = chegou no celular da Maxi.
 
-**Dica:** diga o nome da unidade, a tela e o que você tocou. Print ajuda muito. Não consegue entrar no app? Na tela de entrada tem **Falar com a Maxi no WhatsApp**.
+**Dica:** diga o nome da unidade, a tela e o que você tocou. Print ajuda muito. Não consegue entrar no app? Na tela de entrada tem **Não conseguiu? Fale com a Maxi**.
 
 **Erro comum:** mandar no grupo das franquias. Dúvida da sua unidade vai no privado da Maxi.
 
@@ -997,26 +997,26 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Passos**
 1. Toque em **Início**. No celular, é o primeiro botão da barra de baixo; no computador, fica no menu à esquerda. É a tela que abre quando você entra no app.
    - Imagem: barra de baixo. Contorno em **Início**. (existe: `inicio-1.webp`)
-2. O quadro de cima mostra quanto a unidade vendeu no mês até hoje, quantas vendas e o valor médio. O selo no canto compara com o mesmo trecho do mês passado (por exemplo, **−8% que agosto**) e só aparece quando há base para comparar. Logo abaixo, o app sugere o próximo passo. A partir do dia 8, aparece uma previsão de quanto você pode vender até o fim do mês; não é um valor garantido. A mediana aparece se houve vendas nos 3 meses anteriores: é o valor do meio (R$ 800, R$ 1.000 e R$ 1.500 dão mediana de R$ 1.000). Toque em **Ver o resultado do mês** para abrir o Resultado.
+2. O quadro de cima mostra quanto a unidade vendeu no mês até hoje, quantas vendas e o valor médio. O selo no canto compara com o mesmo trecho do mês passado (por exemplo, **−8% que agosto**) e só aparece quando há base para comparar. Logo abaixo, o app sugere o próximo passo. A partir do dia 8, aparece uma previsão de quanto você pode vender até o fim do mês; não é um valor garantido. O seu normal aparece se houve vendas nos 3 meses anteriores: é o valor do meio (com R$ 800, R$ 1.000 e R$ 1.500, o normal é R$ 1.000). Toque em **Ver o resultado do mês** para abrir o Resultado.
    - Imagem: quadro do mês. (existe: `inicio-2.webp`)
 3. Quando há dado, o troféu mostra a sua posição entre as unidades da Maxi que venderam no mês (por exemplo, **12º de 58 em setembro**). A seta diz se você subiu ou caiu posições desde o mês passado. Ao lado aparece a posição de hoje, se já houve venda hoje. Embaixo, a posição em que você fechou o mês passado.
    - Imagem: quadro do ranking. (existe: `inicio-3.webp`)
 4. O quadro **Hoje** mostra quanto você vendeu hoje. A barra enche até a **Meta do dia**, que é a sua média dos últimos 30 dias mais 10%; ela aparece quando o app tem pelo menos 7 dias de histórico nesses 30 dias. Ao bater, aparece "meta do dia batida". Embaixo, os dias seguidos em que você bateu a meta. Toque em **Vendas de hoje** para ver as vendas.
    - Imagem: quadro Hoje com a barra e os dias seguidos. (existe: `inicio-4.webp`)
-5. O quadro **Evolução** mostra, em barras, quanto a unidade vendeu em cada um dos últimos 6 meses. A barra vermelha é o mês atual, que vai só até hoje. Embaixo está a sua mediana dos 3 meses anteriores (o valor do meio), quando você vendeu nos 3.
+5. O quadro **Evolução** mostra, em barras, quanto a unidade vendeu em cada um dos últimos 6 meses. A barra vermelha é o mês atual, que vai só até hoje. Embaixo está o seu normal nos 3 meses anteriores (o valor do meio), quando você vendeu nos 3.
    - Imagem: quadro Evolução. (existe: `inicio-5.webp`)
 6. O quadro **Agora** reúne o que pede uma ação sua: mensalidade perto de vencer (**Pagar**), vendas esperando você marcar como recebidas e o aviso da verba do anúncio (**Registrar**). Toque no aviso para ir direto à tela certa; no aviso da verba, toque em **Registrar**. Quando o app termina de conferir e não há avisos, aparece "Tudo em dia!".
    - Imagem: quadro Agora. (existe: `inicio-6.webp`)
 7. O quadro **Quem chamar hoje** traz até 3 clientes para chamar no WhatsApp, com a mensagem pronta. Toque em **Chamar** ao lado do nome: o WhatsApp abre com a mensagem pronta e o cliente já fica marcado como chamado, então confira e envie. Para abrir a lista inteira do dia, toque em **Ver os outros** ou em **Ver lista completa**. Se você nunca usou, antes dele aparece o convite "Conheça o Quem chamar hoje".
    - Imagem: quadro Quem chamar hoje. (existe: `inicio-7.webp`)
-8. No fim da tela há quatro atalhos. **Repor estoque** abre a Reposição, dentro de Estoque. **Clientes**, **Resultado do mês** e **Meu robô** também ficam no botão **Mais**. Vendas, Nova venda e Estoque já estão na barra de baixo.
+8. No fim da tela há quatro atalhos. **Repor estoque** abre a Reposição, dentro de Estoque. **Clientes**, **Resultado** e **Meu robô** também ficam no botão **Mais**. Vendas, Nova venda e Estoque já estão na barra de baixo.
    - Imagem: os quatro atalhos. (existe: `inicio-8.webp`)
 
 **Deu certo quando:** você acha na Início quanto vendeu no mês, como está no ranking, quanto falta para a meta de hoje e o que precisa fazer agora.
 
 **Dica:** comece o dia pelo quadro **Agora** e pelo **Quem chamar hoje**: são os dois que pedem uma ação sua.
 
-**Erro comum:** não vê a meta do dia, o ranking ou a projeção? Cada um só aparece quando o app tem base para calcular. Nos Primeiros passos, antes da 1ª venda, a Início mostra o cartão da trilha, a orientação da 1ª venda e os avisos de pagamento.
+**Erro comum:** não vê a meta do dia, o ranking ou a projeção? Cada um só aparece quando o app tem base para calcular. Nos Primeiros passos, antes da 1ª venda, a Início mostra o cartão da trilha e os avisos de pagamento.
 
 **Se não resolver:** Falar com a Maxi (guia 30).
 
@@ -1135,7 +1135,7 @@ Padrão: `public/tutoriais/<slug>-<n>.webp`, `<n>` = número do passo neste docu
 
 # (2) Perguntas frequentes
 
-1. **Por onde eu começo?** Na Início, toque em Continuar no cartão vermelho "Primeiros passos" (ou em Mais › Primeiros passos). → `primeiros-passos`
+1. **Por onde eu começo?** Na Início, no cartão vermelho "Primeiros passos", toque em Ver os 5 passos (ou em Mais › Primeiros passos). → `primeiros-passos`
 2. **A venda "A receber" conta no meu mês?** Sim, desde que foi lançada. "Recebi" só confirma que o dinheiro entrou. → `venda-recebida`
 3. **"Sobrou no mês" é o saldo do meu banco?** Não. É o que entrou com as vendas menos a taxa de cartão e os gastos lançados. → `resultado`
 4. **Preciso lançar o pedido à fábrica como gasto?** Não. Ele entra sozinho quando chega. A verba confirmada e a mensalidade paga também. → `lancar-gasto`
@@ -1148,6 +1148,9 @@ Padrão: `public/tutoriais/<slug>-<n>.webp`, `<n>` = número do passo neste docu
 11. **O link do e-mail venceu.** Peça outro em "Primeiro acesso ou esqueceu a senha?". O link vale 24 horas e serve uma vez. → `esqueci-senha`
 12. **Onde vejo quanto vendi de cada produto?** Em Mais › Gestão (o Resultado), toque em Ver todos os produtos. A lista abre no mês escolhido; para outras datas, mude De e Até e toque em Ver período. Dá para baixar em Excel ou PDF. → `vendas-por-produto`
 13. **Posso usar meu número pessoal no robô?** Não. Use um número só da unidade, com WhatsApp Business. (sem guia próprio)
+14. **O app tem cashback ou cartão fidelidade?** Não há automático. Para dar desconto: cupom ou promoção do Cardápio digital, ou o Desconto na venda. Troco que ficou pode virar crédito do cliente. → `credito-cliente`
+15. **O app emite nota fiscal para o cliente?** Não emite a NFC-e da unidade, e o comprovante não vale como nota. Precisa emitir? Veja com o contador. → `comprovante`
+16. **Como chamo um Uber para a entrega?** Em Vendas, abra a venda com entrega e toque em **Chamar Uber**: conta e preço seus. Use o celular. → `vendas`
 
 No app (`PERGUNTAS_FREQUENTES`) ficam as 9 que já existiam (algumas passaram a apontar para o guia novo que responde melhor) mais 5 novas.
 
