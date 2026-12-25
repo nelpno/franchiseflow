@@ -241,6 +241,16 @@ export function textoMesSeguinte(mesAlvo, resumoAlvo, total) {
   return `${mes} já abriu: ${resumoAlvo.pagaramCount} de ${total} pagaram até agora →`;
 }
 
+// Confirmar só vale para o que a pessoa conferiu: se a unidade trocou o valor ou o comprovante com esta tela aberta,
+// nenhuma linha casa e o banco devolve PGRST116 (24/12/2026).
+export function comoEstavaNaTela(payment) {
+  const w = { amount: payment.amount, status: payment.status };
+  if (payment.proof_url) w.proof_url = payment.proof_url;
+  return w;
+}
+export const mudouNaUnidade = (err) => err?.code === "PGRST116";
+export const AVISO_MUDOU = "A unidade corrigiu este pagamento agora. Confira o valor e o comprovante de novo.";
+
 export { mesesVerba };
 
 export const FILTRO_LABELS = {

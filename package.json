@@ -14,8 +14,7 @@
     "typecheck": "tsc -p ./jsconfig.json",
     "preview": "vite preview",
     "icons:check": "node scripts/icones-usados.mjs --check",
-    "icons:build": "node scripts/baixa-icon-font.mjs",
-    "smoke:retorno": "node scripts/smoke-retorno-marketing.mjs"
+    "icons:build": "node scripts/baixa-icon-font.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.6",

@@ -507,6 +507,7 @@ export default function SaleForm({
   // (undefined = ainda nao sabemos); missingPhone = digitado quando o contato nao tem. 28/09/2026.
   const [contactPhone, setContactPhone] = useState(undefined);
   const [missingPhone, setMissingPhone] = useState("");
+  const [clienteNovo, setClienteNovo] = useState(false);
   const [pedirTelefone, setPedirTelefone] = useState(false);
   const [semTelefoneOk, setSemTelefoneOk] = useState(false);
 
@@ -708,6 +709,11 @@ export default function SaleForm({
       }
     }
     if (draft.contactSearch) setContactSearch(draft.contactSearch);
+    if (!draft.contactId) {
+      if (draft.newContactName) { setNewContactName(draft.newContactName); setIsNewContact(true); }
+      if (draft.clienteNovo) setClienteNovo(true);
+    }
+    if (draft.missingPhone) setMissingPhone(draft.missingPhone);
     if (draft.paymentMethod) setPaymentMethod(draft.paymentMethod);
     if (draft.cardFeePercent != null) setCardFeePercent(draft.cardFeePercent);
     if (draft.dividir) {
@@ -746,6 +752,9 @@ export default function SaleForm({
           setContactSearch("");
           setContactPhone(undefined);
           setMissingPhone("");
+          setNewContactName("");
+          setIsNewContact(false);
+          setClienteNovo(false);
           setPedirTelefone(false);
           setSemTelefoneOk(false);
           setPaymentMethod("pix");
@@ -902,8 +911,8 @@ export default function SaleForm({
 
   // ---- Draft: auto-save with 1s debounce (new sale only) ----
   const draftData = useMemo(
-    () => ({ items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber }),
-    [items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber]
+    () => ({ items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber, newContactName, missingPhone, clienteNovo }),
+    [items, contactId, contactSearch, paymentMethod, cardFeePercent, feePassedToCustomer, dividir, metodo2, valorPrimeira, cardFeePercent2, deliveryMethod, deliveryFee, customerAddress, customerNeighborhood, discountType, discountInput, descontoMotivo, descontoCodigo, usarCredito, saleDate, observacoes, aindaVouReceber, newContactName, missingPhone, clienteNovo]
   );
 
   useEffect(() => {
@@ -1165,7 +1174,6 @@ export default function SaleForm({
 
   // Cliente novo: só falta o nome ou o telefone; o cadastro nasce no "Registrar venda" (antes eram dois campos
   // de novo e o botão "Criar e selecionar"; 34% das vendas à mão são de cliente cadastrado no mesmo dia).
-  const [clienteNovo, setClienteNovo] = useState(false);
   const handleOpenInlineCreate = () => {
     if (!isEditing) {
       usuarioMexeuContatoRef.current = true;
@@ -1183,6 +1191,20 @@ export default function SaleForm({
     } else {
       setInlineContactName(contactSearch);
       setInlineContactPhone("");
+    }
+  };
+
+  // O nome que ela escreveu, no campo do nome ou na busca (na busca, número não é nome).
+  const nomeDigitado = () =>
+    newContactName.trim() || (contactSearch.replace(/\D/g, "").length >= 8 ? "" : contactSearch.trim()) || null;
+  // O telefone já é de um contato sem nome (quase sempre o que veio do robô): o nome digitado completa o cadastro dele.
+  const porNomeSeFaltar = async (contato) => {
+    const nome = nomeDigitado();
+    if (!nome || contato.nome) return;
+    try {
+      await Contact.update(contato.id, { nome });
+    } catch (err) {
+      console.warn("Erro ao pôr o nome no contato:", err); // a venda segue no contato certo
     }
   };
 
@@ -1255,12 +1277,15 @@ export default function SaleForm({
     if (digits.length >= 8 && normalized) {
       try {
         const matches = await Contact.search(normalized, {
-          columns: "id, telefone",
+          columns: "id, telefone, nome",
           searchColumns: ["telefone"],
           criteria: franchiseId ? { franchise_id: franchiseId } : undefined,
           limit: 1,
         });
-        if (matches.length > 0) return matches[0].id;
+        if (matches.length > 0) {
+          await porNomeSeFaltar(matches[0]);
+          return matches[0].id;
+        }
       } catch { /* proceed to create */ }
     }
 
@@ -1417,11 +1442,12 @@ export default function SaleForm({
           const normalized = normalizePhone(missingPhone);
           const acharPorTelefone = async () => {
             const [outro] = await Contact.search(normalized, {
-              columns: "id, telefone",
+              columns: "id, telefone, nome",
               searchColumns: ["telefone"],
               criteria: franchiseId ? { franchise_id: franchiseId } : undefined,
               limit: 1,
             }).catch(() => []);
+            if (outro) await porNomeSeFaltar(outro);
             return outro?.id || null;
           };
           try {
@@ -1434,7 +1460,7 @@ export default function SaleForm({
                 const novo = await Contact.create({
                   franchise_id: franchiseId,
                   telefone: normalized,
-                  nome: contactSearch.trim() || null,
+                  nome: nomeDigitado(),
                   status: "cliente",
                   source: "manual",
                   endereco: customerAddress.trim() || null,

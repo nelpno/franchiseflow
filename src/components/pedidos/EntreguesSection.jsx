@@ -203,6 +203,9 @@ export default function EntreguesSection({
     };
   }, [limitesDoMes, statusAba, chaveBusca, testFranchiseIds, versao, refetchToken]);
 
+  // Trocou a busca: o que saiu da vista sai da seleção (excluir é para sempre).
+  useEffect(() => { setSelecionados(new Set()); }, [chaveBusca]);
+
   const toggleSelecionado = (id) => {
     setSelecionados((prev) => {
       const next = new Set(prev);

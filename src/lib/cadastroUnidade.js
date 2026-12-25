@@ -45,6 +45,7 @@ export const CAMPOS_FISCAIS = ["billing_email", "cpf_cnpj", "cep", "street_addre
 const FALTA = {
   name: "Dê um nome à unidade.",
   owner_name: "Escreva o nome de quem cuida da unidade.",
+  personal_phone_for_summary: "Escreva o WhatsApp de quem cuida da unidade.",
   billing_email: "Escreva o e-mail.",
   cep: "Digite o CEP com 8 números.",
   street_address: "Escreva a rua.",

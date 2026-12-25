@@ -34,6 +34,7 @@ export default function CadastroUnidade({ evo, nome, unit, admin, editar = null,
   const cadastro = useCadastroUnidade(evo, { verPessoas: admin });
   const convites = useConvites();
   const convite = convites.data?.find((c) => c.franchise_id === evo) || null;
+  const abrirEditando = useRef(editar); // só na chegada pelo link: salvou ou cancelou, a releitura não reabre o formulário
   const [janela, setJanela] = useState(null); // { tipo, ...dados }
   const fechar = () => setJanela(null);
 
@@ -57,8 +58,8 @@ export default function CadastroUnidade({ evo, nome, unit, admin, editar = null,
     <div className="grid grid-cols-1 items-start gap-6 clg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <Dados
         key={`${franchise.updated_at}-${config?.updated_at}`}
-        franchise={franchise} config={config} editar={editar} unit={unit} evo={evo} stateFicha={stateFicha}
-        onSalvo={atualizar} onDocumento={(troca) => setJanela({ tipo: "documento", ...troca })}
+        franchise={franchise} config={config} editar={abrirEditando.current} unit={unit} evo={evo} stateFicha={stateFicha}
+        onSalvo={atualizar} onFechar={() => { abrirEditando.current = null; }} onDocumento={(troca) => setJanela({ tipo: "documento", ...troca })}
       />
       <div className="space-y-6">
         <Acessos
@@ -85,7 +86,7 @@ export default function CadastroUnidade({ evo, nome, unit, admin, editar = null,
 
 // A aba só abre para administrador e gerente, e os dois editam: o gerente já corrigia CNPJ e endereço por Mensalidades.
 // Conta de acesso e exclusão seguem só do administrador (regra do banco).
-function Dados({ franchise, config, editar, unit, evo, stateFicha, onSalvo, onDocumento }) {
+function Dados({ franchise, config, editar, unit, evo, stateFicha, onSalvo, onFechar, onDocumento }) {
   const [original] = useState(() => formDoCadastro(franchise, config));
   const [form, setForm] = useState(original);
   const [editando, setEditando] = useState(!!editar);
@@ -99,14 +100,14 @@ function Dados({ franchise, config, editar, unit, evo, stateFicha, onSalvo, onDo
     setErros((e) => Object.fromEntries(Object.entries(e).filter(([c]) => depois[c] === antes[c])));
     return depois;
   });
-  const cancelar = () => { setForm(original); setErros({}); setEditando(false); };
+  const cancelar = () => { setForm(original); setErros({}); setEditando(false); onFechar(); };
 
   const salvar = async (e) => {
     e.preventDefault();
     const mud = mudancasDoCadastro(original, form);
     if (Object.keys(mud).length === 0) { cancelar(); return; }
     // só cobra o que a pessoa mexeu: arrumar um telefone não pode travar porque falta o CEP
-    const achados = errosDoCadastro(form, { obrigatorios: ["name", "owner_name", ...Object.keys(mud).filter((c) => original[c] && c !== "address_complement" && c !== "billing_phone")], conferir: Object.keys(mud) });
+    const achados = errosDoCadastro(form, { obrigatorios: Object.keys(mud).filter((c) => original[c] && c !== "address_complement" && c !== "billing_phone"), conferir: Object.keys(mud) });
     setErros(achados);
     if (Object.keys(achados).length) { irAoPrimeiroErro(ref.current); return; }
     setSalvando(true);
@@ -118,6 +119,7 @@ function Dados({ franchise, config, editar, unit, evo, stateFicha, onSalvo, onDo
       if (Object.keys(telefones).length) await FranchiseConfiguration.update(config.id, telefones);
       toast.success("Cadastro salvo.");
       setEditando(false);
+      onFechar();
       // O ASAAS não acompanha o painel (ver lib/fiscalSync.js): documento trocado pede uma escolha.
       if (precisaSincronizarDocumento({ docAntigo: original.cpf_cnpj, docNovo: mud.cpf_cnpj, temClienteAsaas: true })) {
         const [sub] = await SystemSubscription.filter({ franchise_id: evo }, null, 1).catch(() => []);
@@ -127,6 +129,7 @@ function Dados({ franchise, config, editar, unit, evo, stateFicha, onSalvo, onDo
     } catch (error) {
       console.error("Erro ao salvar o cadastro:", error);
       toast.error(safeErrorMessage(error, "Não deu para salvar. Tente de novo."));
+    } finally {
       setSalvando(false);
     }
   };

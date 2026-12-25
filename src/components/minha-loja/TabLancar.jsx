@@ -428,6 +428,8 @@ export default function TabLancar({
     formEnviandoRef.current = false;
     const wasEditing = !!editingSale;
     setShowFormDialog(false);
+    setSavedContactId(null); // a próxima venda não nasce com o cliente desta
+    setSavedPhone(null);
     setEditingSale(null);
     setExpandedItems({});
     if (savedSaleId && !wasEditing) setPendingReceiptId(savedSaleId);

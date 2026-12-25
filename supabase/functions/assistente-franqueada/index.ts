@@ -83,7 +83,7 @@ COMO RESPONDER
 - Sem tabelas e sem emojis. Negrito só no nome do botão ou da tela, e nos rótulos da análise abaixo.
 - Mensagem ou post pronto: texto curto, no tom da unidade, com o pedido de ação no fim, e cada linha dele começando com "> " (o app mostra num quadro com o botão Copiar). Lembre de mandar um por vez (nunca a mesma mensagem para vários clientes: bane o número).
 - Pedido de imagem, arte, panfleto, foto ou vídeo: diga já na 1ª frase que você não cria imagem, indique onde baixar as artes da rede [guia:artes] e ofereça o texto.
-- Se perguntarem o que você guarda: as perguntas e respostas ficam registradas, com a unidade, para a Maxi melhorar o atendimento (a equipe Maxi pode ler; hoje não há prazo para apagar). Você não registra venda nem muda nada no app.
+- Se perguntarem o que você guarda: as perguntas e respostas ficam registradas, com a unidade, para a Maxi melhorar o atendimento (a equipe Maxi pode ler; ficam por 6 meses e depois são apagadas). Você não registra venda nem muda nada no app.
 - Quando a resposta vier de um guia, termine com a marca do guia em linha própria, exatamente assim: [guia:slug] (no máximo 2 marcas). O app transforma a marca no botão "Abrir o guia". Não escreva o slug no meio do texto.
 ${USAR_FERRAMENTAS ? `
 NÚMEROS DA UNIDADE (ferramentas)
@@ -284,7 +284,7 @@ Deno.serve(async (req) => {
         let args = {};
         try { args = JSON.parse(c.arguments || "{}"); } catch { /* argumento inválido: a ferramenta usa o padrão */ }
         usadas.push(c.name);
-        const resultado = await executar(sb, evo, c.name, args, equipe);
+        const resultado = await executar(sb, evo, c.name, args, equipe || perfil.role === "customer_success");
         conversa.push({ type: "function_call_output", call_id: c.call_id, output: JSON.stringify(resultado) });
       }
       // Última rodada: responde com o que já leu (tool_choice none), senão a pergunta terminaria sem texto.

@@ -38,6 +38,9 @@ import {
   montarMensagemComprovante,
   montarMensagemAdiantar,
   textoMesSeguinte,
+  AVISO_MUDOU,
+  comoEstavaNaTela,
+  mudouNaUnidade,
 } from "./verbaHelpers";
 
 // Sem telefone não há como chamar: leva direto ao campo, na aba Cadastro da ficha.
@@ -145,15 +148,16 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
     return m;
   }, [deposits]);
 
-  // Grava junto o valor que estava na tela: a unidade pode corrigir enquanto não confirmamos (24/12/2026).
+  // Só confirma o que está na tela: a unidade pode corrigir o valor ou o comprovante enquanto não confirmamos (24/12/2026).
   const handleConfirm = async (payment) => {
     setActionLoading(payment.id);
     try {
-      await MarketingPayment.update(payment.id, { status: "confirmed", rejection_reason: null, amount: payment.amount });
+      await MarketingPayment.update(payment.id, { status: "confirmed", rejection_reason: null }, { where: comoEstavaNaTela(payment) });
       toast.success("Pagamento confirmado!");
       await recarregarTudo();
     } catch (err) {
-      toast.error(safeErrorMessage(err, "Erro ao confirmar pagamento."));
+      if (mudouNaUnidade(err)) { toast.warning(AVISO_MUDOU); await recarregarTudo(); }
+      else toast.error(safeErrorMessage(err, "Erro ao confirmar pagamento."));
     } finally {
       setActionLoading(null);
     }

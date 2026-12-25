@@ -191,7 +191,7 @@ function AppRoutes() {
 // Versão nova no ar: a página recarrega sozinha na próxima troca de tela, quando nada está sendo digitado
 // (24/12/2026). Antes um aviso sem prazo cobria o menu do celular até a pessoa tocar em "Atualizar".
 function TrocaDeVersao() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const telaAtual = useRef(pathname);
   const temVersaoNova = useRef(false);
   useEffect(() => {
@@ -206,8 +206,9 @@ function TrocaDeVersao() {
   useEffect(() => {
     if (telaAtual.current === pathname) return;
     telaAtual.current = pathname;
-    if (temVersaoNova.current) window.location.reload();
-  }, [pathname]);
+    // sem internet a recarga cai na página de erro do navegador; com ?action= a tela está abrindo um formulário: fica para a próxima troca
+    if (temVersaoNova.current && navigator.onLine !== false && !new URLSearchParams(search).has('action')) window.location.reload();
+  }, [pathname, search]);
   return null;
 }
 

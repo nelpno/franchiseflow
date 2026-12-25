@@ -8,6 +8,8 @@ import {
   montarMensagemAdiantar,
   mesCobrado,
   textoMesSeguinte,
+  comoEstavaNaTela,
+  mudouNaUnidade,
 } from "./verbaHelpers.js";
 
 let passed = 0;
@@ -333,6 +335,14 @@ test("montarListasVerba: adicional subido ANTES do mensal não esconde o mensal 
   assert.equal(r.faltaSubir[0].payment.id, "m");
   assert.equal(r.faltaSubir[0].valor, 500);
   assert.equal(r.faltaSubir[0].adicional, false);
+});
+
+test("confirmar trava no valor, na situação e no comprovante que estavam na tela", () => {
+  assert.deepEqual(comoEstavaNaTela({ id: "1", amount: 250, status: "pending", proof_url: "https://x/a.jpg", kind: "mensal" }), { amount: 250, status: "pending", proof_url: "https://x/a.jpg" });
+  assert.deepEqual(comoEstavaNaTela({ amount: 250, status: "rejected", proof_url: null }), { amount: 250, status: "rejected" });
+  assert.equal(mudouNaUnidade({ code: "PGRST116" }), true);
+  assert.equal(mudouNaUnidade({ code: "42501" }), false);
+  assert.equal(mudouNaUnidade(undefined), false);
 });
 
 console.log(`verbaHelpers: ok (${passed} testes)`);
