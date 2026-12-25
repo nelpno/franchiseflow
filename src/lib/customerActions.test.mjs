@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {
   ACTION_ORDER,
+  separarPorMotivo,
   ACTION_TYPES,
   PALAVRAS_PROIBIDAS,
   cidadeDaUnidade,
@@ -264,6 +265,14 @@ test("filtrarClientes", () => {
 test("5 tipos, na ordem da RPC", () => {
   assert.deepEqual(ACTION_ORDER, ["voltou_a_falar", "repetir", "quase_comprou", "primeira_compra", "sumido"]);
   for (const key of ACTION_ORDER) assert.equal(ACTION_TYPES[key].key, key);
+});
+
+test("à vista só quem volta a comprar quando chamado; os outros atrás de ver mais, na mesma ordem", () => {
+  const itens = ["repetir", "sumido", "voltou_a_falar", "quase_comprou", "primeira_compra"].map((tipo, n) => ({ tipo, n }));
+  const { primeiros, outros } = separarPorMotivo(itens);
+  assert.deepEqual(primeiros.map((i) => i.n), [0, 2]);
+  assert.deepEqual(outros.map((i) => i.n), [1, 3, 4]);
+  assert.deepEqual(separarPorMotivo(undefined), { primeiros: [], outros: [] });
 });
 
 console.log(`customerActions: ok (${passed} testes)`);

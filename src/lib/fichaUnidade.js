@@ -15,7 +15,9 @@
 import { formatBRLInteger, formatPct } from "./formatters.js";
 import { dataCurta, haDias } from "./adminFormat.js";
 import { DIAS_SEM_VENDA_NOVA, linhaDaFicha, mensalidadeVencida, rotuloMesVerba, semVerba, sinaisUnidade } from "./networkOverview.js";
-import { PALAVRAS_PROIBIDAS, mensagemDaFicha, temPalavraProibida } from "./mensagemFranqueado.js";
+import { DIAS_ROBO_DESLIGADO, PALAVRAS_PROIBIDAS, mensagemDaFicha, mensagemPelosPontos, temPalavraProibida } from "./mensagemFranqueado.js";
+import { pontosDaGestao } from "./gestaoUnidade.js";
+import { conduzidaPeloNelson } from "./csMural.js";
 
 export { PALAVRAS_PROIBIDAS, temPalavraProibida };
 
@@ -115,7 +117,7 @@ export function diagnosticar(unit) {
     case "robo_parado": {
       const d = row?.days_since_last_bot;
       partes.push(`O robô está sem conversa ${d != null ? haDias(d) : "há alguns dias"}.`);
-      partes.push("Vale confirmar se o WhatsApp ainda está conectado.");
+      partes.push(d >= DIAS_ROBO_DESLIGADO ? "Tanto tempo assim costuma ser escolha da unidade: pergunte se ela quer voltar a usar." : "Vale confirmar se o WhatsApp ainda está conectado.");
       break;
     }
     case "caiu": {
@@ -158,7 +160,7 @@ export function diagnosticar(unit) {
       break;
     }
     case "giro_baixo": {
-      partes.push("Comprando pouco da fábrica para o quanto está vendendo — pode estar com estoque de outra fonte, ou vendendo sem repor.");
+      partes.push("Comprando pouco da fábrica para o quanto está vendendo. Pode ter estoque de outra fonte ou estar vendendo sem repor.");
       break;
     }
     case "margin_squeeze": {
@@ -220,6 +222,10 @@ const ROTEIROS = {
     "Consegue checar se o WhatsApp do robô ainda está conectado?",
     "Está recebendo pedido por outro canal?",
   ],
+  robo_desligado: [
+    "Por que deixou de usar o robô? Quer voltar?",
+    "Quem responde os clientes no WhatsApp hoje?",
+  ],
   caiu: [
     "O que mudou por aí: estoque, anúncio, robô, férias?",
     "Posso te ajudar em alguma coisa?",
@@ -266,7 +272,7 @@ const ROTEIROS = {
     "Parou de vender algum produto? Posso ajudar a repor a variedade.",
   ],
   purchase_freq_drop: [
-    "Está comprando menos vezes — precisa de ajuda para planejar o próximo pedido?",
+    "Está comprando menos vezes. Precisa de ajuda para planejar o próximo pedido?",
   ],
   payment_unset: [
     "Vamos configurar as formas de pagamento do robô agora?",
@@ -292,7 +298,7 @@ export function roteiroPara(motivo, { mes = "" } = {}) {
 // Monta a mensagem pronta (editável) da Ficha. Reexport fino: a regra mora em
 // src/lib/mensagemFranqueado.js (régua única de networkOverview + nome curto da unidade).
 // O flag do cache só entra quando a régua não acusa nada (ex.: estoque zerado).
-export function montarMensagemUnidade(unit) {
+export function montarMensagemUnidade(unit, { pedidoEm = null } = {}) {
   if (!unit) return "";
   const row = linhaDaFicha(unit);
   // Mesma causal do diagnóstico (item 3, 26/09): robô parado por falta de verba manda a
@@ -301,7 +307,71 @@ export function montarMensagemUnidade(unit) {
   return mensagemDaFicha(unit, {
     motivoReserva: motivoPrincipal(unit),
     motivoForcado: causaVerbaRobo ? "sem_verba" : null,
+    pedidoEm,
   });
+}
+
+// ---------- pedido à fábrica que ainda não chegou ----------
+
+const PEDIDO_ABERTO = new Set(["pendente", "confirmado", "em_rota"]);
+
+/** O pedido mais novo que ainda não foi entregue: { data: 'DD/MM' } ou null. Com ele, ninguém oferece "montar o pedido". */
+export function pedidoAberto(unit) {
+  const p = (unit?.purchase_orders?.recent || [])
+    .filter((x) => PEDIDO_ABERTO.has(x?.status) && x.ordered_at)
+    .sort((a, b) => String(b.ordered_at).localeCompare(String(a.ordered_at)))[0];
+  const d = p ? new Date(p.ordered_at) : null;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return { data: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }) };
+}
+
+const DIAS_CHEGOU_AGORA = 7;
+const DIAS_SEM_PEDIR = 21;
+/** O que o pedido à fábrica diz da falta de produto: a caminho, chegou agora ou faz tempo que não pede. → { pedidoEm, chegouEm, diasSemPedir } */
+export function momentoDoPedido(unit, agora = new Date()) {
+  const nada = { pedidoEm: null, chegouEm: null, diasSemPedir: null };
+  const aberto = pedidoAberto(unit);
+  if (aberto) return { ...nada, pedidoEm: aberto.data };
+  const entregues = (unit?.purchase_orders?.recent || []).filter((x) => x?.status === "entregue" && x.ordered_at);
+  if (!entregues.length) return nada;
+  const dias = (iso) => Math.floor((agora.getTime() - new Date(iso).getTime()) / 86400000);
+  const chegou = entregues.map((x) => x.delivered_at).filter(Boolean).sort().at(-1);
+  if (chegou && dias(chegou) <= DIAS_CHEGOU_AGORA) return { ...nada, chegouEm: new Date(chegou).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }) };
+  const semPedir = dias(entregues.map((x) => x.ordered_at).sort().at(-1));
+  return semPedir >= DIAS_SEM_PEDIR ? { ...nada, diasSemPedir: semPedir } : nada;
+}
+
+// ---------- a conversa quando a unidade não tem cartão aberto ----------
+
+// Bandeiras do cache de saúde que só dizem "tem algo" (22 das 75 fichas em 24/12/2026 saíam com "alguns itens
+// principais estão zerados"): os números da Gestão dizem QUAL produto, então eles falam no lugar delas.
+const BANDEIRA_VAGA = new Set(["margin_negative", "giro_baixo", "margin_squeeze", "key_stock_zero", "purchase_mix_shrink", "purchase_freq_drop"]);
+
+// Acordo "atende na mão": o robô quieto é escolha da unidade, então o assunto passa a ser o próximo sinal.
+function semCobrarRobo(unit, acordo) {
+  if (!unit || !["bot_silent", "bot_never"].includes(acordo?.signal_key)) return unit;
+  const flags = (unit.health?.flags || []).filter((f) => f.key !== "bot_silent" && f.key !== "bot_never");
+  return { ...unit, bot: { ...unit.bot, days_since_last_conversation: 0 }, health: { ...unit.health, flags } };
+}
+
+/** → { texto, passos, mensagem } para o bloco da conversa. `gestao` = get_gestao_unidade; `acordo` = cs_agreements da unidade. */
+export function conversaSemCartao(unidade, { gestao = null, acordo = null } = {}) {
+  const unit = semCobrarRobo(unidade, acordo);
+  const diagnostico = diagnosticar(unit);
+  const frase = [diagnostico.frase, diagnostico.detalhe].filter(Boolean).join(" ");
+  if (conduzidaPeloNelson(acordo)) return { texto: frase, passos: [], mensagem: "" };
+  const pedido = pedidoAberto(unit);
+  const vago = !diagnostico.motivo || BANDEIRA_VAGA.has(diagnostico.motivo);
+  const pontos = vago ? pontosDaGestao(gestao, { sinais: unit?.health?.signals, max: 3, pedidoAberto: pedido }) : [];
+  const aFalar = pontos.filter((p) => !p.bom);
+  const passos = aFalar.length ? aFalar.map((p) => `${p.titulo}.`)
+    : diagnostico.motivo === "key_stock_zero" && pedido ? [`Os itens zerados entraram no pedido de ${pedido.data}?`]
+      : roteiroPara(diagnostico.motivo === "robo_parado" && unit.bot?.days_since_last_conversation >= DIAS_ROBO_DESLIGADO ? "robo_desligado" : diagnostico.motivo, { mes: rotuloMesVerba(linhaDaFicha(unit)) });
+  return {
+    texto: aFalar.length ? "Sem alerta hoje. O que os números mostram:" : frase,
+    passos,
+    mensagem: mensagemPelosPontos(pontos, { nome: unit?.owner_name, ...momentoDoPedido(unit) }) || montarMensagemUnidade(unit, { pedidoEm: pedido?.data }),
+  };
 }
 
 // ---------- material para mandar junto ----------

@@ -6,6 +6,7 @@ import {
   infoMesSeguinte, textoSemVerba, linhaDaFicha, sinaisUnidade, linkFicha, voltarDaFicha, voltaParaFicha,
   LIMITE_QUEDA_PCT, PISO_BASE_QUEDA, DIAS_SEM_VENDA,
   OPCOES_ORDEM, ORDEM_OPCOES_LISTA, ordenarPor, isOrdemValida, direcaoPadraoOrdem, FILTROS_REV_90D,
+  semVendaNaJanela,
 } from "./networkOverview.js";
 import { nomeMes, somarMeses, haDias, dataCurta, diasDesde, idadeUnidade, primeiroNome } from "./adminFormat.js";
 import { formatPct } from "./formatters.js";
@@ -389,6 +390,18 @@ test("tela aberta pela ficha sabe voltar e devolve a origem da ficha", () => {
   assert.equal(voltaParaFicha({ state: { from: "hoje" } }), undefined);
   assert.equal(voltaParaFicha({ state: { from: "//mal.com/Unidade?id=x" } }), undefined);
   assert.equal(voltaParaFicha({ state: null }), undefined);
+});
+
+test("sem venda na janela de 90 dias não é 'nunca vendeu'", () => {
+  const velha = u({ days_since_last_sale: null, rev_90d: 0, age_days: 200, onboarding_status: "approved" });
+  const nova = u({ days_since_last_sale: null, rev_90d: 0, age_days: 40, onboarding_status: "approved" });
+  assert.equal(semVendaNaJanela(velha), true);
+  assert.equal(semVendaNaJanela(nova), false);
+  assert.equal(semVendaNaJanela({ days_since_last_sale: null, age_days: 200 }), false); // Ficha olha tudo: ali é nunca
+  assert.equal(sinaisUnidade(velha)[0].titulo, "Sem venda há mais de 90 dias");
+  assert.equal(sinaisUnidade(nova)[0].titulo, "Nunca vendeu");
+  const ordem = ordenarPor([u({ franchise_id: "a", days_since_last_sale: 30 }), { ...velha, franchise_id: "b" }, { ...nova, franchise_id: "c" }], "sem_venda", "desc").map((r) => r.franchise_id);
+  assert.deepEqual(ordem, ["b", "a", "c"]);
 });
 
 console.log(`networkOverview: ${passed} testes ok`);

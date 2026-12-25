@@ -96,7 +96,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: lista dos 5 passos. (existe: `primeiros-passos-2.webp`)
 4. Toque num passo para ver as tarefas e as dicas. Toque numa linha para abrir o texto e os botões dela.
    - Imagem: passo aberto. (existe: `primeiros-passos-3.webp`)
-5. Veja no quadro dourado **A Maxi faz por você** a parte da equipe: redes sociais, grupo das franquias, pedido de teste no robô e anúncios.
+5. Veja no quadro dourado **A Maxi faz por você** a parte da equipe: redes sociais, grupo das franquias e anúncios.
    - Imagem: quadro dourado. (existe: `primeiros-passos-5.webp`)
 
 **O que o app marca sozinho:** seus dados, o primeiro pedido, o Meu robô preenchido, o cardápio do robô, o WhatsApp respondendo, a entrega, o Cardápio digital na bio e a primeira venda. Não há nada para marcar; o resto da lista são dicas.
@@ -327,7 +327,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
 **Passos**
 1. Toque em **Mais** e em **Meus Clientes**. A tela abre na aba **Quem chamar hoje**.
    - Imagem: Meus Clientes, aba **Quem chamar hoje**. (existe: `quem-chamar-hoje-1.webp`)
-2. Leia o motivo de cada cartão: voltou a falar e não comprou, hora de repetir, quase comprou, primeira compra ou sumido.
+2. Leia o motivo de cada cartão. Primeiro vem quem voltou a falar e não comprou e quem está na hora de repetir; toque em **Ver mais** para ver os outros: quase comprou, primeira compra e sumido.
    - Imagem: um cartão. (existe: `quem-chamar-hoje-2.webp`)
 3. Toque em **Chamar no WhatsApp**. O WhatsApp abre com a mensagem pronta, com o nome do cliente. O cartão já conta como feito nessa hora, mesmo que você não envie (dá para desfazer).
    - Imagem: cartão. (existe: `quem-chamar-hoje-3.webp`)
@@ -502,14 +502,14 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: a revisão do pedido. (existe: `pedido-fabrica-4.webp`)
 5. Para enviar à Maxi, toque em **Confirmar e enviar** e espere a mensagem "Pedido enviado com sucesso!".
    - Imagem: rodapé da revisão. Contorno em **Confirmar e enviar**. (existe: `pedido-fabrica-5.webp`)
-6. Acompanhe em **Histórico de pedidos**: Pendente, Confirmado, Em rota e Entregue. Quando chegar, confira as caixas com o motorista: faltou algo, avise na hora. O estoque sobe sozinho quando a Maxi marca o pedido como Entregue. Nessa hora chega no seu WhatsApp a mensagem da Maxi com os produtos, o frete e a chave Pix: faça o Pix e mande o comprovante nessa mesma conversa.
+6. Acompanhe em **Histórico de pedidos**: Pendente, Confirmado e Entregue. Quando a Maxi marca o dia da entrega, a previsão aparece ali. Quando chegar, confira as caixas com o motorista: faltou algo, avise na hora. O estoque sobe sozinho quando a Maxi marca o pedido como Entregue. Nessa hora chega no seu WhatsApp a mensagem da Maxi com os produtos, o frete e a chave Pix: faça o Pix e mande o comprovante nessa mesma conversa.
    - Imagem: histórico com um pedido. (existe: `pedido-fabrica-6.webp`)
 
 **Deu certo quando:** o pedido aparece em **Histórico de pedidos** como Pendente.
 
-**Dica:** o app usa suas vendas para sugerir quanto pedir. A conta cobre até a entrega seguinte (você costuma pedir a cada ~3 semanas e a entrega leva ~5 dias), mais uma semana, e já considera o estoque e os produtos a caminho. Produto sem venda em 3 meses não entra. Confira se as quantidades atendem ao que você precisa. O frete é R$ 350 por pedido, de qualquer tamanho; se você mesma buscar o pedido na Maxi, não tem frete. O pão de queijo vem em caixa com 12 pacotes: no pedido o número conta caixas, e no estoque entram os pacotes.
+**Dica:** o app usa suas vendas para sugerir quanto pedir. A conta cobre até a entrega seguinte (o seu intervalo entre pedidos mais o prazo de entrega), mais uma semana, e já considera o estoque e os produtos a caminho. Produto sem venda em 3 meses não entra. Confira se as quantidades atendem ao que você precisa. O frete é R$ 350 por pedido, de qualquer tamanho; se você mesma buscar o pedido na Maxi, não tem frete. O pão de queijo vem em caixa com 12 pacotes: no pedido o número conta caixas, e no estoque entram os pacotes.
 
-**Erro comum:** apareceu "Já tem um pedido enviado há pouco"? Outro celular ou outra aba já enviou um pedido: confira no **Histórico de pedidos** antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido e toque em **Cancelar Pedido**.
+**Erro comum:** apareceu "Já tem um pedido enviado há pouco"? Outro celular ou outra aba já enviou um pedido: confira no **Histórico de pedidos** antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido e toque em **Cancelar pedido**.
 
 **Se não resolver:** Falar com a Maxi (guia 30).
 
@@ -1088,10 +1088,10 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: página do cardápio no celular, com o título e o quadro do link.
 2. Toque em **Mais** e em **Cardápio digital**. Na primeira vez a página mostra o que falta: a linha vermelha trava (o cardápio não liga sem arrumar), as outras são recomendações. Toque na linha, arrume e volte. Com tudo certo, toque em **Ligar o cardápio**: o link nasce na hora.
    - Imagem: o que falta para ligar, com uma linha vermelha. Seta em **Ligar o cardápio**.
-3. Toque em **Copiar link** e cole na bio do Instagram e no perfil da unidade no Google. **Ver cardápio** abre a página do cliente; **Baixar QR** gera o QR para imprimir. A chave no quadro **Cardápio no ar** liga e desliga.
+3. Toque em **Copiar link** e cole na bio do Instagram e no perfil da unidade no Google. Colou na bio? Toque em **Já coloquei**, logo acima. **Ver cardápio** abre a página do cliente; **Baixar QR** gera o QR para imprimir. A chave no quadro **Cardápio no ar** liga e desliga.
    - Imagem: quadro "Cardápio no ar". Seta em **Copiar link**.
-4. O quadro **Antes de divulgar** só aparece quando algo atrapalha a venda, principalmente produto em falta. Toque na linha do produto em falta para acertar o Estoque. Colocou o link na bio? Toque em **Já coloquei**. "Tudo em dia" = pode divulgar.
-   - Imagem: quadro Antes de divulgar. Seta em **Já coloquei**.
+4. O quadro **Antes de divulgar** só aparece quando algo atrapalha a venda, principalmente produto em falta. Toque na linha do produto em falta para acertar o Estoque. "Tudo em dia" = pode divulgar.
+   - Imagem: quadro Antes de divulgar.
 5. Não dá para entregar? Abra o quadro **Entrega de hoje** e, em "Precisa sair? Pause por", toque em **1 hora**, **2 horas**, **3 horas** ou **Hoje**. A entrega volta sozinha; **Voltar a entregar agora**, no alto, desfaz antes.
    - Imagem: quadro Entrega de hoje aberto. Seta nos botões de pausa.
 6. No quadro **Resultado**, escolha **7 dias** ou **30 dias**: visitas, pedidos no WhatsApp e vendas, com os produtos mais escolhidos.

@@ -6,6 +6,7 @@ import {
   User,
   OnboardingChecklist,
   FranchiseConfiguration,
+  MarketingPayment,
   setOnboardingStatus,
   setOnboardingItem,
   getOnboardingFacts,
@@ -82,6 +83,7 @@ export default function Onboarding() {
   const [facts, setFacts] = useState(null);
   // false = a leitura dos fatos falhou: a tela mostra, mas não grava progresso (senão regredia o %).
   const [factsOk, setFactsOk] = useState(false);
+  const [anuncioDesde, setAnuncioDesde] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [allChecklists, setAllChecklists] = useState([]);
@@ -100,8 +102,8 @@ export default function Onboarding() {
   const config = selectedFranchise ? configsByEvoId[selectedFranchise.evolution_instance_id] : null;
 
   const jornada = useMemo(
-    () => montarJornada({ franchise: selectedFranchise, config, facts, items }),
-    [selectedFranchise, config, facts, items]
+    () => montarJornada({ franchise: selectedFranchise, config, facts, items, anuncioDesde }),
+    [selectedFranchise, config, facts, items, anuncioDesde]
   );
 
   // Mantém a lista do admin igual ao que acabou de ser gravado (senão, ao voltar para a
@@ -125,11 +127,16 @@ export default function Onboarding() {
   const loadFranchiseChecklist = async (franchise) => {
     const seq = ++loadSeqRef.current;
     // Sempre do banco: a lista em memória pode estar velha (outra pessoa marcou algo).
-    const [existingResult, factsResult] = await Promise.allSettled([
+    setAnuncioDesde(null);
+    const [existingResult, factsResult, verbasResult] = await Promise.allSettled([
       OnboardingChecklist.filter({ franchise_id: franchise.evolution_instance_id }),
       getOnboardingFacts(franchise.evolution_instance_id),
+      MarketingPayment.filter({ franchise_id: franchise.evolution_instance_id }, "reference_month", 12, { columns: "campaign_raised_at" }),
     ]);
     if (!mountedRef.current || seq !== loadSeqRef.current) return;
+    // Só enfeita "A Maxi faz por você": sem ela o item volta a "Com a Maxi".
+    const subidas = (verbasResult.status === "fulfilled" ? verbasResult.value : []).map((v) => v.campaign_raised_at).filter(Boolean).sort();
+    setAnuncioDesde(subidas[0] || null);
     // Leitura que falhou não é "sem trilha": quem chama mostra o erro com o Tentar de novo.
     if (existingResult.status === "rejected") throw existingResult.reason;
     const existing = existingResult.value;
@@ -505,7 +512,10 @@ export default function Onboarding() {
   const porcentagemAtual = factsOk ? jornada.porcentagem : checklist?.completion_percentage || 0;
   const voltaFicha = voltaParaFicha(location);
   const passoAgora = jornada.passos.find((p) => p.id === jornada.agora?.passoId);
-  const comecando = !jornada.completo && !jornada.passos.find((p) => p.id === "pedido")?.pronto;
+  // Concluída pela equipe vale como concluída, mesmo com tarefa em aberto: a tela pedia "Passo 2 de 5" e dizia
+  // "Você completou os primeiros passos" ao mesmo tempo (24/12/2026).
+  const concluida = jornada.completo || checklist?.status === "approved";
+  const comecando = !concluida && !jornada.passos.find((p) => p.id === "pedido")?.pronto;
   const nomeCompleto = String(usuarioLogado?.full_name || "");
   const primeiroNome = nomeCompleto.includes("@") ? "" : nomeCompleto.trim().split(" ")[0];
 
@@ -721,6 +731,7 @@ export default function Onboarding() {
                           <input
                             type="checkbox"
                             checked={m.feito}
+                            disabled={m.automatico}
                             onChange={() => handleToggleMaxi(m.id, m.feito)}
                             className="w-5 h-5 accent-brand-gold-ink shrink-0"
                           />
@@ -769,12 +780,12 @@ export default function Onboarding() {
                   A Maxi faz massa artesanal desde 1994, e {UNIDADES_NA_REDE} unidades vendem com este mesmo app.
                 </p>
               )}
-              {!jornada.completo && (
+              {!concluida && (
                 <p className="mt-3 text-base font-semibold text-ink">
                   Passo {jornada.agora?.passoNumero ?? 5} de 5: {passoAgora?.titulo}
                 </p>
               )}
-              <div
+              {(jornada.completo || !concluida) && <div
                 role="img"
                 aria-label={`${jornada.prontos} de 5 passos prontos`}
                 className="mt-2 grid grid-cols-5 gap-1.5"
@@ -785,10 +796,10 @@ export default function Onboarding() {
                     className={`h-2 rounded-full ${p.pronto ? "bg-ok" : jornada.agora?.passoId === p.id ? "bg-brand" : "bg-surface-line"}`}
                   />
                 ))}
-              </div>
+              </div>}
             </header>
 
-            {jornada.avisos?.length > 0 && (
+            {!concluida && jornada.avisos?.length > 0 && (
               <div className="bg-warn-soft border border-warn/30 rounded-2xl p-4 flex items-start gap-3 mb-4">
                 <MaterialIcon icon="info" size={20} className="text-warn-ink mt-0.5 shrink-0" />
                 <div className="flex flex-col gap-1">
@@ -799,7 +810,7 @@ export default function Onboarding() {
               </div>
             )}
 
-            {!jornada.completo && (
+            {!concluida && (
               <div className="mb-6">
                 <NextActionCard
                   agora={jornada.agora}
@@ -810,7 +821,7 @@ export default function Onboarding() {
               </div>
             )}
 
-            {(jornada.completo || checklist.status === "approved") && (
+            {concluida && (
               <section className={`${CARTAO} mb-6 flex flex-col items-center gap-2 text-center`}>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ok text-white">
                   <MaterialIcon icon="celebration" size={30} />
@@ -843,7 +854,7 @@ export default function Onboarding() {
               ))}
             </div>
 
-            <MaxiDoesList passos={jornada.passos} />
+            {(jornada.completo || !concluida) && <MaxiDoesList passos={jornada.passos} />}
             <InstalarAppDica className="mt-4" />
 
             <Link

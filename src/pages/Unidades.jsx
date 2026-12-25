@@ -198,7 +198,7 @@ export default function Unidades() {
                 </div>
                 <div className="divide-y divide-surface-line">
                   {visiveis.map((row) => (
-                    <UnidadeRow key={row.franchise_id} row={row} filtro={filtro} podeCadastrar={podeCriar} />
+                    <UnidadeRow key={row.franchise_id} row={row} filtro={filtro} ordem={ordem} podeCadastrar={podeCriar} />
                   ))}
                 </div>
               </>

@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
-import { contaSemNatal, textoIntervalo, textoVenda, PRAZO_ENTREGA_DIAS } from "@/lib/stockSuggestion";
+import { contaSemNatal, textoIntervalo, textoVenda, FOLGA_DIAS, PRAZO_ENTREGA_DIAS } from "@/lib/stockSuggestion";
 import { nomeProduto } from "@/lib/formatters";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
 import { ChipSituacao } from "./EstoqueV2";
@@ -22,7 +22,7 @@ function LinhaSugestao({ l, onMontar }) {
   return (
     // A linha inteira abre o pedido já preenchido (24/12/2026: tocavam no produto e nada acontecia).
     <li className="border-t border-surface-line first:border-t-0">
-      <button type="button" onClick={onMontar} aria-label={`${l.item.product_name}: pedir ${l.repor}. Montar o pedido`} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left touch-manipulation transition-colors active:bg-surface md:hover:bg-surface">
+      <button type="button" onClick={onMontar} aria-label={`${l.item.product_name}: pedir ${l.reporTexto}. Montar o pedido`} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left touch-manipulation transition-colors active:bg-surface md:hover:bg-surface">
         <span className="min-w-0 flex-1">
           <span className="block text-pretty font-semibold leading-snug text-ink">{nomeProduto(l.item.product_name)}</span>
           <span className="mt-0.5 block text-sm text-ink-2 tabular-nums">{partes.join(" · ")}</span>
@@ -30,7 +30,7 @@ function LinhaSugestao({ l, onMontar }) {
         <span className="flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
           <ChipSituacao s={l} />
           <span className="text-sm text-ink-2">
-            pedir <b className="font-plus-jakarta text-lg font-extrabold leading-tight text-ink">{l.repor}</b>
+            pedir <b className="font-plus-jakarta text-lg font-extrabold leading-tight text-ink">{l.reporTexto}</b>
           </span>
         </span>
       </button>
@@ -168,8 +168,8 @@ export default function ReposicaoV2({
             <p className="px-3 pb-3">
             É o que você vende por semana, para durar até a entrega seguinte.
             Você costuma pedir {textoIntervalo(intervalo?.dias)}
-            {intervalo?.daUnidade ? "" : " (média da rede)"}, a entrega leva ~{PRAZO_ENTREGA_DIAS} dias e somamos 1 semana de
-            folga. Já descontamos o que você tem e o que está a caminho. O seu mínimo vale como piso para o que vende. Produto sem venda em 3 meses não entra.
+            {intervalo?.daUnidade ? "" : " (média da rede)"}, e somamos {PRAZO_ENTREGA_DIAS + FOLGA_DIAS} dias para a entrega
+            e uma folga. Já descontamos o que você tem e o que está a caminho. O seu mínimo vale como piso para o que vende. Produto sem venda em 3 meses não entra.
             {contaSemNatal() && " As vendas de 14 a 31 de dezembro ficam de fora, porque no Natal vende muito mais do que numa semana comum."}
             </p>
           </details>

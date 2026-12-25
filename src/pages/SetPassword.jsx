@@ -49,6 +49,10 @@ export default function SetPassword() {
     setIsLoading(true);
     setVisivel(false); // o navegador só oferece guardar a senha de campo do tipo senha
     try {
+      // Quem perdeu o convite (vale 24 h) cria a 1ª senha pelo "Esqueci a senha": é primeiro acesso do mesmo
+      // jeito, com as boas-vindas e a trilha. Por isso quem diz é a conta, não o tipo do link (24/12/2026).
+      const { data: { session } = {} } = await supabase.auth.getSession();
+      const primeiroAcesso = session?.user ? !session.user.user_metadata?.password_set : !isRecovery;
       const { error } = await supabase.auth.updateUser({ password, data: { password_set: true } });
       // Digitou a senha que já tem (link velho do e-mail com a sessão ainda viva; o 422 "same_password"
       // prendia na tela). A senha está certa: segue.
@@ -57,14 +61,14 @@ export default function SetPassword() {
 
       toast.success(
         mesmaSenha ? 'Essa já é a sua senha. Entrando…'
-          : isRecovery ? 'Senha nova criada.' : 'Senha criada! Boas-vindas à Maxi Massas.'
+          : primeiroAcesso ? 'Senha criada! Boas-vindas à Maxi Massas.' : 'Senha nova criada.'
       );
       clearPasswordSetup();
       sessionStorage.removeItem('password_setup_type');
       // Franqueada de unidade em Primeiros passos cai DIRETO na trilha (29/11/2026). Quem decide é
       // o Layout, que sabe o status da trilha: unidade já concluída (2º gestor, reconvite) fica
       // na Início. A marca some quando a trilha abre (Onboarding.jsx).
-      if (!isRecovery && user?.role === 'franchisee') {
+      if (primeiroAcesso && user?.role === 'franchisee') {
         try { sessionStorage.setItem('abrir_trilha_apos_senha', '1'); } catch { /* sem storage: fica na Início */ }
       }
       navigate('/');

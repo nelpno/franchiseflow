@@ -271,11 +271,17 @@ export function linhaVoltou(card) {
   return String(e.note).split(" · ")[0];
 }
 
-/** "Combinado: <texto> · revisar em DD/MM" (acordo) ou "Combinado em DD/MM: <texto>" (último evento). */
-export function linhaAcordo(agreement) {
+/** Acordo do dono com a unidade (cs_agreements): "<motivo> · revisar em DD/MM"; data passada vira "era para revisar". */
+export function linhaAcordo(agreement, agora = new Date()) {
   if (!agreement?.reason) return null;
-  const revisar = agreement.review_at ? ` · revisar em ${dataDDMM(agreement.review_at)}` : "";
-  return `Acordo: ${agreement.reason}${revisar}`;
+  const rever = agreement.review_at ? String(agreement.review_at).slice(0, 10) : null;
+  if (!rever) return agreement.reason;
+  return `${agreement.reason} · ${rever < hojeSP(agora) ? "era para revisar em" : "revisar em"} ${dataDDMM(rever)}`;
+}
+
+/** Acordo que vale para tudo ("*"): o dono conduz a unidade e ninguém cobra compra nem venda dela. */
+export function conduzidaPeloNelson(agreement) {
+  return agreement?.signal_key === "*";
 }
 
 export function linhaUltimoCombinado(lastEvent) {
@@ -428,9 +434,15 @@ function motivoPeloTitulo(card) {
   return null;
 }
 
+// O cartão de tráfego é escrito num dia; se depois a unidade parou de vender ou o robô parou, o texto dele
+// ("ouvir as conversas de hoje") ficou falso e quem manda é o alarme (24/12/2026).
+const PARADA = new Set(["sem_venda", "robo_parado"]);
+/** Sem vender ou com o robô parado hoje, pelo alarme mais grave da unidade. */
+export const unidadeParada = (card) => PARADA.has(card?.top_motivo_key);
+
 /** O cartão tem frase própria? (tráfego com mensagem pronta, pedido em lote ou "Pedir:") */
 export function temFraseDoCartao(card) {
-  return !!(lerCartaoTrafego(card)?.mensagem || fraseDoAssunto(card));
+  return !!((!unidadeParada(card) && lerCartaoTrafego(card)?.mensagem) || fraseDoAssunto(card));
 }
 
 /**
@@ -440,6 +452,7 @@ export function temFraseDoCartao(card) {
 export function assuntoDoCartao(card) {
   const base = { id: card?.id || null, manual: ehCartaoManual(card), titulo: null, pedir: null, porque: null, ler: null, texto: null, passos: [] };
   const trafego = lerCartaoTrafego(card);
+  if (trafego && unidadeParada(card)) return { ...base, manual: true, titulo: TITULO_DO_MOTIVO[card.top_motivo_key], motivo: card.top_motivo_key, texto: card.top_motivo_texto || null };
   if (trafego) return { ...base, manual: true, titulo: card.title, porque: trafego.porque, texto: trafego.viu, passos: trafego.tarefas };
   if (base.manual) {
     const p = partesDoPedido(card?.description);
@@ -483,7 +496,7 @@ export function cartoesVivos(card) {
 export function mensagemDeAgora(card) {
   const [primeiro, ...extras] = cartoesVivos(card);
   if (!primeiro?.franchise_id) return null; // tarefa geral não tem a quem mandar
-  if ((primeiro.out_of_rule_since || linhaResposta(card)) && !temFraseDoCartao(primeiro)) return null;
+  if ((primeiro.out_of_rule_since || linhaResposta(card) || conduzidaPeloNelson(card.agreement)) && !temFraseDoCartao(primeiro)) return null;
   return mensagemDoCartao({ ...primeiro, extras });
 }
 
@@ -499,7 +512,7 @@ export function assuntosAbertos(card) {
  */
 export function mensagemDoCartao(card) {
   const trafego = lerCartaoTrafego(card);
-  if (trafego?.mensagem) return trafego.mensagem;
+  if (trafego?.mensagem && !unidadeParada(card)) return trafego.mensagem;
   const primeiro = String(card?.owner_name || "").trim().split(/\s+/)[0];
   const oi = primeiro ? `Oi, ${primeiro}!` : "Oi!";
   const frase = fraseDoAssunto(card);
@@ -624,6 +637,11 @@ export function saiSozinho(card) {
   return !!card?.out_of_rule_since && !ehCartaoManual(card) && !linhaResposta(card) && extrasDeHoje(card).every((x) => x.out_of_rule_since);
 }
 
+/** "Ligue em vez de mandar mensagem": só para quem está na fila de hoje e não vai sair sozinha. */
+export function deveLigar(card) {
+  return raiaDoCartao(card) === "falar_hoje" && precisaLigar(card) && !saiSozinho(card);
+}
+
 /** Chave da linha na lista: a unidade; cartão sem unidade (tarefa geral) usa o próprio id. */
 export function chaveDaLinha(card) {
   return card?.franchise_id || card?.id || null;
@@ -663,7 +681,7 @@ export function sinalDaLinha(card) {
   const raia = raiaDoCartao(card);
   if (raia !== "resolvidos" && linhaResposta(card)) return { texto: "Respondeu", tom: "ok" };
   if (raia === "falar_hoje" && linhaOrientacao(card)) return { texto: "Nelson respondeu", tom: "ok" };
-  if (raia === "falar_hoje" && precisaLigar(card)) return { texto: "Ligue", tom: "warn" };
+  if (deveLigar(card)) return { texto: "Ligue", tom: "warn" };
   if (raia === "resolvidos") return { texto: dataDDMM(card?.resolved_at), tom: "neutro" };
   if (raia === "estacionado") return { texto: rotuloVoltaEm(card?.next_at || card?.parked_until), tom: "neutro" };
   if (raia === "esperando") return { texto: rotuloVoltaEm(card?.next_at), tom: "neutro" };
@@ -676,10 +694,11 @@ export function sinalDaLinha(card) {
  * Texto que já vem no registro de "Enviei, sem resposta": o Celso escrevia "Mensagem enviada para…" à mão
  * em 115 dos 201 registros de 60 dias. Corta em 300 (limite do banco).
  */
-export function textoEnviei(assuntos) {
+export function textoEnviei(assuntos, canal = "mensagem") {
   const nomes = (assuntos || []).map((a) => limpaPonto(a?.titulo)).filter(Boolean);
-  if (!nomes.length) return "Mensagem enviada.";
-  return `Mensagem enviada sobre: ${nomes.join("; ")}.`.slice(0, 300);
+  const [inicio, liga] = canal === "ligacao" ? ["Liguei e não atendeu", ". Assunto: "] : canal === "reuniao" ? ["Chamei para uma reunião", " sobre: "] : ["Mensagem enviada", " sobre: "];
+  if (!nomes.length) return `${inicio}.`;
+  return `${inicio}${liga}${nomes.join("; ")}.`.slice(0, 300);
 }
 
 /** "Ana respondeu no WhatsApp 21/12 10:46: «oi»" → { quem, quando, texto }; null se não é esse formato. */
@@ -709,7 +728,7 @@ export function linhaConversa(e) {
   if (e?.author_name) partes.push(e.author_name);
   if (tipo === "contact" || tipo === "meeting") {
     if (e.channel && e.channel !== "mensagem") partes.push(CANAL_LABEL[e.channel] || e.channel);
-    if (e.outcome) partes.push(RESULTADO_LABEL[e.outcome] || e.outcome);
+    if (e.outcome) partes.push(e.channel === "ligacao" && e.outcome === "nao_respondeu" ? "Não atendeu" : RESULTADO_LABEL[e.outcome] || e.outcome);
   } else if (tipo === "resposta") partes.push("Resposta no WhatsApp");
   else if (tipo === "escalate") partes.push("Mandado para o Nelson");
   else if (tipo === "note") partes.push("Anotação");

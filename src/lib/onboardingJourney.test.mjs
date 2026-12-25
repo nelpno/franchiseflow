@@ -55,8 +55,7 @@ const CONFIG_SO_FISCAL = {
 
 test("CHAVES_MAXI_V2 batem com journeySteps.js", () => {
   assert.deepEqual(CHAVES_MAXI_V2, [
-    "maxi_redes", "maxi_grupo", "maxi_validacao",
-    "maxi_anuncios",
+    "maxi_redes", "maxi_grupo", "maxi_anuncios",
   ]);
 });
 
@@ -287,6 +286,33 @@ test("nenhuma tarefa depende de toque: só o dado do sistema marca, e p_* gravad
   const comToque = montarJornada({ ...base, items: { p_whatsapp_ok: "2026-12-01T10:00:00Z", p_espaco_ok: true, p_pedido_ok: true } });
   assert.deepEqual(comToque, semToque);
   assert.equal(semToque.passos.reduce((n, p) => n + p.total, 0), 8);
+});
+
+test("a Maxi faz: página criada e campanha no ar marcam sozinhas; sem elas segue com a Maxi", () => {
+  const base = { franchise: FRANCHISE_OK, facts: {}, items: {} };
+  const item = (jornada, id) => jornada.passos.flatMap((p) => p.maxi).find((m) => m.id === id);
+  const sem = montarJornada({ ...base, config: CONFIG_COMPLETA });
+  assert.equal(item(sem, "maxi_redes").feito, false);
+  assert.equal(item(sem, "maxi_anuncios").feito, false);
+  const com = montarJornada({ ...base, config: { ...CONFIG_COMPLETA, facebook_page_id: "1" }, anuncioDesde: "2026-12-18T12:00:00Z" });
+  assert.equal(item(com, "maxi_redes").feito, true);
+  assert.equal(item(com, "maxi_redes").automatico, true);
+  assert.equal(item(com, "maxi_anuncios").feitoEm, "2026-12-18T12:00:00Z");
+  assert.equal(item(com, "maxi_grupo").feito, false);
+});
+
+test("espera do pedido: no prazo mostra o pedido; passou do prazo, o botão é falar com a Maxi", () => {
+  const base = {
+    franchise: FRANCHISE_OK, config: CONFIG_COMPLETA, items: {},
+    facts: { has_catalog: true, first_bot_reply_at: "2026-11-30T12:00:00Z", first_order_at: "2026-11-29T20:00:00Z" },
+  };
+  const noPrazo = montarJornada({ ...base, hoje: new Date("2026-12-05T12:00:00Z") }).agora;
+  assert.equal(noPrazo.atrasou, false);
+  assert.equal(noPrazo.destinos[0].tipo, "app");
+  const passou = montarJornada({ ...base, hoje: new Date("2026-12-12T12:00:00Z") }).agora;
+  assert.equal(passou.atrasou, true);
+  assert.equal(passou.destinos[0].tipo, "whatsapp");
+  assert.match(passou.destinos[0].href, /^https:\/\/wa\.me\//);
 });
 
 test("próximo ganho: singular, plural e vazio", () => {

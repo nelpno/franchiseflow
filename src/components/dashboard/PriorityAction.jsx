@@ -1,8 +1,17 @@
+import { useEffect } from "react";
 import AvisoLinha from "@/components/shared/AvisoLinha";
 import { classifySubscription, SITUACAO } from "@/lib/subscriptionStatus";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { mesAlvoMarketing, marketingDoMesAlvo } from "@/lib/inicioMes";
+import { nomesResumidos } from "@/lib/campeoes";
+import { nomeCurtoProduto } from "@/lib/customerActions";
+import { textoCorte } from "@/lib/cicloPedido";
+import { registrarEvento } from "@/lib/telemetria";
+
+// Exibição contada uma vez por aviso, por abertura do app. Sem nome de produto: só o tipo e quantos.
+const jaVistos = new Set();
+const DE_ESTOQUE = ["estoque", "reposicao", "conferir_estoque"];
 
 const SCENARIOS = [
   {
@@ -22,45 +31,61 @@ const SCENARIOS = [
     }),
   },
   {
-    key: "estoque",
-    check: ({ healthResult }) => healthResult?.dimensions?.estoque?.zeroCount > 0,
-    render: ({ healthResult }) => {
-      const d = healthResult.dimensions.estoque;
-      const names = d.zeroNames || "";
-      return {
-        icon: "inventory_2",
-        title: `Reponha ${d.zeroCount} ${d.zeroCount === 1 ? "item zerado" : "itens zerados"}`,
-        subtitle: names || "Clientes não conseguem comprar",
-        cta: "Repor",
-        navigateTo: "/Gestao?tab=estoque",
-        tom: "urgente",
-      };
-    },
+    // Robo CONFIGURADO que parou de responder. Vem antes do "ative seu robo" porque a
+    // acao e outra: aqui nao se configura nada, se RECONECTA o WhatsApp.
+    // Ate 07/09/2026 este caso era invisivel: `botActive` significava "existe linha em
+    // franchise_configurations", entao nunca ficava falso e 8 franquias que vendiam com
+    // o robo mudo ha 7+ dias viam a faixa verde "Tudo em dia!".
+    key: "bot_parado",
+    check: ({ botConfigured, botActive, botSilentDays, hasRecentSales }) =>
+      botConfigured && !botActive && botSilentDays !== null && hasRecentSales,
+    render: ({ botSilentDays }) => ({
+      icon: "smart_toy",
+      title: botSilentDays >= 1
+        ? `Seu robô não responde há ${botSilentDays} ${botSilentDays === 1 ? "dia" : "dias"}`
+        : "Seu robô parou de responder",
+      subtitle: "Reconecte o WhatsApp: quem chama não está sendo atendido",
+      cta: "Reconectar",
+      navigateTo: "/FranchiseSettings",
+      tom: "urgente",
+    }),
   },
   {
-    key: "frete",
-    check: ({ coachActions }) => coachActions?.some(a => a.type === "revisar_frete"),
-    render: ({ coachActions }) => {
-      const action = coachActions.find(a => a.type === "revisar_frete");
-      return {
-        icon: "local_shipping",
-        title: "Frete está perdendo vendas",
-        subtitle: action?.message || "Clientes abandonaram no checkout por causa do frete",
-        cta: "Revisar",
-        navigateTo: "/FranchiseSettings",
-        tom: "urgente",
-      };
-    },
+    // Os que ela mais vende e estão zerados, sem pedido a caminho (lib/campeoes.js). Voltou em 24/12/2026: o aviso
+    // antigo existia aqui e nunca aparecia, porque ninguém passava os números.
+    key: "estoque",
+    check: ({ avisoEstoque }) => avisoEstoque?.tipo === "acabaram",
+    render: ({ avisoEstoque }) => ({
+      icon: "inventory_2",
+      title: `${avisoEstoque.itens.length} dos produtos que você mais vende acabaram`,
+      subtitle: `${nomesResumidos(avisoEstoque.itens, nomeCurtoProduto)}. O pedido ${textoCorte()}.`,
+      cta: "Repor",
+      navigateTo: "/Gestao?tab=reposicao",
+      tom: "atencao",
+    }),
   },
   {
     key: "reposicao",
-    check: ({ healthResult }) => healthResult?.dimensions?.reposicao?.daysSince >= 30,
-    render: ({ healthResult }) => ({
-      icon: "refresh",
-      title: `Sem pedido de reposição há ${healthResult.dimensions.reposicao.daysSince} dias`,
-      subtitle: "Estoque pode acabar em breve",
+    check: ({ avisoEstoque }) => avisoEstoque?.tipo === "sem_pedido",
+    render: ({ avisoEstoque }) => ({
+      icon: "local_shipping",
+      title: `Faz ${avisoEstoque.dias} dias que chegou seu último pedido`,
+      subtitle: `O próximo ${textoCorte()}.`,
       cta: "Pedir",
       navigateTo: "/Gestao?tab=reposicao",
+      tom: "atencao",
+    }),
+  },
+  {
+    // Vendeu depois de zerar: o produto existe, o número do app é que está errado.
+    key: "conferir_estoque",
+    check: ({ avisoEstoque }) => avisoEstoque?.tipo === "conferir",
+    render: ({ avisoEstoque }) => ({
+      icon: "inventory_2",
+      title: "Confira o estoque",
+      subtitle: `${nomesResumidos(avisoEstoque.itens, nomeCurtoProduto)}: zerado no app, mas você vendeu depois disso.`,
+      cta: "Conferir",
+      navigateTo: "/Gestao?tab=estoque&nivel=zerado",
       tom: "atencao",
     }),
   },
@@ -91,26 +116,6 @@ const SCENARIOS = [
     },
   },
   {
-    // Robo CONFIGURADO que parou de responder. Vem antes do "ative seu robo" porque a
-    // acao e outra: aqui nao se configura nada, se RECONECTA o WhatsApp.
-    // Ate 07/09/2026 este caso era invisivel: `botActive` significava "existe linha em
-    // franchise_configurations", entao nunca ficava falso e 8 franquias que vendiam com
-    // o robo mudo ha 7+ dias viam a faixa verde "Tudo em dia!".
-    key: "bot_parado",
-    check: ({ botConfigured, botActive, botSilentDays, hasRecentSales }) =>
-      botConfigured && !botActive && botSilentDays !== null && hasRecentSales,
-    render: ({ botSilentDays }) => ({
-      icon: "smart_toy",
-      title: botSilentDays >= 1
-        ? `Seu robô não responde há ${botSilentDays} ${botSilentDays === 1 ? "dia" : "dias"}`
-        : "Seu robô parou de responder",
-      subtitle: "Reconecte o WhatsApp: quem chama não está sendo atendido",
-      cta: "Reconectar",
-      navigateTo: "/FranchiseSettings",
-      tom: "urgente",
-    }),
-  },
-  {
     key: "bot",
     check: ({ botConfigured }) => !botConfigured,
     render: () => ({
@@ -134,9 +139,17 @@ export function cenarioPrioritario(ctx) {
 // `semTudoEmDia` (S18, Início nova): quando o "Agora" já mostra outra pendência, o "Tudo em
 // dia!" sem cenário contradiz a tela — aí o cartão não aparece. Sem a prop, nada muda.
 // `solto`: fora da lista do "Agora" (Início antiga).
-export default function PriorityAction({ healthResult, coachActions, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription, onOpenPaymentSheet, semTudoEmDia = false, solto = false }) {
-  const ctx = { healthResult, coachActions, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription };
+export default function PriorityAction({ avisoEstoque, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription, onOpenPaymentSheet, semTudoEmDia = false, solto = false }) {
+  const ctx = { avisoEstoque, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription };
   const activeScenario = cenarioPrioritario(ctx);
+
+  const deEstoque = DE_ESTOQUE.includes(activeScenario?.key);
+  const detalhe = deEstoque ? `${activeScenario.key} ${avisoEstoque.itens?.length ?? avisoEstoque.dias}` : null;
+  useEffect(() => {
+    if (!detalhe || jaVistos.has(detalhe)) return;
+    jaVistos.add(detalhe);
+    registrarEvento("aviso_estoque_visto", { detalhe });
+  }, [detalhe]);
 
   if (!activeScenario && semTudoEmDia) return null;
 
@@ -145,7 +158,7 @@ export default function PriorityAction({ healthResult, coachActions, marketingPa
   }
 
   const data = activeScenario.render(ctx);
-  return (
+  const linha = (
     <AvisoLinha
       tom={data.tom}
       icone={data.icon}
@@ -157,4 +170,6 @@ export default function PriorityAction({ healthResult, coachActions, marketingPa
       solto={solto}
     />
   );
+  if (!deEstoque) return linha;
+  return <div onClickCapture={() => registrarEvento("aviso_estoque_tocado", { detalhe })}>{linha}</div>;
 }

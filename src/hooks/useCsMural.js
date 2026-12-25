@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/AuthContext";
 import { getCsMural } from "@/entities/csMural";
-import { getConversasDaUnidade, getGestaoComprovantes, getGestaoRede, getGestaoUnidade } from "@/entities/csConversas";
+import { getAcordoDaUnidade, getConversasDaUnidade, getGestaoComprovantes, getGestaoRede, getGestaoUnidade } from "@/entities/csConversas";
 import { ADMIN_OVERVIEW_KEY } from "@/hooks/useAdminNetworkOverview";
 
 const PAPEIS = new Set(["admin", "manager", "customer_success"]);
@@ -31,6 +31,17 @@ export function useConversasDaUnidade(evo) {
     queryFn: ({ signal }) => getConversasDaUnidade(evo, { signal }),
     enabled: !!evo && PAPEIS.has(user?.role),
     staleTime: 60 * 1000,
+  });
+}
+
+// O acordo vinha só dentro do cartão: sem cartão aberto a Ficha mandava cobrar quem o dono pediu para não cobrar.
+export function useAcordoDaUnidade(evo) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["cs-acordo", evo],
+    queryFn: ({ signal }) => getAcordoDaUnidade(evo, { signal }),
+    enabled: !!evo && PAPEIS.has(user?.role),
+    staleTime: 10 * 60 * 1000,
   });
 }
 

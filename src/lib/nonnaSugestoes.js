@@ -9,6 +9,7 @@ const VENDI = s("point_of_sale", "Quanto eu vendi este mês?");
 const ACABANDO = s("inventory_2", "O que está acabando no estoque?");
 const PEDIDO = s("local_shipping", "Até quando posso fazer o pedido da semana?");
 const MELHOR_DIA = s("event", "Qual o melhor dia da semana de venda?");
+const CHEGA = s("local_shipping", "Que dia chega o meu pedido?");
 const DESLIGAR = s("smart_toy", "Como desligo o robô?");
 const MENOS = s("trending_down", "O que eu vendo menos?");
 const ANUNCIO = s("campaign", "Como foi meu anúncio este mês?");
@@ -17,7 +18,7 @@ const SUMIU = s("chat", "Me escreve uma mensagem para quem sumiu");
 const DA_FRANQUEADA = {
   padrao: [VENDI, ANALISE, ACABANDO, PEDIDO],
   inicio: [ANALISE, VENDI, MELHOR_DIA, ACABANDO],
-  ajuda: [ANALISE, DESLIGAR, MELHOR_DIA, PEDIDO],
+  ajuda: [ANALISE, DESLIGAR, CHEGA, PEDIDO],
   vendas: [
     VENDI,
     s("payments", "Quanto tenho a receber?"),
@@ -29,7 +30,7 @@ const DA_FRANQUEADA = {
   reposicao: [
     PEDIDO,
     s("help_outline", "Como a Reposição calcula o que pedir?"),
-    s("receipt_long", "Como está meu último pedido?"),
+    CHEGA,
     s("local_shipping", "Quanto é o frete?"),
   ],
   clientes: [
@@ -47,7 +48,7 @@ const DA_FRANQUEADA = {
   robo: [
     DESLIGAR,
     s("schedule", "Como mudo os horários de entrega?"),
-    s("chat", "Posso mudar as mensagens do robô?"),
+    s("event_busy", "Vou fechar uns dias. Como aviso o robô?"),
     s("help_outline", "O que fazer se o robô parar de responder?"),
   ],
   marketing: [

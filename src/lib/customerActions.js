@@ -80,6 +80,15 @@ export const ACTION_TYPES = {
 // quem só conversou (compram ~12% contra 4,5%, medido de 16 a 30/09/2026).
 export const ACTION_ORDER = ["voltou_a_falar", "repetir", "quase_comprou", "primeira_compra", "sumido"];
 
+// Os dois motivos em que chamar vendeu mais que não chamar (dez/2026: voltou a falar +7 pontos, hora de repetir +3).
+// Quase comprou, primeira compra e sumido não mudaram a venda (1.611 chamados): ficam atrás de "ver mais". A ordem
+// continua a do banco; aqui só muda o que está à vista.
+export const MOTIVOS_QUE_VENDEM = ["voltou_a_falar", "repetir"];
+export function separarPorMotivo(itens = []) {
+  const vende = (i) => MOTIVOS_QUE_VENDEM.includes(i?.tipo);
+  return { primeiros: itens.filter(vende), outros: itens.filter((i) => !vende(i)) };
+}
+
 // ---------- nomes ----------
 
 const palavras = (nome) => String(nome ?? "").match(/[A-Za-zÀ-ÖØ-öø-ÿ]+/g) || [];

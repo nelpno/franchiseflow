@@ -63,7 +63,7 @@ t("'fundo de marketing' só aparece negado ('sem fundo de marketing')", () => {
 t("'fábrica' só como a fábrica da Maxi (pedido à fábrica)", () => {
   for (const [onde, txt] of textos) {
     const achados = txt.match(/.{0,12}f[aá]brica/gi) || [];
-    for (const a of achados) assert.match(a, /(pedido|pedidos) à f[aá]brica|à f[aá]brica/i, `${onde}: "${a}"`);
+    for (const a of achados) assert.match(a, /(à|para a) f[aá]brica/i, `${onde}: "${a}"`);
   }
 });
 
@@ -270,7 +270,7 @@ t("busca: desligar e pausar o robô não têm guia, quem responde é a pergunta 
 });
 
 t("busca: cashback, nota fiscal e Uber não têm guia próprio, quem responde é a pergunta frequente", () => {
-  for (const [termo, trecho] of [["cashback", "cashback"], ["fidelidade", "cashback"], ["nota fiscal", "nota fiscal"], ["nfce", "nota fiscal"], ["uber", "Uber"], ["chamar uber", "Uber"]]) {
+  for (const [termo, trecho] of [["cashback", "cashback"], ["fidelidade", "cashback"], ["nota fiscal", "nota fiscal"], ["nfce", "nota fiscal"], ["data da entrega", "Que dia chega"], ["alterar pedido", "esqueci um produto"], ["trocar anúncio", "mudar o anúncio"], ["lactose", "alergia"], ["dividir frete", "dividir o frete"], ["veio faltando", "faltando"], ["uber", "Uber"], ["chamar uber", "Uber"]]) {
     assert.ok(buscarPerguntas(termo)[0]?.pergunta.includes(trecho), termo);
   }
 });

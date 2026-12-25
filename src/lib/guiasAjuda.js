@@ -77,7 +77,7 @@ export const GUIAS = [
       { titulo: "O app marca sozinho o que ele vê", texto: "Seus dados, o primeiro pedido, o Meu robô preenchido, o cardápio do robô, o WhatsApp respondendo, a entrega, o Cardápio digital na bio e a primeira venda. Não há nada para marcar. O resto da lista são dicas." },
       { titulo: "Volte para a trilha", texto: "Quando a trilha leva você para outra tela, aparece no alto a faixa para voltar. Com a tarefa pronta, ela diz Feito! Ver o próximo passo.", botao: "Voltar aos Primeiros passos" },
       { titulo: "Primeiro pedido", texto: "A lista já vem preenchida com o pedido modelo da Maxi. É só uma referência: ajuste as quantidades antes de enviar. Os pedidos da semana fecham no domingo às 21h e chegam em até 10 dias depois. Uniforme (R$ 65 cada): escreva quantos e o tamanho no comentário do pedido.", botao: "Ver pedido modelo" },
-      { titulo: "O que a Maxi faz com você", texto: "No quadro dourado aparece a parte da equipe: redes sociais, grupo das franquias, pedido de teste no robô e anúncios.", botao: "A Maxi faz por você", campo: true, imagem: "/tutoriais/primeiros-passos-5.webp" },
+      { titulo: "O que a Maxi faz com você", texto: "No quadro dourado aparece a parte da equipe: redes sociais, grupo das franquias e anúncios.", botao: "A Maxi faz por você", campo: true, imagem: "/tutoriais/primeiros-passos-5.webp" },
       { titulo: "Fim da trilha", texto: "Com os 5 passos prontos, a equipe Maxi é avisada e confere tudo com você. Depois disso, \"Primeiros passos\" sai do menu." },
     ],
     whatsapp: "Sua trilha de abertura está no app, em Primeiros passos. Este guia mostra os 5 passos e o que o app marca sozinho.",
@@ -187,7 +187,7 @@ export const GUIAS = [
       { titulo: "Para corrigir", texto: "Toque em Editar, ou direto nos produtos da venda. Abre a venda já preenchida.", botao: "Editar", imagem: "/tutoriais/corrigir-venda-3.webp" },
       { titulo: "Salve a correção", texto: "Mude o que estava errado e toque no botão do rodapé. Pronto, não precisa mexer mais.", botao: "Salvar mudanças", imagem: "/tutoriais/corrigir-venda-4.webp" },
       { titulo: "Para apagar", texto: "Toque em Excluir venda, no canto de baixo, à direita. Aparece a pergunta \"Excluir venda?\".", botao: "Excluir venda", imagem: "/tutoriais/corrigir-venda-5.webp" },
-      { titulo: "Confirme", texto: "Toque em Excluir só se a venda está mesmo errada (repetida ou por engano). Ela some da lista.", botao: "Excluir", imagem: "/tutoriais/corrigir-venda-6.webp" },
+      { titulo: "Confirme", texto: "Toque em Excluir só se a venda está mesmo errada (repetida ou por engano). Ela some da lista e os produtos voltam ao Estoque.", botao: "Excluir", imagem: "/tutoriais/corrigir-venda-6.webp" },
     ],
     whatsapp: "Lançou uma venda errada ou repetida? Este guia mostra como corrigir ou excluir.",
   },
@@ -244,12 +244,12 @@ export const GUIAS = [
     icone: "people",
     area: "Clientes",
     rota: { url: "/MyContacts?aba=hoje", rotulo: "Abrir Quem chamar hoje" },
-    sinonimos: ["chamar cliente", "mensagem pronta", "quem chamar hoje", "cliente sumido"],
+    sinonimos: ["chamar cliente", "mensagem pronta", "quem chamar hoje", "cliente sumido", "o que o cliente comprou", "última compra"],
     dica: "São no máximo 8 por dia, de propósito: mensagem pessoal, uma de cada vez, vende mais e protege o seu número.",
     erroComum: "Tocar em \"Chamar no WhatsApp\" e não enviar. O cartão já fica marcado como feito; use \"Desfazer\", no aviso que aparece ou na linha do cliente, e chame depois.",
     passos: [
       { titulo: "Veja a lista do dia", texto: "Na tela Início, o quadro \"Quem chamar hoje\" mostra até 3 clientes; toque em Ver os outros para a lista inteira. Ela também fica em Mais › Meus Clientes, na aba Quem chamar hoje.", botao: "Quem chamar hoje", imagem: "/tutoriais/quem-chamar-hoje-1.webp" },
-      { titulo: "Leia o motivo", texto: "Cada cartão diz por que chamar: voltou a falar e não comprou, hora de repetir, quase comprou, primeira compra ou sumido.", imagem: "/tutoriais/quem-chamar-hoje-2.webp" },
+      { titulo: "Leia o motivo", texto: "Cada cartão diz por que chamar. Primeiro vem quem voltou a falar e não comprou e quem está na hora de repetir; toque em Ver mais para ver os outros: quase comprou, primeira compra e sumido.", imagem: "/tutoriais/quem-chamar-hoje-2.webp" },
       { titulo: "Abra a conversa", texto: "A mensagem vem pronta, de acordo com o motivo (às vezes com o nome e o produto que a pessoa comprou). O WhatsApp abre com o texto, e você muda o que quiser antes de enviar.", botao: "Chamar no WhatsApp", imagem: "/tutoriais/quem-chamar-hoje-3.webp" },
       { titulo: "Use o WhatsApp da unidade", texto: "Mande pelo mesmo número do robô. Ao tocar em Chamar, o cartão já conta como feito, mesmo sem enviar. Quando você escreve, o robô pausa e deixa a conversa com você. Fique de olho na resposta." },
       { titulo: "Tocou sem querer?", texto: "Ao tocar em Chamar, o cartão já fica marcado como feito, mesmo antes de você enviar. Para voltar atrás, toque em Desfazer, no aviso que aparece ou na linha do cliente, no fim da lista.", botao: "Desfazer" },
@@ -377,16 +377,16 @@ export const GUIAS = [
     icone: "local_shipping",
     area: "Estoque e pedido à fábrica",
     rota: { url: "/Gestao?tab=reposicao", rotulo: "Abrir Reposição" },
-    sinonimos: ["reposição", "pedir produto", "repor estoque", "pedido à fábrica", "pedido em estoque", "estoque zerado", "dar entrada no estoque", "cancelar pedido"],
+    sinonimos: ["reposição", "pedir produto", "repor estoque", "pedido à fábrica", "pedido em estoque", "estoque zerado", "dar entrada no estoque", "cancelar pedido", "pedido pendente", "pagar pedido", "pão de queijo"],
     dica: "O app usa suas vendas para sugerir quanto pedir: cobre até a entrega seguinte, mais uma semana, e já conta o estoque e o que está a caminho. O frete é R$ 350 por pedido, de qualquer tamanho.",
-    erroComum: "Apareceu \"Já tem um pedido enviado há pouco\"? O app achou um pedido recente da unidade: confira no Histórico antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido no histórico, toque em \"Cancelar Pedido\" e confirme em \"Sim, cancelar\".",
+    erroComum: "Apareceu \"Já tem um pedido enviado há pouco\"? O app achou um pedido recente da unidade: confira no Histórico antes de enviar outro. Enviou errado e ainda está Pendente? Abra o pedido no histórico, toque em \"Cancelar pedido\" e confirme em \"Sim, cancelar\".",
     passos: [
       { titulo: "Abra a reposição", texto: "Toque em Estoque: no celular, na barra de baixo; no computador, no menu à esquerda. Depois, toque na aba Reposição, no alto.", botao: "Reposição", imagem: "/tutoriais/pedido-fabrica-1.webp" },
       { titulo: "Comece o pedido", texto: "No quadro Próximo pedido à fábrica, toque em Montar pedido com a sugestão: as quantidades vêm das suas vendas. Prefere escolher tudo do zero? Toque em Montar do meu jeito. No primeiro pedido, o botão é Novo pedido e abre a lista modelo da Maxi. Produto próprio fica fora do pedido.", botao: "Montar pedido com a sugestão", imagem: "/tutoriais/pedido-fabrica-2.webp" },
       { titulo: "Ajuste as quantidades", texto: "Confira as quantidades. Ajuste com − e +, ou toque no número e digite. Para incluir um produto sem sugestão, procure em Outros produtos, embaixo. O pão de queijo vem em caixa com 12 pacotes: o número conta caixas, e no estoque entram os pacotes.", imagem: "/tutoriais/pedido-fabrica-3.webp" },
       { titulo: "Revise", texto: "Toque em Conferir pedido para abrir a revisão. O pedido ainda não foi enviado. Em Confira antes de enviar, veja produtos, quantidades, valores, frete e total. Para corrigir, toque em Voltar e ajustar.", botao: "Conferir pedido", imagem: "/tutoriais/pedido-fabrica-4.webp" },
       { titulo: "Envie para a Maxi", texto: "Para enviar à Maxi, toque em Confirmar e enviar e espere a mensagem \"Pedido enviado com sucesso!\".", botao: "Confirmar e enviar", imagem: "/tutoriais/pedido-fabrica-5.webp" },
-      { titulo: "Acompanhe", texto: "Em Histórico de pedidos, o pedido passa por Pendente, Confirmado, Em rota e Entregue. Quando chegar, confira as caixas com o motorista: faltou algo, avise na hora. O estoque sobe sozinho quando a Maxi marca o pedido como Entregue. Nessa hora chega no seu WhatsApp a mensagem da Maxi com os produtos, o frete e a chave Pix: faça o Pix e mande o comprovante nessa mesma conversa.", imagem: "/tutoriais/pedido-fabrica-6.webp" },
+      { titulo: "Acompanhe", texto: "Em Histórico de pedidos, o pedido passa por Pendente, Confirmado e Entregue. Quando chegar, confira as caixas com o motorista: faltou algo, avise na hora. O estoque sobe sozinho quando a Maxi marca o pedido como Entregue. Nessa hora chega no seu WhatsApp a mensagem da Maxi com os produtos, o frete e a chave Pix: faça o Pix e mande o comprovante nessa mesma conversa.", imagem: "/tutoriais/pedido-fabrica-6.webp" },
     ],
     whatsapp: "Precisa repor o Estoque? Este guia mostra como montar e enviar seu pedido à fábrica.",
   },
@@ -548,7 +548,7 @@ export const GUIAS = [
     icone: "campaign",
     area: "Dinheiro",
     rota: { url: "/Marketing?ir=verba", rotulo: "Abrir a verba do anúncio" },
-    sinonimos: ["verba do anúncio", "investimento em marketing", "pix do anúncio", "pagar anúncio", "corrigir verba", "verba recusada"],
+    sinonimos: ["verba do anúncio", "investimento em marketing", "pix do anúncio", "pagar anúncio", "corrigir verba", "verba recusada", "mais verba", "em conferência"],
     dica: "Sem o comprovante agora? Toque em \"Registrar sem comprovante\" e anexe depois, em \"Anexar comprovante\".",
     erroComum: "Achar que registrar no app já faz o Pix. Não faz: o Pix é no seu banco, o registro só avisa a Maxi para conferir.",
     passos: [
@@ -650,8 +650,8 @@ export const GUIAS = [
     passos: [
       { titulo: "Entenda para que serve", texto: "O Cardápio digital é uma página com as massas artesanais embaladas e congeladas da sua unidade. O cliente escolhe os produtos, informa o CEP para o frete, escolhe o dia e o horário, e o pedido chega pronto no seu WhatsApp, para você confirmar. Preço e estoque vêm do seu Estoque. Não é o mesmo que a imagem do cardápio que o robô manda, que você troca no Meu robô.", imagem: "/tutoriais/cardapio-digital-1.webp" },
       { titulo: "Veja o que falta e ligue", texto: "Toque em Mais e em Cardápio digital. Na primeira vez, a página mostra o que falta para ligar. A linha vermelha trava: sem arrumar, o cardápio não liga. As outras são recomendações. Toque na linha para arrumar e volte: a lista se atualiza sozinha. Com tudo certo, toque em Ligar o cardápio. O link da sua unidade é criado na hora.", botao: "Ligar o cardápio", imagem: "/tutoriais/cardapio-digital-2.webp" },
-      { titulo: "Copie o link e ponha na bio e no Google", texto: "Com o cardápio no ar, toque em Copiar link. Cole o link na bio do Instagram e no perfil da unidade no Google. Toque em Ver cardápio para ver como o cliente vê. Para imprimir, toque em Baixar QR, ou gere o cardápio no Meu robô (guia Gerar o cardápio): ele já sai com o QR do seu cardápio digital. A chave no quadro Cardápio no ar liga e desliga quando você quiser.", botao: "Copiar link", imagem: "/tutoriais/cardapio-digital-3.webp" },
-      { titulo: "Confira o quadro Antes de divulgar", texto: "Esse quadro só aparece quando algo atrapalha a venda. O principal é produto em falta: o cardápio mostra \"Em falta\" e o cliente não consegue pedir. Toque na linha do produto em falta para acertar o Estoque. Quando colocar o link na bio, toque em Já coloquei. Sem pendência, o quadro some e aparece \"Tudo em dia\": pode divulgar.", botao: "Já coloquei", imagem: "/tutoriais/cardapio-digital-4.webp" },
+      { titulo: "Copie o link e ponha na bio e no Google", texto: "Com o cardápio no ar, toque em Copiar link. Cole o link na bio do Instagram e no perfil da unidade no Google. Depois de colar na bio, toque em Já coloquei, logo acima de Copiar link. Toque em Ver cardápio para ver como o cliente vê. Para imprimir, toque em Baixar QR, ou gere o cardápio no Meu robô (guia Gerar o cardápio): ele já sai com o QR do seu cardápio digital. A chave no quadro Cardápio no ar liga e desliga quando você quiser.", botao: "Copiar link", imagem: "/tutoriais/cardapio-digital-3.webp" },
+      { titulo: "Confira o quadro Antes de divulgar", texto: "Esse quadro só aparece quando algo atrapalha a venda. O principal é produto em falta: o cardápio mostra \"Em falta\" e o cliente não consegue pedir. Toque na linha do produto em falta para acertar o Estoque. Sem pendência, o quadro some e aparece \"Tudo em dia\": pode divulgar.", imagem: "/tutoriais/cardapio-digital-4.webp" },
       { titulo: "Pause a entrega do dia", texto: "Precisa sair e não dá para entregar? Abra o quadro Entrega de hoje e, em \"Precisa sair? Pause por\", toque em 1 hora, 2 horas, 3 horas ou Hoje. A entrega volta sozinha; o cliente ainda pode retirar ou escolher outro dia. Para voltar antes, toque em Voltar a entregar agora, no alto. A pausa vale também para o robô. O prazo e o horário-limite da entrega ficam no Meu robô.", botao: "Entrega de hoje", imagem: "/tutoriais/cardapio-digital-5.webp" },
       { titulo: "Veja o resultado", texto: "No quadro Resultado, escolha 7 dias ou 30 dias. Você vê as visitas (e quantas vieram do Instagram), os pedidos que chegaram no seu WhatsApp e as vendas lançadas em até 3 dias depois. Embaixo ficam os produtos mais escolhidos.", botao: "30 dias", imagem: "/tutoriais/cardapio-digital-6.webp" },
       { titulo: "Esconda um produto", texto: "Abra o quadro \"produtos no cardápio\". Cada linha tem a chave Mostrar: desligue para tirar o produto do cardápio e ligue para ele voltar. Os filtros Em falta, Todos e Escondidos ajudam a achar. Produto sem preço de venda não aparece, e o que está em falta há mais de 30 dias some sozinho. As fotos das massas e dos molhos vêm prontas da rede; produto próprio aparece sem foto.", botao: "Mostrar", imagem: "/tutoriais/cardapio-digital-7.webp" },
@@ -672,7 +672,7 @@ export const GUIAS = [
     icone: "schedule",
     area: "Meu robô",
     rota: { url: "/FranchiseSettings?etapa=2&bloco=entrega", rotulo: "Abrir a entrega" },
-    sinonimos: ["horário", "dias de entrega", "pedidos até", "horário de corte", "fechar um dia", "mudar horário"],
+    sinonimos: ["horário", "dias de entrega", "pedidos até", "horário de corte", "fechar um dia", "mudar horário", "férias", "feriado", "recesso", "viajar"],
     dica: "Um dia tem horário diferente? Toque em \"Um dia com horário ou preço diferente\" e escolha o dia. Depois do horário de Pedidos até, o robô continua atendendo e combina para o próximo horário.",
     erroComum: "Apagar o horário para fechar um dia. Desmarque o dia, ou toque em Tirar no quadro daquele dia. Horário em branco não salva.",
     passos: [
@@ -682,7 +682,7 @@ export const GUIAS = [
       { titulo: "Horário limite (se quiser)", texto: "Até que horas o pedido ainda sai no mesmo dia.", botao: "Pedidos até", campo: true, imagem: "/tutoriais/robo-horarios-4.webp" },
       { titulo: "Salve", texto: "Quando algo muda, o botão Salvar aparece embaixo. Toque nele e espere \"Salvo!\".", botao: "Salvar", imagem: "/tutoriais/robo-horarios-5.webp" },
     ],
-    nota: "Feriado ou folga de um dia só? Use o bloco Horário especial, na mesma aba. A caixa \"O vendedor vai dizer\" mostra como o robô vai falar os horários.",
+    nota: "Feriado, folga ou férias? Use o bloco Horário especial, na mesma aba: De e Até valem para vários dias seguidos. A caixa \"O vendedor vai dizer\" mostra como o robô vai falar os horários.",
     whatsapp: "Mudou o dia ou o horário de entrega? Este guia mostra como ajustar no Meu robô.",
   },
   {
@@ -717,7 +717,7 @@ export const GUIAS = [
     icone: "credit_card",
     area: "Meu robô",
     rota: { url: "/FranchiseSettings?etapa=3", rotulo: "Abrir o pagamento" },
-    sinonimos: ["formas de pagamento", "aceita cartão", "chave pix", "vale-refeição", "dinheiro na entrega"],
+    sinonimos: ["formas de pagamento", "aceita cartão", "chave pix", "vale-refeição", "dinheiro na entrega", "link de pagamento", "pix na entrega"],
     dica: "Nos pedidos para hoje, Pix e link de pagamento são pagos ANTES da entrega: o robô pede o comprovante e só fecha o pedido depois de receber. Para mudar isso, abra o bloco Quando o cliente paga.",
     erroComum: "Marcar dinheiro só em Retirada e estranhar que o robô recusa dinheiro na entrega. Marque nas duas colunas se aceita nas duas.",
     passos: [
@@ -1082,6 +1082,40 @@ export const PERGUNTAS_FREQUENTES = [
     pergunta: "Tem um manual para ler com calma ou imprimir?",
     resposta: "Tem. Nesta tela de Ajuda, em Guias do app, toque em Manual em PDF. As primeiras páginas mostram o dia a dia; o resto é para consultar. Dá para ler no celular ou imprimir.",
   },
+  // 24/12/2026: as mais repetidas no WhatsApp da Maxi que nenhuma tela responde.
+  {
+    pergunta: "Que dia chega o meu pedido?",
+    chaves: "data da entrega, previsão de entrega, quando chega o pedido, até quando pedir, prazo do pedido",
+    resposta: "Pedido enviado até domingo às 21h chega em até 10 dias depois desse fechamento. O dia certo depende da rota: quando a Maxi marca, ele aparece na Início e no Histórico de pedidos, em Estoque › Reposição.",
+    guiaSlug: "pedido-fabrica",
+  },
+  {
+    pergunta: "Já enviei o pedido e esqueci um produto. E agora?",
+    chaves: "alterar pedido, mudar pedido, editar pedido, acrescentar item no pedido, incluir produto",
+    resposta: "Mande outro pedido só com o que faltou e avise no Comentário para a fábrica que é acréscimo. Se a tela disser que já tem um pedido enviado há pouco, toque em Enviar mesmo assim. A Maxi confirma se ele vai na mesma entrega.",
+    guiaSlug: "pedido-fabrica",
+  },
+  {
+    pergunta: "Vem pouca gente do anúncio, ou quero mudar o anúncio.",
+    chaves: "poucos clientes, poucos leads, trocar anúncio, pausar anúncio, produto do anúncio, área do anúncio",
+    resposta: "Um dia mais fraco é normal. Verba do mês Confirmada em Marketing e um dia inteiro sem ninguém do anúncio? Toque em Falar com a Maxi. Trocar o produto ou a área também é por lá: diga qual produto acabou e quais você tem.",
+  },
+  {
+    pergunta: "Tem massa para quem tem alergia ou intolerância?",
+    chaves: "lactose, glúten, alergia, intolerante, celíaco, ovo, ingredientes",
+    resposta: "Todas têm glúten. E nenhuma é garantida sem leite ou sem ovo, porque a Maxi usa os dois na produção. Veja os ingredientes na embalagem e, se o cliente tem alergia, fale com a Maxi antes de dizer que pode.",
+  },
+  {
+    pergunta: "Posso receber junto com outra unidade e dividir o frete?",
+    chaves: "dividir frete, entregar junto, frete do pedido",
+    resposta: "Pode. Cada unidade pede no app dela, e uma escreve no Comentário para a fábrica onde entregar e com qual unidade vai junto. É uma entrega só, e a divisão do frete vocês combinam.",
+    guiaSlug: "pedido-fabrica",
+  },
+  {
+    pergunta: "Veio produto faltando, trocado ou com defeito.",
+    chaves: "veio faltando, veio errado, embalagem aberta, reclamação, produto estragado",
+    resposta: "Toque em Falar com a Maxi e mande a foto do produto e da etiqueta, com a quantidade. Chegou agora? Avise antes de dizer que está tudo certo. Foi o cliente que reclamou? Não prometa troca antes de falar com a Maxi.",
+  },
   {
     pergunta: "Vendi fora do robô, o que eu faço?",
     resposta: "Toque no botão redondo Nova venda, no meio da barra de baixo: cliente, produtos, pagamento e entrega. Ela entra no Resultado do mês e desconta do Estoque.",
@@ -1089,6 +1123,7 @@ export const PERGUNTAS_FREQUENTES = [
   },
   {
     pergunta: "Como o pedido à fábrica entra no meu Estoque?",
+    chaves: "estoque não subiu, dar entrada, chegou a mercadoria",
     resposta: "Sozinho. Quando a Maxi marca o pedido como Entregue, os produtos entram no Estoque, sem você digitar nada. Até lá, cada produto mostra o que está a caminho.",
     guiaSlug: "pedido-fabrica",
   },
@@ -1099,6 +1134,7 @@ export const PERGUNTAS_FREQUENTES = [
   },
   {
     pergunta: "Por que chamar os clientes todo dia?",
+    chaves: "lista de transmissão, mensagem para todos, disparo",
     resposta: "São no máximo 8 por dia, de propósito: mensagem pessoal para poucas pessoas por vez vende mais e protege o seu número.",
     guiaSlug: "clientes",
   },
@@ -1110,11 +1146,6 @@ export const PERGUNTAS_FREQUENTES = [
   {
     pergunta: "Coloquei dinheiro do meu bolso na unidade. Onde lanço?",
     resposta: "Em Mais › Gestão (o Resultado), em Dinheiro do dono: toque em Colocar ou tirar e escolha Coloquei dinheiro. Não conta como venda nem como gasto; o app mostra quanto você já colocou e quanto já voltou.",
-    guiaSlug: "resultado",
-  },
-  {
-    pergunta: "O Transporte do Resultado diminuiu. Sumiu frete?",
-    resposta: "Não. O frete do pedido à fábrica agora fica junto do pedido, na linha dos pedidos à fábrica. Transporte mostra os outros gastos de transporte que você lançou (entregador, combustível).",
     guiaSlug: "resultado",
   },
   {
@@ -1131,21 +1162,6 @@ export const PERGUNTAS_FREQUENTES = [
     pergunta: "Paguei a mensalidade e continua em aberto. E agora?",
     resposta: "Não pague de novo. Abra Pagamentos e toque em \"Já paguei, verificar agora\". Pelo Pix a liberação costuma sair em poucos minutos.",
     guiaSlug: "pagamentos",
-  },
-  {
-    pergunta: "Quanto do valor da verba vai para o anúncio?",
-    resposta: "Do valor pago, 14% ficam em impostos e taxas: de R$ 200, R$ 172 vão para o anúncio.",
-    guiaSlug: "verba-marketing",
-  },
-  {
-    pergunta: "Registrei a verba com o valor errado. Dá para corrigir?",
-    resposta: "Dá, enquanto ela estiver Em conferência ou Recusada: em Marketing (ou Pagamentos), toque em Corrigir valor ou comprovante. Depois de confirmada, fale com a Maxi.",
-    guiaSlug: "verba-marketing",
-  },
-  {
-    pergunta: "Como eu baixo as artes para postar?",
-    resposta: "Em Marketing, toque em Abrir a pasta: as artes do mês estão no Google Drive. Abra a arte, toque nos três pontinhos e escolha baixar.",
-    guiaSlug: "artes",
   },
   {
     pergunta: "O robô parou de responder. E agora?",
@@ -1219,22 +1235,13 @@ export const PERGUNTAS_FREQUENTES = [
     guiaSlug: "robo-pagamento",
   },
   {
-    pergunta: "O link do e-mail venceu. E agora?",
-    resposta: "Peça outro na tela de entrada, em \"Primeiro acesso ou esqueceu a senha?\". O link vale 24 horas e serve uma vez.",
-    guiaSlug: "esqueci-senha",
-  },
-  {
     pergunta: "O comprovante sai fraco na impressora. O que faço?",
     resposta: "Na janela de impressão, ponha a escala em 80%. Se continuar, troque a bobina.",
     guiaSlug: "comprovante",
   },
   {
-    pergunta: "Onde vejo quanto vendi de cada produto?",
-    resposta: "Em Mais › Gestão (o Resultado), toque em Ver todos os produtos. A lista abre no mês escolhido; para outras datas, mude De e Até e toque em Ver período. Dá para baixar em Excel ou PDF.",
-    guiaSlug: "vendas-por-produto",
-  },
-  {
     pergunta: "O robô passa meu cliente para outra unidade?",
+    chaves: "outra cidade, cliente de outra unidade",
     resposta: "Só quando o cliente pergunta por outra cidade, ou mora em outra cidade fora da sua área e há unidade Maxi mais perto dele: aí ele manda o contato dela. Quem é da sua cidade continua com você.",
     guiaSlug: "robo-entrega",
   },

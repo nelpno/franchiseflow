@@ -7,8 +7,13 @@ import { marketingLiquid } from "./franchiseUtils.js";
 const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const plural = (n, um, varios) => (n === 1 ? um : varios);
 
-// "Nhoque Recheado com 4 Queijos - 700g" → "Nhoque Recheado com 4 Queijos 700g"
-export const nomeProduto = (p) => String(p || "").replace(/\s+-\s+/g, " ").trim();
+// "Nhoque Recheado com 4 Queijos - 700g" → "Nhoque Recheado com 4 Queijos 700g"; "COOKIE TRADICIONAL" → "Cookie tradicional"
+export const nomeProduto = (p) => {
+  const s = String(p || "").replace(/\s+-\s+/g, " ").trim();
+  return /[A-ZÀ-Ú]{4}/.test(s) && s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s;
+};
+// "Vários" é item de acerto do caixa, não produto que se peça ou se elogie
+const ehProduto = (p) => !/^(v[áa]rios|diversos|outros)$/i.test(nomeProduto(p));
 
 /** 4.234 → "R$ 4,23"; de R$ 100 para cima, sem centavos. */
 const reais = (v) => (v >= 100 ? formatBRLInteger(v) : `R$ ${v.toFixed(2).replace(".", ",")}`);
@@ -72,15 +77,15 @@ export function posicaoFechada(rel) {
 
 /**
  * O que vale falar com a unidade, do que mais segura a venda ao que menos segura. Só número medido;
- * nunca culpa. → [{ chave, titulo, texto, bom }] (até `max`)
+ * nunca culpa. `pedidoAberto` = pedido à fábrica ainda não entregue (aí não se cobra pedido). → [{ chave, titulo, texto, bom }] (até `max`)
  */
-export function pontosDaGestao(rel, { max = 5, sinais = null } = {}) {
+export function pontosDaGestao(rel, { max = 5, sinais = null, pedidoAberto = null } = {}) {
   if (!rel) return [];
   const pontos = [];
   const atual = [...(rel.meses || [])].sort((a, b) => String(b.mes).localeCompare(String(a.mes)))[0] || {};
   const mes = nomeMes(atual.mes);
 
-  const campeoes = rel.estoque?.campeoes_de_venda_zerados || [];
+  const campeoes = (rel.estoque?.campeoes_de_venda_zerados || []).filter((c) => ehProduto(c.produto));
   if (campeoes.length) {
     const nomes = campeoes.slice(0, 5).map((c) => `${nomeProduto(c.produto)} (${c.vendidos_60d})`);
     pontos.push({
@@ -113,7 +118,7 @@ export function pontosDaGestao(rel, { max = 5, sinais = null } = {}) {
   }
 
   const dias = num(rel.compras_a_fabrica?.dias_desde_o_ultimo_entregue);
-  if (dias !== null && dias >= 30) {
+  if (dias !== null && dias >= 30 && !pedidoAberto) {
     pontos.push({ chave: "pedido", titulo: `Último pedido chegou há ${dias} dias`, texto: "Perguntar como está o estoque e ajudar a montar o próximo." });
   }
 
@@ -145,10 +150,11 @@ export function pontosDaGestao(rel, { max = 5, sinais = null } = {}) {
   if (pos?.abaixo) pontos.push({ chave: "posicao", titulo: `${pos.texto} em venda`, texto: pos.detalhe });
 
   const subiu = (rel.produtos?.mais_vendidos_30d || [])
+    .filter((p) => ehProduto(p.produto))
     .map((p) => ({ nome: nomeProduto(p.produto), agora: num(p.unidades_30d) || 0, antes: num(p.unidades_30d_anteriores) || 0 }))
     .filter((p) => p.agora >= 5 && p.agora >= p.antes * 2)
     .sort((a, b) => b.agora - b.antes - (a.agora - a.antes))[0];
   const cortados = pontos.slice(0, subiu ? max - 1 : max);
-  if (subiu) cortados.push({ chave: "bom", bom: true, produto: subiu.nome, antes: subiu.antes, agora: subiu.agora, titulo: `${subiu.nome} subiu de ${subiu.antes} para ${subiu.agora}`, texto: "Unidades em 30 dias. Bom para começar a conversa." });
+  if (subiu) cortados.push({ chave: "bom", bom: true, produto: subiu.nome, antes: subiu.antes, agora: subiu.agora, titulo: subiu.antes ? `${subiu.nome} subiu de ${subiu.antes} para ${subiu.agora}` : `${subiu.nome} começou a vender: ${subiu.agora} em 30 dias`, texto: subiu.antes ? "Unidades em 30 dias. Bom para começar a conversa." : "Nos 30 dias anteriores não vendeu nenhum. Bom para começar a conversa." });
   return cortados;
 }

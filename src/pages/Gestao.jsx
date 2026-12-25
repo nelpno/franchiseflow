@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { format, subDays } from "date-fns";
-import { User, InventoryItem, SaleItem, Contact } from "@/entities/all";
+import { User, InventoryItem, SaleItem } from "@/entities/all";
 import { useAuth } from "@/lib/AuthContext";
 import { getAvailableFranchises, resolveActiveFranchise, nomeDaUnidade } from "@/lib/franchiseUtils";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
@@ -16,9 +16,12 @@ import TabEstoque from "@/components/minha-loja/TabEstoque";
 import TabReposicao from "@/components/minha-loja/TabReposicao";
 // S8.2 (28/09/2026): TabResultado é o maior chunk da tela (gráficos + PDF) — em lazy pra não
 // entrar no bundle de quem nem abre a aba Resultado (Vendas, Estoque não puxam mais esse peso).
-const TabResultado = lazy(() => import("@/components/minha-loja/TabResultado"));
+const baixarResultado = () => import("@/components/minha-loja/TabResultado");
+const TabResultado = lazy(baixarResultado);
 import { listarFranquias } from "@/lib/franchisesCache";
 import PageHeader, { AcaoPrincipal } from "@/components/shared/PageHeader";
+import ErrorState from "@/components/shared/ErrorState";
+import { JANELA_LONGA_DIAS } from "@/lib/stockSuggestion";
 
 // S25: um cabeçalho só. "Gestão" no menu = Resultado; "Estoque" no menu = abas
 // Estoque e Reposição. Mesmas rotas de sempre (/Gestao?tab=resultado|estoque|reposicao).
@@ -49,10 +52,12 @@ export default function Gestao() {
   const [franchises, setFranchises] = useState([]);
   const [inventoryItems, setInventoryItems] = useState([]);
   const [saleItems, setSaleItems] = useState([]);
-  const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
-  // fase 2: estoque/itens/contatos so carregam depois de saber qual unidade e
-  const [loadingUnidade, setLoadingUnidade] = useState(true);
+  // fase 2, só das abas Estoque e Reposição: o Resultado busca o que é dele (25/12/2026; antes esperava na fila
+  // o estoque, 90 dias de itens e todos os clientes, e não usava nenhum deles para desenhar a tela).
+  const precisaDoEstoque = activeTab !== "resultado";
+  const [unidadeCarregada, setUnidadeCarregada] = useState(null); // evo id dos dados na tela
+  const [erroEstoque, setErroEstoque] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [abrirGasto, setAbrirGasto] = useState(0); // cada toque em "Registrar gasto" soma 1
   const mountedRef = useRef(true);
@@ -61,6 +66,7 @@ export default function Gestao() {
 
   useEffect(() => {
     mountedRef.current = true;
+    if (activeTab === "resultado") baixarResultado().catch(() => { /* o lazy tenta de novo e trata */ });
     loadData();
     return () => {
       mountedRef.current = false;
@@ -71,8 +77,8 @@ export default function Gestao() {
   // Reload automático ao voltar para a aba (resolve reload manual no mobile).
   // Recarrega só a fase 2 — a lista de franquias não muda enquanto a tela está aberta.
   const reloadOnVisibility = useCallback(() => {
-    if (!loading && franchiseIdRef.current) loadDadosDaUnidadeRef.current?.(franchiseIdRef.current);
-  }, [loading]);
+    if (!loading && precisaDoEstoque && franchiseIdRef.current) loadDadosDaUnidadeRef.current?.(franchiseIdRef.current);
+  }, [loading, precisaDoEstoque]);
   useVisibilityPolling(reloadOnVisibility, 300000); // 5 min
 
   const loadData = async () => {
@@ -101,7 +107,7 @@ export default function Gestao() {
       setCurrentUser(userData);
       setFranchises(franchisesData);
 
-      // Estoque, itens de venda e contatos ficam na fase 2 (loadDadosDaUnidade), que só roda
+      // Estoque e itens de venda ficam na fase 2 (loadDadosDaUnidade), que só roda
       // depois que resolveActiveFranchise disser QUAL unidade é — e aí com franchise_id no WHERE.
     } catch (error) {
       if (error?.name === 'AbortError') return;
@@ -150,63 +156,50 @@ export default function Gestao() {
     return inventoryItems.filter((i) => i.franchise_id === franchiseId);
   }, [inventoryItems, franchiseId]);
 
-  // Fase 2: tudo da unidade escolhida.
-  // InventoryItem e Contact vão com franchise_id explícito. SaleItem NÃO tem essa coluna
-  // (a tabela guarda só sale_id), então continua dependendo da RLS — que desde a migration
-  // 2026-09-07-rls-select-helpers responde em 17 ms no lugar de 300 ms.
+  // Fase 2: o estoque da unidade e o que ela vendeu nas semanas da conta da sugestão.
+  // sale_items não tem franchise_id: a unidade vai pela venda (sales!inner), sem trazer nada dela. Quem tem duas
+  // unidades na conta deixa de baixar os itens da outra.
   const loadDadosDaUnidade = useCallback(async (evoId) => {
     if (!evoId) return;
-    const cutoff90dIso = `${format(subDays(new Date(), 90), "yyyy-MM-dd")}T00:00:00.000Z`;
+    setErroEstoque(null); // o erro da outra unidade não vale para esta
+    const desde = `${format(subDays(new Date(), JANELA_LONGA_DIAS + 1), "yyyy-MM-dd")}T00:00:00.000Z`;
     try {
-      const [inv, itens, cts] = await Promise.allSettled([
+      const [inv, itens] = await Promise.all([
         InventoryItem.filter({ franchise_id: evoId }, "-updated_at", null, {
           columns: INVENTORY_COLUMNS,
           fetchAll: true,
         }),
-        SaleItem.list("-created_at", null, {
-          columns: 'id, sale_id, inventory_item_id, quantity, unit_price, cost_price, product_name, created_at',
+        SaleItem.filter({ "sales.franchise_id": evoId }, "-created_at", null, {
+          columns: "inventory_item_id, quantity, created_at, sales!inner()",
           fetchAll: true,
-          gte: { created_at: cutoff90dIso },
-        }),
-        // fetchAll: sem ele o Supabase corta em 1.000 contatos (27 unidades passam disso, 06/10/2026).
-        Contact.filter({ franchise_id: evoId }, '-created_at', null, {
-          columns: 'id, nome, telefone, franchise_id',
-          fetchAll: true,
+          gte: { created_at: desde },
         }),
       ]);
-      if (!mountedRef.current) return;
-      if (inv.status === "fulfilled") setInventoryItems(inv.value);
-      else console.warn("Falha ao carregar estoque:", inv.reason?.message);
-      if (itens.status === "fulfilled") setSaleItems(itens.value);
-      else console.warn("Falha ao carregar itens de venda:", itens.reason?.message);
-      if (cts.status === "fulfilled") setContacts(cts.value);
-      else console.warn("Falha ao carregar contatos:", cts.reason?.message);
+      if (!mountedRef.current || franchiseIdRef.current !== evoId) return;
+      setInventoryItems(inv);
+      setSaleItems(itens);
+      setErroEstoque(null);
+      setUnidadeCarregada(evoId);
     } catch (error) {
-      console.error("Erro ao carregar dados da unidade:", error);
-    } finally {
-      if (mountedRef.current) setLoadingUnidade(false);
+      if (!mountedRef.current || franchiseIdRef.current !== evoId) return;
+      // Sem as vendas a tela diria "sem venda" em tudo e "nada para pedir": melhor dizer que não carregou.
+      console.warn("Falha ao carregar o estoque:", error?.message);
+      setErroEstoque(safeErrorMessage(error, "Não foi possível carregar o seu estoque."));
     }
   }, []);
 
   const loadDadosDaUnidadeRef = useRef(null);
   loadDadosDaUnidadeRef.current = loadDadosDaUnidade;
 
+  // Ao abrir, ao trocar de unidade e ao voltar do Resultado (uma compra lançada lá muda o estoque).
   useEffect(() => {
     franchiseIdRef.current = franchiseId || null;
-    if (franchiseId) {
-      setLoadingUnidade(true);
-      loadDadosDaUnidade(franchiseId);
-    } else if (!loading) {
-      setLoadingUnidade(false); // sem unidade resolvida quem decide e o picker
-    }
-  }, [franchiseId, loadDadosDaUnidade, loading]);
+    if (franchiseId && precisaDoEstoque) loadDadosDaUnidade(franchiseId);
+  }, [franchiseId, precisaDoEstoque, loadDadosDaUnidade]);
 
-  const franchiseContacts = useMemo(() => {
-    if (!franchiseId) return [];
-    return contacts.filter((c) => c.franchise_id === franchiseId);
-  }, [contacts, franchiseId]);
+  const faltaEstoque = !!franchiseId && precisaDoEstoque && unidadeCarregada !== franchiseId;
 
-  if (loading || (franchiseId && loadingUnidade)) {
+  if (loading || (faltaEstoque && !erroEstoque)) {
     return (
       <div className="bg-surface p-4 md:p-8 space-y-6">
         <Skeleton className="h-8 w-48" />
@@ -216,6 +209,18 @@ export default function Gestao() {
           <Skeleton className="h-10 flex-1 rounded-lg" />
         </div>
         <Skeleton className="h-64 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (faltaEstoque) {
+    return (
+      <div className="p-4 md:p-8">
+        <ErrorState
+          titulo="Não deu para carregar o estoque"
+          texto={erroEstoque}
+          onTentarNovamente={() => { setErroEstoque(null); loadDadosDaUnidade(franchiseId); }}
+        />
       </div>
     );
   }
@@ -297,7 +302,6 @@ export default function Gestao() {
               <TabResultado
                 franchiseId={franchiseId}
                 currentUser={currentUser}
-                contacts={franchiseContacts}
                 nomeUnidade={nomeDaUnidade(primaryFranchise)}
                 abrirGasto={abrirGasto}
               />

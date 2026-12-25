@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { ENTREGA_TEXTO, textoCorte } from "@/lib/cicloPedido";
-import { proximoGanho } from "@/lib/onboardingJourney";
+import { PEDIDO_ATRASADO, proximoGanho } from "@/lib/onboardingJourney";
 import { registrarEvento } from "@/lib/telemetria";
 
 const registrar = () => {
@@ -26,10 +26,13 @@ export default function FirstStepsCard({ jornada }) {
   const abrirTarefa = () => {
     registrar();
     if (destino?.tipo === "app") navigate(destino.href);
+    else if (destino?.tipo === "whatsapp") window.open(destino.href, "_blank", "noopener,noreferrer");
     else navigate("/Onboarding", { state: { abrirTarefa: { passoId: agora.passoId, tarefaId: agora.tarefaId } } });
   };
 
-  const apoio = agora.espera
+  const apoio = agora.atrasou
+    ? PEDIDO_ATRASADO.texto
+    : agora.espera
     ? `Chega ${ENTREGA_TEXTO} de domingo.`
     : agora.tarefaId === "pedido_enviado"
       ? `O pedido desta semana ${textoCorte()}.`
@@ -52,7 +55,7 @@ export default function FirstStepsCard({ jornada }) {
         </div>
         <div>
           <h2 className="font-plus-jakarta text-xl font-extrabold leading-snug">
-            {agora.espera ? "Pedido enviado. Agora é com a Maxi" : agora.titulo}
+            {agora.atrasou ? PEDIDO_ATRASADO.titulo : agora.espera ? "Pedido enviado. Agora é com a Maxi" : agora.titulo}
           </h2>
           <p className="mt-1 text-base leading-snug text-white">{apoio}</p>
         </div>

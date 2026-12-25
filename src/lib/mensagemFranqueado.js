@@ -27,7 +27,10 @@ const ALIAS = {
 
 const n = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-// ctx = { nome, unidade (já curta), mes ('YYYY-MM'), dias, vencimento }
+// Parado há 2 meses não é queda de conexão, é unidade que deixou de usar: a pergunta é outra.
+export const DIAS_ROBO_DESLIGADO = 60;
+
+// ctx = { nome, unidade (já curta), mes ('YYYY-MM'), dias, vencimento, pedidoEm: 'DD/MM' do pedido ainda não entregue }
 const TEXTOS = {
   sem_venda: (c) =>
     c.dias === null
@@ -44,7 +47,9 @@ const TEXTOS = {
       ? `A mensalidade da Equipe Digital Maxi da unidade ${c.unidade} está em aberto${c.vencimento ? ` desde ${c.vencimento}` : ""}. Segue o link para pagar: ${c.link}. Qualquer dúvida, é só me chamar.`
       : `A mensalidade da Equipe Digital Maxi da unidade ${c.unidade} está em aberto${c.vencimento ? ` desde ${c.vencimento}` : ""}. Posso te mandar o link de pagamento de novo?`,
   robo_parado: (c) =>
-    `O robô da unidade ${c.unidade} está sem conversa${c.dias !== null ? ` há ${c.dias} ${c.dias === 1 ? "dia" : "dias"}` : " há alguns dias"}. Consegue conferir se o WhatsApp dele ainda está conectado?`,
+    c.dias !== null && c.dias >= DIAS_ROBO_DESLIGADO
+      ? `O robô da unidade ${c.unidade} está parado há ${c.dias} dias. Quer voltar a usar? Eu te ajudo a ligar.`
+      : `O robô da unidade ${c.unidade} está sem conversa${c.dias !== null ? ` há ${c.dias} ${c.dias === 1 ? "dia" : "dias"}` : " há alguns dias"}. Consegue conferir se o WhatsApp dele ainda está conectado?`,
   caiu: (c) =>
     `Reparei que a unidade ${c.unidade} está vendendo menos que no mesmo período do mês passado. Aconteceu alguma coisa? Posso ajudar em algo?`,
   nova: (c) =>
@@ -54,7 +59,7 @@ const TEXTOS = {
   bot_never: (c) =>
     `Vi que o robô da unidade ${c.unidade} ainda não teve nenhuma conversa. Posso te ajudar a configurar?`,
   key_stock_zero: (c) =>
-    `Vi que alguns itens principais estão zerados no estoque da unidade ${c.unidade}. Quer ajuda para montar o pedido?`,
+    `Vi que alguns itens principais estão zerados no estoque da unidade ${c.unidade}. ${c.pedidoEm ? `Eles entraram no pedido de ${c.pedidoEm}?` : "Quer ajuda para montar o pedido?"}`,
   payment_unset: (c) =>
     `Vi que o robô da unidade ${c.unidade} está sem forma de pagamento configurada. Vamos configurar juntos?`,
   pix_missing: (c) =>
@@ -76,7 +81,7 @@ export const MOTIVOS_MENSAGEM = Object.keys(TEXTOS).filter((k) => k !== "default
  *     mes: 'YYYY-MM', dias: número, vencimento: 'YYYY-MM-DD',
  *     link: URL de pagamento (só o motivo "mensalidade" usa; sem ela, pergunta antes de mandar) })
  */
-export function montarMensagemFranqueado({ motivo, nome, franchiseName, mes, dias, vencimento, link } = {}) {
+export function montarMensagemFranqueado({ motivo, nome, franchiseName, mes, dias, vencimento, link, pedidoEm } = {}) {
   const chave = ALIAS[motivo] || motivo;
   const primeiro = primeiroNome(nome);
   const ctx = {
@@ -85,6 +90,7 @@ export function montarMensagemFranqueado({ motivo, nome, franchiseName, mes, dia
     dias: n(dias),
     vencimento: vencimento ? dataCurta(vencimento) : "",
     link: link || null,
+    pedidoEm: pedidoEm || null,
   };
   const corpo = (TEXTOS[chave] || TEXTOS.default)(ctx);
   return `${primeiro ? `Oi, ${primeiro}!` : "Oi!"} ${corpo}`;
@@ -96,7 +102,7 @@ export function montarMensagemFranqueado({ motivo, nome, franchiseName, mes, dia
 // 26/09) sobrepõe o 1º sinal da régua — usado quando a Ficha já decidiu a CAUSA raiz de uma
 // combinação (ex.: robô parado por falta de verba: a mensagem tem de falar de verba, não de
 // WhatsApp desconectado).
-export function mensagemParaUnidade(row, { motivoReserva = null, motivoForcado = null } = {}) {
+export function mensagemParaUnidade(row, { motivoReserva = null, motivoForcado = null, pedidoEm = null } = {}) {
   if (!row) return "";
   const sinal = sinaisUnidade(row)[0] || null;
   const motivo = motivoForcado || sinal?.chave || motivoReserva || "default";
@@ -106,6 +112,7 @@ export function mensagemParaUnidade(row, { motivoReserva = null, motivoForcado =
     sem_verba: { mes: row.marketing_month },
     mensalidade: { vencimento: row.subscription_due_date },
     stopped_buying: { dias: row.days_since_last_po },
+    key_stock_zero: { pedidoEm },
   };
   return montarMensagemFranqueado({
     motivo,
@@ -122,16 +129,21 @@ export function mensagemDaFicha(unit, opcoes) {
 
 // Unidade sem alerta: a conversa sai do que os números mostram (pontosDaGestao), no lugar de "posso ajudar em algo?".
 // Primeiro o campeão de venda zerado, depois o produto que disparou. Sem nenhum dos dois: null (fica a mensagem padrão).
-export function mensagemPelosPontos(pontos, { nome } = {}) {
+// O pedido à fábrica decide a pergunta (momentoDoPedido): `pedidoEm` = 'DD/MM' do que ainda não chegou; `chegouEm` = 'DD/MM' do
+// que chegou nos últimos 7 dias; `diasSemPedir` = dias desde o último, quando já são 21 ou mais (aí o assunto é repor, não contar).
+export function mensagemPelosPontos(pontos, { nome, pedidoEm = null, chegouEm = null, diasSemPedir = null } = {}) {
   const oi = primeiroNome(nome) ? `Oi, ${primeiroNome(nome)}!` : "Oi!";
   const estoque = (pontos || []).find((p) => p.chave === "estoque" && p.produtos?.length);
   if (estoque) {
     const [a, b] = estoque.produtos;
-    return b
-      ? `${oi} Vi no app que ${a} e ${b} estão zerados, e são dos que você mais vende. Acabaram mesmo ou falta acertar a contagem?`
-      : `${oi} Vi no app que ${a} está zerado, e é um dos que você mais vende. Acabou mesmo ou falta acertar a contagem?`;
+    const vi = b ? `Vi no app que ${a} e ${b} estão zerados, e são dos que você mais vende.` : `Vi no app que ${a} está zerado, e é um dos que você mais vende.`;
+    if (pedidoEm) return `${oi} ${vi} ${b ? "Eles vêm" : "Ele vem"} no pedido de ${pedidoEm} ou falta acertar a contagem?`;
+    if (chegouEm) return `${oi} ${vi} ${b ? "Eles não vieram" : "Ele não veio"} na entrega de ${chegouEm} ou falta acertar a contagem?`;
+    if (diasSemPedir) return `${oi} ${vi} O último pedido à fábrica foi há ${diasSemPedir} dias. Quer ajuda para montar o próximo?`;
+    return `${oi} ${vi} ${b ? "Acabaram" : "Acabou"} mesmo ou falta acertar a contagem?`;
   }
   const bom = (pontos || []).find((p) => p.chave === "bom" && p.produto);
+  if (bom && !bom.antes) return `${oi} Vi que ${bom.produto} começou a vender por aí: ${bom.agora} no último mês. Parabéns! Como você tem oferecido?`;
   if (bom) return `${oi} Vi que ${bom.produto} subiu de ${bom.antes} para ${bom.agora} vendidos no último mês. Parabéns! O que você fez de diferente?`;
   return null;
 }

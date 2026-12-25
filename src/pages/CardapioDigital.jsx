@@ -390,8 +390,8 @@ export default function CardapioDigital() {
           <div className={GRADE}>
             <div className={PILHA}>
               <LinkCard painel={painel} emDia={!itensPendentes.length && !feriadoAberto && !pausa.pausada} ligando={salvando === "ativo"} onLigar={ligar} onRecusado={recusado}
-                onUsarRobo={usarRobo} salvandoRobo={salvando === "whatsapp"} />
-              <PendenciasCard itens={itensPendentes} nomeUnidade={painel.nome} onBio={marcarBio} marcandoBio={salvando === "bio"}
+                onUsarRobo={usarRobo} salvandoRobo={salvando === "whatsapp"} faltaBio={itensPendentes.some((i) => i.id === "bio")} onBio={marcarBio} marcandoBio={salvando === "bio"} />
+              <PendenciasCard itens={itensPendentes.filter((i) => i.id !== "bio")} nomeUnidade={painel.nome}
                 onPromocao={(indice) => abrirPromo(indice === null ? "livre" : String(indice))} />
               {promocoes}
             </div>

@@ -73,8 +73,8 @@ export default function ResultadoCards({ dias, onDias, resultado, carregando, er
           )}
           {r.compradores_novos > 0 && (
             <p className="text-sm leading-relaxed text-ink-2">
-              <strong className="font-semibold text-ink">{r.compradores_novos} de {r.vendas}</strong>{" "}
-              {r.compradores_novos === 1 ? "venda foi" : "vendas foram"} para quem só perguntava e nunca tinha comprado.
+              <strong className="font-semibold text-ink">{r.vendas === 1 ? "A venda" : `${r.compradores_novos} das ${r.vendas} vendas`}</strong>{" "}
+              {r.compradores_novos === 1 ? "foi" : "foram"} para quem só perguntava e nunca tinha comprado.
             </p>
           )}
         </>

@@ -1,4 +1,5 @@
 import { Notification } from "@/entities/all";
+import { avisosDoSino } from "@/lib/avisosSino";
 
 /**
  * Uma busca de notificações para o app inteiro, não uma por sino.
@@ -43,7 +44,8 @@ export function carregarNotificacoes({ force = false } = {}) {
     return Promise.resolve(estado.notificacoes);
   }
   emVoo = Notification.list("-created_at", LIMITE, { columns: COLUNAS })
-    .then((dados) => {
+    .then((todos) => {
+      const dados = avisosDoSino(todos);
       ultimaBusca = Date.now();
       definir({
         notificacoes: dados,

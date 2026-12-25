@@ -10,6 +10,7 @@ import { formatPhone } from "@/lib/whatsappUtils";
 import { registrarEvento } from "@/lib/telemetria";
 import { linhaRisco, raiaDoCartao } from "@/lib/csMural";
 import { useAuth } from "@/lib/AuthContext";
+import { useLeituraUnidade } from "@/hooks/useLeituraUnidade";
 import ConversaUnidade from "./ConversaUnidade";
 import DecisoesDoNelson from "./DecisoesDoNelson";
 import HistoricoConversas from "./HistoricoConversas";
@@ -38,6 +39,7 @@ export default function PainelUnidade({ card, row, onVoltar, onSalvo, temProxima
   const decidir = user?.role === "admin" && raiaDoCartao(card) === "com_nelson" && !!card.escalated_at;
   const evo = card.franchise_id;
   const nome = nomeCurto(card.franchise_name) || card.title;
+  const leitura = useLeituraUnidade({ evo, card });
   const risco = linhaRisco(card);
   const ficha = evo ? linkFicha(evo, { from: location.pathname + location.search, label: "o Mural" }) : null;
   return (
@@ -63,6 +65,7 @@ export default function PainelUnidade({ card, row, onVoltar, onSalvo, temProxima
         <ConversaUnidade
           card={card}
           unidade={{ evo, nome, dono: card.owner_name, telefone: card.phone }}
+          {...leitura}
           origem="mural"
           rotuloSalvar={temProxima ? "Salvar e ir para a próxima" : "Salvar"}
           onSalvo={onSalvo}

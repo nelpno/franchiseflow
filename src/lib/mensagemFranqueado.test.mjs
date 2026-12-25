@@ -184,4 +184,15 @@ test("quando entrega: hoje / dia útil com artigo", () => {
   assert.equal(quandoEntrega("", "2026-09-27"), "");
 });
 
+test("pontos: produto novo e pedido a caminho têm frase própria", () => {
+  const novo = mensagemPelosPontos([{ chave: "bom", bom: true, produto: "Lasanha A", antes: 0, agora: 26 }], { nome: "Ana" });
+  assert.ok(novo.includes("começou a vender") && !novo.includes("de 0"), novo);
+  const estoque = [{ chave: "estoque", produtos: ["Lasanha A", "Nhoque B"] }];
+  assert.ok(mensagemPelosPontos(estoque, { nome: "Ana", pedidoEm: "23/12" }).endsWith("Eles vêm no pedido de 23/12 ou falta acertar a contagem?"));
+  assert.ok(mensagemPelosPontos(estoque, { nome: "Ana" }).includes("falta acertar a contagem"));
+  assert.match(mensagemPelosPontos(estoque, { nome: "Ana", chegouEm: "23/12" }), /Eles não vieram na entrega de 23\/12 ou falta acertar a contagem\?$/);
+  assert.match(mensagemPelosPontos(estoque, { nome: "Ana", diasSemPedir: 38 }), /há 38 dias\. Quer ajuda para montar o próximo\?$/);
+  assert.ok(montarMensagemFranqueado({ motivo: "key_stock_zero", nome: "Ana", franchiseName: "Maxi Massas Unidade A", pedidoEm: "23/12" }).endsWith("Eles entraram no pedido de 23/12?"));
+});
+
 console.log(`mensagemFranqueado: ${passed} testes ok`);

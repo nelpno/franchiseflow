@@ -1,5 +1,5 @@
 import MaterialIcon from "@/components/ui/MaterialIcon";
-import { aplicarFiltro, nomeCurto, nomesResumo, roboParadoDias, semVenda, semVendaDias } from "@/lib/networkOverview";
+import { JANELA_VENDA_DIAS, aplicarFiltro, nomeCurto, nomesResumo, roboParadoDias, semVenda, semVendaDias, semVendaNaJanela } from "@/lib/networkOverview";
 import { CARTAO, H2, LISTA } from "@/components/shared/adminUi";
 import { plural } from "./hojeFormat";
 import LinhaHoje from "./LinhaHoje";
@@ -12,6 +12,7 @@ function nomesComDias(rows, dias) {
   const nomes = rows.map((r) => {
     const d = dias(r);
     const nome = nomeCurto(r.franchise_name);
+    if (dias === semVendaDias && semVendaNaJanela(r)) return `${nome} (mais de ${JANELA_VENDA_DIAS} dias)`;
     return d === null ? nome : `${nome} (${d} ${d === 1 ? "dia" : "dias"})`;
   });
   if (nomes.length <= MAX_NOMES) return nomes.join(", ");

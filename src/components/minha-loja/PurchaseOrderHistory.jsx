@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
-import { PurchaseOrder, getProductWeightMap } from "@/entities/all";
-import { supabase } from "@/api/supabaseClient";
+import { PurchaseOrder, PurchaseOrderItem, getProductWeightMap } from "@/entities/all";
 import { Skeleton } from "@/components/ui/skeleton";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import ErrorState from "@/components/shared/ErrorState";
 import { formatBRL, nomeProduto } from "@/lib/formatters";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { toast } from "sonner";
@@ -44,6 +44,7 @@ function linhaEntrega(order) {
 export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChanged, franchiseName = null }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(false);
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [orderItems, setOrderItems] = useState({});
   const [cancellingId, setCancellingId] = useState(null);
@@ -75,38 +76,39 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
     const { signal } = controller;
 
     setLoading(true);
+    setErro(false);
     try {
       const data = await PurchaseOrder.filter(
         { franchise_id: franchiseId },
         "-ordered_at",
         undefined,
-        { signal }
+        { signal, fetchAll: true }
       );
       if (!mountedRef.current || signal.aborted) return;
-      setOrders(data);
 
       // Carregar items de todos os pedidos de uma vez
       if (data.length > 0) {
         const orderIds = data.map(o => o.id);
-        const { data: allItems } = await supabase
-          .from('purchase_order_items')
-          .select('*')
-          .in('order_id', orderIds)
-          .abortSignal(signal);
-
+        // Em lotes (a lista de ids vai no endereço) e paginado (acima de 1.000 linhas o banco cortava calado).
+        const allItems = [];
+        for (let i = 0; i < orderIds.length; i += 100) {
+          allItems.push(...await PurchaseOrderItem.filter({ order_id: orderIds.slice(i, i + 100) }, null, undefined, { signal, fetchAll: true }));
+        }
         if (!mountedRef.current || signal.aborted) return;
 
         const grouped = {};
-        for (const item of (allItems || [])) {
+        for (const item of allItems) {
           if (!grouped[item.order_id]) grouped[item.order_id] = [];
           grouped[item.order_id].push(item);
         }
         setOrderItems(grouped);
       }
+      setOrders(data);
     } catch (error) {
       if (error?.name === "AbortError" || signal.aborted) return;
       if (!mountedRef.current) return;
       console.error("Erro ao carregar pedidos:", error);
+      setErro(true); // sem isto a falha virava "Nenhum pedido realizado ainda." e ela pedia de novo
     } finally {
       if (mountedRef.current && !signal.aborted) setLoading(false);
     }
@@ -160,6 +162,17 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
     );
   }
 
+  if (erro && orders.length === 0) {
+    return (
+      <ErrorState
+        cartao
+        titulo="Não conseguimos carregar seus pedidos"
+        texto="Seus pedidos estão guardados. Confira a internet e toque em Tentar de novo."
+        onTentarNovamente={loadOrders}
+      />
+    );
+  }
+
   if (orders.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
@@ -202,6 +215,8 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
                     {order.ordered_at ? `Pedido em ${dia(order.ordered_at)}` : "Pedido"}
                     {items.length > 0 && ` · ${items.length} ${items.length === 1 ? "produto" : "produtos"}, ${volumes} ${volumes === 1 ? "volume" : "volumes"}`}
                   </span>
+                  {/* 33 perguntas em 60 dias: "dá para acrescentar item no pedido que já mandei?" */}
+                  {order.status === "pendente" && <span className="block text-sm text-ink-2">Esqueceu um produto? Mande outro pedido só com ele.</span>}
                   {entrega && <span className="block text-sm text-ink-2 md:inline md:before:content-['_·_']">{entrega}</span>}
                 </span>
                 <MaterialIcon icon={isExpanded ? "expand_less" : "expand_more"} size={22} className="shrink-0 text-ink-3" aria-hidden="true" />

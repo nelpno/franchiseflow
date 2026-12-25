@@ -77,4 +77,19 @@ test("pontosDaGestao: anúncio, variedade e margem só quando fogem do normal", 
   assert.deepEqual(chaves({ mix_distinct_30d: 0, mix_distinct_prev: 24, gross_margin_pct_30d: 49.8 }), []);
 });
 
+test("nome de produto: sem grito e sem item de acerto", () => {
+  assert.equal(nomeProduto("COOKIE TRADICIONAL"), "Cookie tradicional");
+  assert.equal(nomeProduto("Molho ao Sugo - 500G"), "Molho ao Sugo 500G");
+  const [p] = pontosDaGestao({ meses: [{ mes: "2026-12" }], estoque: { campeoes_de_venda_zerados: [{ produto: "Varios", vendidos_60d: 30 }, { produto: "Lasanha A", vendidos_60d: 9 }] } });
+  assert.deepEqual(p.produtos, ["Lasanha A"]);
+});
+
+test("produto novo não 'subiu de 0'; com pedido a caminho ninguém cobra pedido", () => {
+  const [p] = pontosDaGestao({ meses: [{ mes: "2026-12" }], produtos: { mais_vendidos_30d: [{ produto: "Lasanha A", unidades_30d: 26, unidades_30d_anteriores: 0 }] } });
+  assert.equal(p.titulo, "Lasanha A começou a vender: 26 em 30 dias");
+  const rel = { meses: [{ mes: "2026-12" }], compras_a_fabrica: { dias_desde_o_ultimo_entregue: 40 } };
+  assert.deepEqual(pontosDaGestao(rel).map((x) => x.chave), ["pedido"]);
+  assert.deepEqual(pontosDaGestao(rel, { pedidoAberto: { data: "20/12" } }), []);
+});
+
 console.log(`gestaoUnidade.test.mjs: ${n} testes OK`);

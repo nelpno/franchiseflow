@@ -3,6 +3,7 @@
 // POST { messages: [{role, content}], franchise_evo?, imagens?: [dataURL], anexos?: [{tipo, bytes}], modelo?, esforco? }
 //   → { answer, ferramentas, propostas, tabela, mensagem, log_id, custo_usd, ms }
 // POST { acao: "transcrever", audio: <base64>, mime, nome? } → { texto, custo_usd, log_id }
+// POST { acao: "leitura", franchise_evo, dados } → { leitura: {situacao, por_que, mensagem}, custo_usd } (Mural e Ficha; leitura.ts)
 //
 // Segurança: TODA leitura vai com o JWT de quem perguntou (cliente com a ANON_KEY + Authorization do usuário),
 // então RLS e os guards `is_cs_or_admin()` das RPCs valem. A service role NÃO é usada aqui (nem para o log:
@@ -12,6 +13,7 @@
 // no secret OPENAI_API_KEY_ASSESSOR. Voz: transcrição pela mesma chave.
 // Teto: US$ 2 por dia (dia de Brasília), somado pela RPC cs_assessor_gasto_hoje().
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.112.4";
+import { LEITURA_PROMPT, LEITURA_SCHEMA } from "./leitura.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -38,6 +40,7 @@ const MAX_CORPO = 14_000_000; // bytes do corpo (áudio e imagens em base64)
 const MAX_AUDIO_BYTES = 8_000_000;
 const MAX_IMAGENS = 3;
 const MAX_IMAGEM_CHARS = 2_400_000; // data URL de uma imagem (o navegador já reduz)
+const MAX_DADOS_LEITURA = 24_000; // caracteres dos números da unidade (medido: 6 a 11 mil)
 const MODELOS_TRANSCRICAO = ["gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"];
 
 const corsHeaders = {
@@ -1022,7 +1025,7 @@ Deno.serve(async (req) => {
   // Teto diário (dia de Brasília), somado pela RPC (só devolve o total). Bloqueia quando faltar pouco.
   const { data: gasto, error: eGasto } = await sb.rpc("cs_assessor_gasto_hoje");
   if (eGasto) { console.error("teto", eGasto.message); return json({ error: "Assessor indisponível no momento." }, 503); }
-  const pergunta0 = corpo.acao === "transcrever" ? "[transcrição de áudio]" : String(corpo.messages?.[corpo.messages.length - 1]?.content ?? "");
+  const pergunta0 = corpo.acao === "transcrever" ? "[transcrição de áudio]" : corpo.acao === "leitura" ? "[leitura da unidade]" : String(corpo.messages?.[corpo.messages.length - 1]?.content ?? "");
   if (Number(gasto || 0) >= TETO_DIARIO_USD - FOLGA_MINIMA_USD) {
     await grava({ pergunta: pergunta0, erro: "teto diário atingido" });
     return json({ error: "O Assessor atingiu o limite de uso de hoje. Ele volta amanhã; para algo urgente, fale com o Nelson." }, 429);
@@ -1043,6 +1046,45 @@ Deno.serve(async (req) => {
       console.error("transcricao", msg);
       await grava({ pergunta: pergunta0, erro: msg, anexos, ferramentas: ["transcricao"] });
       return json({ error: "Não consegui transcrever esse áudio. Tente gravar de novo ou digitar." }, 502);
+    }
+  }
+
+  // ---- leitura da unidade (Mural e Ficha) ----
+  if (corpo.acao === "leitura") {
+    const evo = typeof corpo.franchise_evo === "string" && EVO.test(corpo.franchise_evo) ? corpo.franchise_evo : "";
+    const dados = corpo.dados && typeof corpo.dados === "object" ? JSON.stringify(corpo.dados) : "";
+    if (!evo || !dados || dados.length > MAX_DADOS_LEITURA) return json({ error: "dados inválidos" }, 400);
+    try {
+      const resp = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: MODELO_PADRAO,
+          instructions: LEITURA_PROMPT,
+          input: dados,
+          reasoning: { effort: "low" },
+          text: { format: { type: "json_schema", name: "leitura", strict: true, schema: LEITURA_SCHEMA } },
+          store: false,
+          prompt_cache_key: "cs-leitura-v1",
+          max_output_tokens: 1500,
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      const bruto = await resp.text();
+      if (!resp.ok) throw new Error(`openai ${resp.status}: ${bruto.slice(0, 300)}`);
+      const r = JSON.parse(bruto);
+      const uso: Uso = { entrada: r.usage?.input_tokens || 0, cache: r.usage?.input_tokens_details?.cached_tokens || 0, saida: r.usage?.output_tokens || 0 };
+      // deno-lint-ignore no-explicit-any
+      const texto = (r.output || []).flatMap((x: any) => x.content || []).map((c: any) => c.text || "").join("");
+      const custo = custoUsd(uso, MODELO_PADRAO);
+      const leitura = JSON.parse(texto);
+      await grava({ evo, pergunta: pergunta0, uso, custo, modelo: MODELO_PADRAO, resposta: texto });
+      return json({ leitura, custo_usd: Number(custo.toFixed(6)) });
+    } catch (e) {
+      const msg = String(e instanceof Error ? e.message : e);
+      console.error("leitura", msg);
+      await grava({ evo, pergunta: pergunta0, erro: msg, modelo: MODELO_PADRAO });
+      return json({ error: "Leitura indisponível agora." }, 502);
     }
   }
 

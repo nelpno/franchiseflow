@@ -17,6 +17,7 @@ import { PAGINA } from "@/components/shared/adminUi";
 import { cartoesEmFoco, chaveDaLinha, juntarPorUnidade, montarLista, proximaDaPauta, raiaDoCartao } from "@/lib/csMural";
 import { invalidarCs, useCsMural } from "@/hooks/useCsMural";
 import { useAdminNetworkOverview } from "@/hooks/useAdminNetworkOverview";
+import { useLeituraUnidade } from "@/hooks/useLeituraUnidade";
 import ListaMural from "@/components/customer-success/ListaMural";
 import PainelUnidade from "@/components/customer-success/PainelUnidade";
 import QuickAddCard from "@/components/customer-success/QuickAddCard";
@@ -41,6 +42,8 @@ export default function CustomerSuccess() {
   const [novoCartao, setNovoCartao] = useState(false);
   const [padrao, setPadrao] = useState(null); // a 1ª da pauta, fixa até a pessoa escolher outra
   const salvasRef = useRef(new Set());
+  const topoRef = useRef(null);
+  const voltarAoTopo = useRef(false);
 
   const cards = useMemo(() => mural?.cards || [], [mural]);
   const lista = useMemo(() => montarLista(cards), [cards]);
@@ -61,8 +64,14 @@ export default function CustomerSuccess() {
     if (nova) p.set("unidade", nova);
     // no celular a 1ª escolha entra no histórico: o "voltar" do aparelho devolve à lista
     setParams(p, { replace: trocar });
-    window.scrollTo({ top: 0 });
+    voltarAoTopo.current = true;
   };
+  // Para a equipe quem rola é a área de conteúdo, não a janela: sem isto a próxima unidade abria no rodapé.
+  useEffect(() => {
+    if (!voltarAoTopo.current) return;
+    voltarAoTopo.current = false;
+    topoRef.current?.scrollIntoView({ block: "start" });
+  }, [chave, escolhida]);
 
   const aoSalvar = () => {
     salvasRef.current.add(chave);
@@ -70,6 +79,11 @@ export default function CustomerSuccess() {
     setPadrao(proxima || PAUTA_FEITA);
     escolher(proxima, { trocar: true });
   };
+
+  // A leitura da próxima da fila já vem pronta: quem salva e segue não espera a IA.
+  const proxima = card ? proximaDaPauta(lista.pauta, chave) : null;
+  const cardProxima = proxima ? acharCartao(cards, proxima) : null;
+  useLeituraUnidade({ evo: cardProxima?.franchise_id, card: cardProxima, ativa: !!cardProxima });
 
   const naPauta = lista.pauta.some((c) => chaveDaLinha(c) === chave);
   const temProxima = naPauta && lista.pauta.length > 1;
@@ -79,7 +93,7 @@ export default function CustomerSuccess() {
   );
 
   return (
-    <div className={PAGINA}>
+    <div ref={topoRef} className={PAGINA}>
       {/* no celular, com a unidade aberta, o topo da página sai: a conversa começa na 1ª dobra */}
       <PageHeader
         className={escolhida ? "hidden lg:block" : ""}

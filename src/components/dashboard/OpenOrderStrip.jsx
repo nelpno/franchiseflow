@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import AvisoLinha from "@/components/shared/AvisoLinha";
 import { formatBRLInteger } from "@/lib/formatters";
+import { textoPrazoDoPedido } from "@/lib/cicloPedido";
 
 /**
  * "Meu pedido saiu?" e uma das perguntas que mais chegam no grupo da rede — e a home
@@ -40,7 +41,7 @@ export default function OpenOrderStrip({ purchaseOrders = [], solto = false }) {
 
   const detalhe = [
     valor > 0 ? formatBRLInteger(valor) : null,
-    entrega ? `chega ${format(entrega, "EEEE, dd/MM", { locale: ptBR })}` : "sem data de entrega ainda",
+    entrega ? `chega ${format(entrega, "EEEE, dd/MM", { locale: ptBR })}` : textoPrazoDoPedido(aberto.ordered_at).replace(/^C/, "c") || "sem data ainda, fale com a Maxi",
   ].filter(Boolean).join(" · ");
 
   return <AvisoLinha tom={e.tom} icone={e.icone} titulo={e.rotulo} detalhe={detalhe} to="/Gestao?tab=reposicao" solto={solto} />;

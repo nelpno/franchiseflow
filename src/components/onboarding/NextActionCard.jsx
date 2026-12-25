@@ -3,6 +3,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, LINK_ACAO } from "@/components/shared/adminUi";
 import { PASSO_ICONES } from "@/components/onboarding/journeySteps.js";
 import { textoCorte, ENTREGA_TEXTO } from "@/lib/cicloPedido";
+import { PEDIDO_ATRASADO } from "@/lib/onboardingJourney";
 
 // O que dá para deixar pronto enquanto a entrega não chega. Nada aqui é cobrado nem marcado.
 const ENQUANTO_ESPERA = [
@@ -36,10 +37,12 @@ export default function NextActionCard({ agora, ganho, onAction, onVerPasso }) {
         </span>
         <div className="min-w-0">
           <h2 className="font-plus-jakarta text-xl font-extrabold leading-snug text-ink">
-            {agora.espera ? "Pedido enviado. Agora é com a Maxi" : agora.titulo}
+            {agora.atrasou ? PEDIDO_ATRASADO.titulo : agora.espera ? "Pedido enviado. Agora é com a Maxi" : agora.titulo}
           </h2>
           <p className="mt-1 text-base leading-relaxed text-ink-2">
-            {agora.espera ? `Chega ${ENTREGA_TEXTO} de domingo. O estoque entra sozinho no app.` : agora.resumo}
+            {agora.atrasou
+              ? PEDIDO_ATRASADO.texto
+              : agora.espera ? `Chega ${ENTREGA_TEXTO} de domingo. O estoque entra sozinho no app.` : agora.resumo}
           </p>
         </div>
       </div>
@@ -53,7 +56,7 @@ export default function NextActionCard({ agora, ganho, onAction, onVerPasso }) {
         </p>
       )}
 
-      {agora.espera && (
+      {agora.espera && !agora.atrasou && (
         <ul className="divide-y divide-brand-gold-line/60 rounded-xl bg-white px-3.5">
           {ENQUANTO_ESPERA.map((item) => (
             <li key={item.icone} className="flex min-h-[48px] flex-wrap items-center gap-x-3 py-1">
@@ -69,7 +72,7 @@ export default function NextActionCard({ agora, ganho, onAction, onVerPasso }) {
         <button
           type="button"
           onClick={() => onAction?.(principal, agora.passoId)}
-          className={`${agora.espera ? BTN_SECUNDARIO : BTN_PRIMARIO} w-full !min-h-[52px] !text-base`}
+          className={`${agora.espera && !agora.atrasou ? BTN_SECUNDARIO : BTN_PRIMARIO} w-full !min-h-[52px] !text-base`}
         >
           {principal.rotulo}
           <MaterialIcon icon="arrow_forward" size={20} />

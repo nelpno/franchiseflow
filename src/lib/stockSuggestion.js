@@ -1,4 +1,5 @@
 import { subDays } from "date-fns";
+import { emCaixasInteiras, tamanhoDaCaixa, qtdTexto } from "./caixaFechada.js";
 
 export const LOOKBACK_DAYS = 28;
 export const WEEKS_OF_COVERAGE = 2;
@@ -200,7 +201,8 @@ export function sugestaoDeCompra(item, { ritmoPorDia = 0, aCaminho = 0, interval
   const alvo = Math.max(alvoVenda, Math.ceil(minimo));
   // Sem venda em 12 semanas: não sugere, mesmo com mínimo (decisão da S25, P3).
   const semBase = r <= 0;
-  const repor = semBase ? 0 : Math.max(0, Math.ceil(alvo - conta - caminho - 1e-9));
+  // Caixa fechada sobe para caixas inteiras aqui, na conta: a Reposição dizia "pedir 3" e o pedido abria com 12.
+  const repor = semBase ? 0 : emCaixasInteiras(item?.product_name, Math.max(0, Math.ceil(alvo - conta - caminho - 1e-9)));
   const motivo = semBase ? null : alvoVenda >= minimo ? "venda" : "minimo";
 
   let situacao = null;
@@ -216,6 +218,8 @@ export function sugestaoDeCompra(item, { ritmoPorDia = 0, aCaminho = 0, interval
     porSemana: r * 7,
     alvo,
     repor,
+    reporTexto: qtdTexto(item?.product_name, repor), // "7", ou "1 cx" na caixa fechada
+    caixa: tamanhoDaCaixa(item?.product_name),
     motivo,
     semBase,
     situacao,
@@ -265,8 +269,9 @@ export function explicarSugestao(s, intervaloDias = INTERVALO_PADRAO_DIAS) {
       ? `Dá para esperar: você vende ${formatarPorSemana(s.porSemana)} por semana e o que tem cobre até a entrega seguinte.${desconto}`
       : `Dá para esperar: você já tem o seu mínimo (${s.minimo}).`;
   }
+  const quanto = s.caixa > 1 ? `${s.reporTexto} (${s.repor} un.)` : s.repor;
   if (s.motivo === "venda") {
-    return `Sugerimos ${s.repor} porque você vende ${formatarPorSemana(s.porSemana)} por semana e costuma pedir ${textoIntervalo(intervaloDias)}.${desconto}`;
+    return `Sugerimos ${quanto} porque você vende ${formatarPorSemana(s.porSemana)} por semana e costuma pedir ${textoIntervalo(intervaloDias)}.${desconto}`;
   }
-  return `Sugerimos ${s.repor} para chegar ao seu mínimo de ${s.minimo}.${desconto}`;
+  return `Sugerimos ${quanto} para chegar ao seu mínimo de ${s.minimo}.${desconto}`;
 }

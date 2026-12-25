@@ -309,6 +309,11 @@ export default function TabEstoque({
   // --- Filtering ---
 
   const hiddenItems = useMemo(() => items.filter((i) => i.active === false), [items]);
+  // Buscou um produto que está oculto: a tela diz onde ele está, em vez de "nenhum produto".
+  const ocultosDaBusca = useMemo(
+    () => (searchTerm.trim() ? hiddenItems.filter((i) => casaBusca([i.product_name, categoriaDe(i)], searchTerm)).length : 0),
+    [hiddenItems, searchTerm]
+  );
 
   // Ativos que casam com a busca (nome ou categoria): a contagem e o Excel usam esta lista.
   const filteredItems = useMemo(() => items.filter((item) =>
@@ -467,7 +472,7 @@ export default function TabEstoque({
         const minPrice = payload.cost_price * 1.8;
         if (payload.sale_price < minPrice) {
           toast.warning(
-            `Preco minimo recomendado: ${formatBRL(minPrice)} (markup de 80%). Salvo mesmo assim.`
+            `Preço mínimo recomendado: ${formatBRL(minPrice)} (markup de 80%). Salvo mesmo assim.`
           );
         }
       }
@@ -588,7 +593,7 @@ export default function TabEstoque({
       setItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, active: newActive } : i))
       );
-      toast.success(newActive ? "Produto reativado." : "Produto oculto — não aparece para o robô nem na reposição.");
+      toast.success(newActive ? "Produto reativado." : "Produto oculto: não aparece para o robô nem na reposição.");
       if (onRefresh) onRefresh();
     } catch (error) {
       console.error("Erro ao ocultar/mostrar:", error);
@@ -1033,7 +1038,7 @@ export default function TabEstoque({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar produto"
-                className="h-11 w-full rounded-xl border border-surface-line bg-white pl-10 pr-3 text-sm text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand/20"
+                className="h-11 w-full rounded-xl border border-surface-line bg-white pl-10 pr-3 text-base text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
               />
             </label>
               <button type="button" onClick={handleExportCSV} className={`${BTN_SECUNDARIO} min-h-11 min-w-11 shrink-0 px-3`} title="Baixar planilha do estoque (Excel)">
@@ -1051,9 +1056,8 @@ export default function TabEstoque({
           <div className="flex items-center gap-2 text-sm text-brand-gold-ink">
             <MaterialIcon icon="checklist" size={18} className="shrink-0" />
             <span>
-              Contagem de estoque pendente ({Object.keys(pendingDraft.base || {}).length} produto
-              {Object.keys(pendingDraft.base || {}).length > 1 ? "s" : ""} alterado
-              {Object.keys(pendingDraft.base || {}).length > 1 ? "s" : ""}) — continue de onde parou.
+              Você começou a contar o estoque e não salvou ({Object.keys(pendingDraft.base || {}).length} produto
+              {Object.keys(pendingDraft.base || {}).length > 1 ? "s" : ""}). Continue de onde parou.
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -1061,14 +1065,14 @@ export default function TabEstoque({
               variant="outline"
               size="sm"
               onClick={handleDiscardDraft}
-              className="h-9 rounded-xl border-ink-4 text-ink-2"
+              className="h-11 rounded-xl border-ink-4 text-ink-2"
             >
               Descartar
             </Button>
             <Button
               size="sm"
               onClick={handleResumeDraft}
-              className="h-9 rounded-xl bg-brand hover:bg-brand-dark text-white font-bold"
+              className="h-11 flex-1 rounded-xl bg-brand hover:bg-brand-dark text-white font-bold sm:flex-none"
             >
               Continuar contagem
             </Button>
@@ -1242,9 +1246,11 @@ export default function TabEstoque({
           <EmptyState
             cartao
             icone="search_off"
-            titulo="Nenhum produto com esse filtro"
-            texto="Troque o filtro ou limpe a busca."
-            acao={{ rotulo: "Ver todos", onClick: () => { setFiltroV2("todos"); setSearchTerm(""); } }}
+            titulo={ocultosDaBusca > 0 ? "Este produto está oculto" : "Nenhum produto com esse filtro"}
+            texto={ocultosDaBusca > 0 ? "Está na lista de produtos ocultos, logo abaixo. Toque em Reativar para ele voltar." : "Troque o filtro ou limpe a busca."}
+            acao={ocultosDaBusca > 0
+              ? { rotulo: "Ver produtos ocultos", onClick: () => setShowHidden(true) }
+              : { rotulo: "Ver todos", onClick: () => { setFiltroV2("todos"); setSearchTerm(""); } }}
           />
         )
       ) : (
@@ -1264,14 +1270,14 @@ export default function TabEstoque({
                 {hiddenItems.length} produto{hiddenItems.length > 1 ? "s" : ""} oculto{hiddenItems.length > 1 ? "s" : ""}
               </span>
               <span className="text-sm text-ink-3">
-                — não aparecem para o bot nem na reposição
+                o robô e a reposição não mostram
               </span>
             </div>
             <MaterialIcon icon={showHidden ? "expand_less" : "expand_more"} size={20} className="text-ink-3" />
           </button>
           {showHidden && (
             <div className="p-3 space-y-2 border-t border-ink-4/20">
-              {hiddenItems.map((item) => (
+              {(ocultosDaBusca > 0 ? hiddenItems.filter((i) => casaBusca([i.product_name, categoriaDe(i)], searchTerm)) : hiddenItems).map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-ink-4/20"
@@ -1287,7 +1293,7 @@ export default function TabEstoque({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 gap-1 text-sm text-ok-ink hover:text-ok-ink hover:bg-ok/10"
+                    className="h-11 shrink-0 gap-1 text-sm text-ok-ink hover:text-ok-ink hover:bg-ok/10"
                     onClick={() => handleToggleActive(item)}
                   >
                     <MaterialIcon icon="visibility" size={14} />

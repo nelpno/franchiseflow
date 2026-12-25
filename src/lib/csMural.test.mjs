@@ -15,6 +15,7 @@ import {
   fraseReabertura,
   linhaVoltou,
   linhaAcordo,
+  deveLigar,
   linhaUltimoCombinado,
   validarRegistro,
   voltarEmPadrao,
@@ -189,9 +190,11 @@ test("fraseReabertura devolve null sem histórico de fechamento", () => {
 
 test("linhaAcordo e linhaUltimoCombinado", () => {
   assert.equal(
-    linhaAcordo({ reason: "Nelson conduz desde 11/09", review_at: "2026-10-01" }),
-    "Acordo: Nelson conduz desde 11/09 · revisar em 01/10"
+    linhaAcordo({ reason: "Nelson conduz desde 11/09", review_at: "2026-10-01" }, new Date("2026-09-20T12:00:00Z")),
+    "Nelson conduz desde 11/09 · revisar em 01/10"
   );
+  assert.equal(linhaAcordo({ reason: "x", review_at: "2026-10-01" }, new Date("2026-10-02T12:00:00Z")), "x · era para revisar em 01/10");
+  assert.equal(linhaAcordo({ reason: "x", review_at: null }), "x");
   assert.equal(linhaAcordo(null), null);
   assert.equal(
     linhaUltimoCombinado({ commitment: "Carla volta com a rotina até 29/09", created_at: "2026-09-15" }),
@@ -619,6 +622,42 @@ test("linhaConversa e respostaEmPartes: o texto do CS vem do commitment", () => 
 test("RESULTADOS_POR_USO cobre os 5 resultados do banco, cada um com rótulo e campo", () => {
   assert.deepEqual([...RESULTADOS_POR_USO].sort(), Object.keys(RESULTADO_LABEL).sort());
   RESULTADOS_POR_USO.forEach((r) => { assert.ok(RESULTADO_CURTO[r]); assert.ok(TEXTO_DO_RESULTADO[r].rotulo); });
+});
+
+test("acordo '*' (o dono conduz): cartão automático não manda cobrar; pedido escrito à mão continua com a frase", () => {
+  const base = { id: "1", franchise_id: "f1", franchise_name: "Maxi Massas Unidade A", owner_name: "Ana Souza", lane: "falar_hoje", motive_key: "sem_venda", motive_evidence: "Sem venda" };
+  assert.ok(mensagemDeAgora(base).startsWith("Oi, Ana!"));
+  assert.equal(mensagemDeAgora({ ...base, agreement: { signal_key: "*", reason: "x" } }), null);
+  assert.ok(mensagemDeAgora({ ...base, agreement: { signal_key: "bot_silent", reason: "x" } }));
+  const manual = { ...base, motive_key: "manual", source: "manual", title: "Horário", description: "Pedir: marcar um horário para a conferência.", agreement: { signal_key: "*", reason: "x" } };
+  assert.ok(mensagemDeAgora(manual).includes("marcar um horário"));
+});
+
+test("cartão de tráfego numa unidade que depois parou: a mensagem e o assunto são os do alarme de hoje", () => {
+  const card = { id: "1", franchise_id: "f1", franchise_name: "Maxi Massas Unidade A", owner_name: "Ana Souza", lane: "falar_hoje", motive_key: "manual", source: "manual",
+    title: "Muita conversa e pouca venda", days_since_last_sale: 23, description: "Por quê: x\nO que o sistema viu: y\n1. Ouvir\n---mensagem---\nOi, Ana!\nOlhei o anúncio." };
+  assert.ok(mensagemDeAgora(card).includes("Olhei o anúncio"));
+  const parada = { ...card, top_motivo_key: "sem_venda", top_motivo_texto: "Sem venda desde 01/12 (23 dias)" };
+  assert.ok(!mensagemDeAgora(parada).includes("anúncio") && mensagemDeAgora(parada).includes("sem venda há 23 dias"));
+  const [a] = assuntosAbertos(parada);
+  assert.equal(a.titulo, "Sem venda");
+  assert.equal(a.motivo, "sem_venda");
+});
+
+test("deveLigar: quem vai sair sozinho não pede ligação", () => {
+  const card = { id: "1", franchise_id: "f1", lane: "falar_hoje", motive_key: "caiu", sem_resposta_seguidas: 4 };
+  assert.equal(deveLigar(card), true);
+  assert.equal(deveLigar({ ...card, out_of_rule_since: "2026-12-23" }), false);
+  assert.equal(sinalDaLinha({ ...card, out_of_rule_since: "2026-12-23" }).texto, "");
+  assert.equal(deveLigar({ ...card, lane: "esperando" }), false);
+  assert.equal(deveLigar(null), false);
+});
+
+test("texto do registro segue o canal: ligação sem resposta não diz 'mensagem enviada'", () => {
+  assert.equal(textoEnviei([{ titulo: "A venda caiu" }], "ligacao"), "Liguei e não atendeu. Assunto: A venda caiu.");
+  assert.equal(textoEnviei([], "ligacao"), "Liguei e não atendeu.");
+  assert.equal(textoEnviei([{ titulo: "A venda caiu" }], "reuniao"), "Chamei para uma reunião sobre: A venda caiu.");
+  assert.equal(linhaConversa({ event_type: "contact", channel: "ligacao", outcome: "nao_respondeu", created_at: "2026-12-17T17:52:00Z" }).cabecalho, "17/12 · Ligação · Não atendeu");
 });
 
 console.log(`csMural.test.mjs: ${n} testes OK`);

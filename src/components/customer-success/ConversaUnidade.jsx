@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CHIP, CHIP_ATIVO, CHIP_INATIVO, H3_CARTAO } from "@/components/shared/adminUi";
 import { getWhatsAppLink } from "@/lib/whatsappUtils";
 import { safeHref } from "@/lib/safeHref";
@@ -26,8 +27,11 @@ import {
   assuntosAbertos,
   calcularNextAt,
   dataDDMM,
+  deveLigar,
   cartoesVivos,
+  ehCartaoManual,
   mensagemDeAgora,
+  saiSozinho,
   raiaDoCartao,
   textoEnviei,
   validarRegistro,
@@ -92,22 +96,29 @@ function CampoQueCresce({ valor, onChange, max = 260, ...props }) {
   return <textarea ref={ref} rows={2} value={valor} onChange={(e) => onChange(e.target.value)} className={`${CAMPO} resize-none`} {...props} />;
 }
 
-export default function ConversaUnidade({ card = null, unidade, semCartao = null, origem = "mural", rotuloSalvar = "Salvar", onSalvo }) {
+export default function ConversaUnidade({ card = null, unidade, semCartao = null, leitura = null, lendo = false, origem = "mural", rotuloSalvar = "Salvar", onSalvo }) {
   const queryClient = useQueryClient();
   const chave = unidade?.evo || card?.id || "";
   const aberto = !!card && raiaDoCartao(card) !== "resolvidos";
   const assuntos = aberto ? assuntosAbertos(card) : [];
-  const mostrados = assuntos.length ? assuntos : semCartao ? [{ id: "diagnostico", texto: semCartao.texto, passos: semCartao.passos }] : [];
-  const mensagemPronta = (aberto ? mensagemDeAgora(card) : semCartao?.mensagem) || "";
+  // cartão cujo motivo passou não deixa a Ficha sem assunto: vale o que os números mostram hoje (25/12/2026)
+  const pelosNumeros = !!semCartao && (!aberto || (saiSozinho(card) && card.lane !== "com_nelson"));
+  // a leitura da IA entra no lugar do texto fixo do 1º assunto (hooks/useLeituraUnidade.js)
+  const fixos = assuntos.length && !pelosNumeros ? assuntos : semCartao ? [{ id: "diagnostico", texto: semCartao.texto, passos: semCartao.passos }] : [];
+  // cartão que a equipe escreveu fica como foi escrito: a IA só empresta a mensagem
+  const daEquipe = !pelosNumeros && aberto && cartoesVivos(card).some(ehCartaoManual);
+  const mostrados = leitura && !daEquipe ? [{ id: "leitura", titulo: fixos[0]?.titulo, texto: `${leitura.situacao} ${leitura.por_que}`.trim() }, ...fixos.slice(1)] : fixos;
+  const mensagemPronta = (leitura ? leitura.mensagem : pelosNumeros ? semCartao.mensagem : aberto ? mensagemDeAgora(card) : "") || "";
 
   const salvo = rascunhos.get(chave) || {};
+  const deOnde = leitura ? `${origem} ia` : origem; // mede se a mensagem da IA é mais usada que a fixa
   const [mensagem, setMensagem] = useState(salvo.mensagem ?? null); // null = a pronta, sem edição
   const [resultado, setResultado] = useState(salvo.resultado ?? null);
   const [texto, setTexto] = useState(salvo.texto ?? "");
   const [textoAuto, setTextoAuto] = useState(salvo.textoAuto ?? false);
   const [volta, setVolta] = useState(salvo.volta ?? null); // null = a padrão do resultado
   const [dataVolta, setDataVolta] = useState(salvo.dataVolta ?? "");
-  const [canal, setCanal] = useState(salvo.canal ?? "mensagem");
+  const [canal, setCanal] = useState(salvo.canal ?? (deveLigar(card) ? "ligacao" : "mensagem"));
   const [link, setLink] = useState(salvo.link ?? "");
   const [deixarAbertos, setDeixarAbertos] = useState(salvo.deixarAbertos ?? []);
   const [paraNelson, setParaNelson] = useState(salvo.paraNelson ?? false);
@@ -125,11 +136,16 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
   const variosAssuntos = assuntos.length > 1;
   const nome = primeiroNome(unidade?.dono);
 
-  const escolher = (r) => {
+  const escolher = (r, por = canal) => {
     setResultado(r);
     // "Enviei": o texto já vem escrito; some se a pessoa trocar de resultado sem ter mexido nele
-    if (r === "nao_respondeu" && !texto.trim()) { setTexto(textoEnviei(assuntos)); setTextoAuto(true); }
+    if (r === "nao_respondeu" && (!texto.trim() || textoAuto)) { setTexto(textoEnviei(assuntos, por)); setTextoAuto(true); }
     else if (r !== "nao_respondeu" && textoAuto) { setTexto(""); setTextoAuto(false); }
+  };
+
+  const trocarCanal = (c) => {
+    setCanal(c);
+    if (resultado === "nao_respondeu" && textoAuto) setTexto(textoEnviei(assuntos, c));
   };
 
   // O texto que vem escrito é do registro ("Mensagem enviada sobre…"), nunca a pergunta ao Nelson.
@@ -137,16 +153,17 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
     const vai = !paraNelson;
     setParaNelson(vai);
     if (vai && textoAuto) { setTexto(""); setTextoAuto(false); }
-    else if (!vai && resultado === "nao_respondeu" && !texto.trim()) { setTexto(textoEnviei(assuntos)); setTextoAuto(true); }
+    else if (!vai && resultado === "nao_respondeu" && !texto.trim()) { setTexto(textoEnviei(assuntos, canal)); setTextoAuto(true); }
   };
 
   const depoisDeEnviar = () => {
-    if (!resultado) escolher("nao_respondeu");
+    if (canal === "ligacao") trocarCanal("mensagem"); // o aviso pede ligação, mas a pessoa mandou mensagem
+    if (!resultado) escolher("nao_respondeu", "mensagem");
     registroRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
   const copiar = async () => {
-    registrarEvento("pauta_copiar", { detalhe: origem });
+    registrarEvento("pauta_copiar", { detalhe: deOnde });
     try {
       await navigator.clipboard.writeText(mensagemFinal);
       toast.success(`Mensagem copiada. Cole no WhatsApp${nome ? ` de ${nome}` : " da unidade"} e salve o registro.`);
@@ -215,7 +232,13 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
 
   return (
     <div className="divide-y divide-surface-line">
-      {mostrados.length > 0 && (
+      {lendo ? (
+        <section aria-label="O que falar" aria-busy="true" className="space-y-2 pb-4">
+          <h3 className={H3_CARTAO}>O que falar</h3>
+          <Skeleton className="h-14 rounded-xl motion-reduce:animate-none" />
+          <Skeleton className="h-24 rounded-xl motion-reduce:animate-none" />
+        </section>
+      ) : mostrados.length > 0 && (
         <section aria-label="O que falar" className="pb-4">
           <h3 className={`${H3_CARTAO} mb-2`}>O que falar</h3>
           <ul className="divide-y divide-surface-line">
@@ -224,7 +247,7 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
         </section>
       )}
 
-      {mensagemPronta && (
+      {mensagemPronta && !lendo && (
         <section aria-label="Mensagem pronta" className="space-y-2 py-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className={H3_CARTAO}>Mensagem pronta</h3>
@@ -235,6 +258,7 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
             )}
           </div>
           <CampoQueCresce valor={mensagemFinal} onChange={setMensagem} aria-label="Mensagem para a unidade" />
+          {leitura && <p className="text-sm text-ink-3">Escrita pela IA com os números de hoje. Confira antes de mandar.</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={copiar} className={BTN_SECUNDARIO}>
               <MaterialIcon icon="content_copy" size={18} aria-hidden="true" /> Copiar
@@ -244,7 +268,7 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
                 href={safeHref(getWhatsAppLink(unidade.telefone, mensagemFinal))}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => { registrarEvento("pauta_whatsapp", { detalhe: origem }); depoisDeEnviar(); }}
+                onClick={() => { registrarEvento("pauta_whatsapp", { detalhe: deOnde }); depoisDeEnviar(); }}
                 className={BTN_SECUNDARIO}
               >
                 <MaterialIcon icon="chat" size={18} aria-hidden="true" /> Abrir no WhatsApp
@@ -259,7 +283,7 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
         {!paraNelson && (
           <div role="radiogroup" aria-label="Resultado da conversa" className="flex flex-wrap gap-2">
             {RESULTADOS_POR_USO.map((r) => (
-              <Escolha key={r} ativo={resultado === r} onClick={() => escolher(r)}>{RESULTADO_CURTO[r]}</Escolha>
+              <Escolha key={r} ativo={resultado === r} onClick={() => escolher(r)}>{r === "nao_respondeu" && canal === "ligacao" ? "Liguei, não atendeu" : RESULTADO_CURTO[r]}</Escolha>
             ))}
           </div>
         )}
@@ -310,7 +334,7 @@ export default function ConversaUnidade({ card = null, unidade, semCartao = null
               <div role="radiogroup" aria-label="Como falou" className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-ink-2">Falei por</span>
                 {["mensagem", "ligacao", "reuniao"].map((c) => (
-                  <Escolha key={c} ativo={canal === c} onClick={() => setCanal(c)}>{c === "reuniao" ? "Reunião" : CANAL_LABEL[c]}</Escolha>
+                  <Escolha key={c} ativo={canal === c} onClick={() => trocarCanal(c)}>{c === "reuniao" ? "Reunião" : CANAL_LABEL[c]}</Escolha>
                 ))}
                 {canal === "reuniao" && (
                   <input type="url" aria-label="Link da gravação no Drive" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Link da gravação no Drive (opcional)" className={CAMPO} />

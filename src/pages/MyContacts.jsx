@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Contact, Sale, ClienteCreditoSaldo } from "@/entities/all";
 import CreditoClienteDialog from "@/components/clientes/CreditoClienteDialog";
 import { mapaDeSaldos } from "@/lib/creditoCliente";
@@ -159,6 +159,14 @@ export default function MyContacts() {
   const [loadError, setLoadError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("todos");
+  // Veio do nome em "Quem chamar hoje": abre "Todos" já no cliente. O telefone chega no state, nunca na URL (LGPD).
+  const { state: veioCom } = useLocation();
+  useEffect(() => {
+    if (typeof veioCom?.cliente !== "string") return;
+    const digitos = veioCom.cliente.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+    setSearchTerm(digitos.length >= 8 ? digitos : veioCom.cliente);
+    setActiveFilter("todos");
+  }, [veioCom]);
   const [editingContact, setEditingContact] = useState(null);
   const [editForm, setEditForm] = useState({});
   // Robô não responde este número (bot_blocked_numbers). carregado=false: a lista não veio, não mexe no bloqueio ao salvar

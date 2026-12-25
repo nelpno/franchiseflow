@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Sale, SaleItem, Expense, InventoryItem, AuditLog, PurchaseOrder, DonoMovimento, getMarketingAttribution, getFranchiseFunnelStats } from "@/entities/all";
+import { Sale, Expense, InventoryItem, AuditLog, PurchaseOrder, DonoMovimento, getMarketingAttribution, getFranchiseFunnelStats } from "@/entities/all";
 import { resumirDono } from "@/lib/donoMovimentos";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,7 @@ import { ptBR } from "date-fns/locale";
 import { calcularEstoqueResumo, isInMonth, getTopProducts } from "@/lib/financialCalcs";
 import { formatBRL } from "@/lib/formatters";
 import { janelaResultado } from "@/lib/resultadoWindow";
+import { ITENS_DA_VENDA, CLIENTE_DA_VENDA, separarVendas } from "@/lib/vendasComItens";
 import {
   INICIO_SEM_LIMITE,
   MODO_MES,
@@ -74,7 +75,7 @@ function mesInicial(initialMonth) {
 }
 
 // `abrirGasto`: contador do botão "Registrar gasto" do cabeçalho (Gestão); cada toque soma 1 e abre o formulário.
-export default function TabResultado({ franchiseId, currentUser, contacts = [], hideFranchiseeLinks = false, initialMonth = null, nomeUnidade = "", abrirGasto = 0 }) {
+export default function TabResultado({ franchiseId, currentUser, hideFranchiseeLinks = false, initialMonth = null, nomeUnidade = "", abrirGasto = 0 }) {
   const navigate = useNavigate();
   const [selectedMonth, setSelectedMonth] = useState(() => mesInicial(initialMonth));
   // Período da tela nova (13/10/2026, pedido do Alex): { modo: "mes" } | { modo: "total" } |
@@ -83,6 +84,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   const [datasAbertas, setDatasAbertas] = useState(false);
   const [sales, setSales] = useState([]);
   const [saleItems, setSaleItems] = useState([]);
+  const [contatos, setContatos] = useState({}); // { contact_id: { nome, telefone } }, para a planilha
   const [expenses, setExpenses] = useState([]);
   const [inventoryItems, setInventoryItems] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
@@ -153,7 +155,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
           null,
           null,
           {
-            columns: `id, sale_date, ${SALE_PNL_COLUMNS}, contact_id, source, net_value, ${SALES_EXPORT_QUERY_COLUMNS}`,
+            columns: `id, sale_date, ${SALE_PNL_COLUMNS}, contact_id, source, net_value, ${SALES_EXPORT_QUERY_COLUMNS}, ${ITENS_DA_VENDA}, ${CLIENTE_DA_VENDA}`,
             fetchAll: true,
             gte: { sale_date: neededStart },
             lte: { sale_date: neededEnd },
@@ -174,28 +176,12 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
       ]);
 
       const get = (r) => r.status === "fulfilled" ? r.value : [];
-      const salesData = get(results[0]);
+      // Os itens e o nome do cliente vêm dentro da venda: uma leitura só (lib/vendasComItens.js).
+      const vendas = separarVendas(get(results[0]));
 
-      // SaleItem em segundo round (depende dos sale IDs).
-      // Chunk de 500 ids/request pra não estourar o limite de URL do PostgREST — o
-      // histórico inteiro da franquia num único .in() quebrava em franquia grande.
-      // Os pedaços vão em paralelo ("Desde o início" pode ter dezenas).
-      const saleIds = salesData.map(s => s.id);
-      const SALE_ID_CHUNK = 500;
-      const chunks = [];
-      for (let i = 0; i < saleIds.length; i += SALE_ID_CHUNK) chunks.push(saleIds.slice(i, i + SALE_ID_CHUNK));
-      const partes = await Promise.all(chunks.map((chunk) =>
-        SaleItem.filter({ sale_id: chunk }, null, null,
-          { columns: 'id, sale_id, inventory_item_id, quantity, unit_price, cost_price, product_name', fetchAll: true })
-          .catch((err) => {
-            console.warn('SaleItems chunk falhou:', err);
-            return [];
-          })
-      ));
-      const saleItemsData = partes.flat();
-
-      setSales(salesData);
-      setSaleItems(saleItemsData);
+      setSales(vendas.sales);
+      setSaleItems(vendas.saleItems);
+      setContatos(vendas.contatos);
       setExpenses(get(results[1]));
       setInventoryItems(get(results[2]));
       setAuditLogs(get(results[3]));
@@ -295,13 +281,6 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
     return () => controller.abort();
   }, [franchiseId, donoVersao]);
 
-  // Lookup de contatos para resolver nome do cliente no export
-  const contactsMap = useMemo(() => {
-    const map = {};
-    (contacts || []).forEach((c) => { map[c.id] = c; });
-    return map;
-  }, [contacts]);
-
   // Filtros do mês selecionado
   const monthSales = useMemo(() => sales.filter(s => isInMonth(s.sale_date || s.created_at, selectedMonth)), [sales, selectedMonth]);
   const monthExpenses = useMemo(() => expenses.filter(e => isInMonth(e.expense_date || e.created_at, selectedMonth)), [expenses, selectedMonth]);
@@ -334,38 +313,31 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   // Produtos de cada venda na planilha (16/12/2026, Suzano): os itens já vêm carregados com as vendas.
   const produtosDasVendas = useMemo(() => produtosPorVenda(saleItems), [saleItems]);
   const periodoExportVendas = useMemo(
-    () => (modeloPeriodo ? buildSalesExportRows(modeloPeriodo.recorte.sales, contactsMap, { includeTotalsRow: true, produtosPorVenda: produtosDasVendas }) : []),
-    [modeloPeriodo, contactsMap, produtosDasVendas]
+    () => (modeloPeriodo ? buildSalesExportRows(modeloPeriodo.recorte.sales, contatos, { includeTotalsRow: true, produtosPorVenda: produtosDasVendas }) : []),
+    [modeloPeriodo, contatos, produtosDasVendas]
   );
 
   // Resumo de estoque (atual)
   const estoqueResumo = useMemo(() => calcularEstoqueResumo(inventoryItems), [inventoryItems]);
 
   // Vendas por produto de data a data (Bragança, 30/09/2026): mesma régua do mês — vendas por
-  // sale_date, itens pelo sale_id em blocos de 500. Erro sobe: a tela avisa e mantém o que tinha.
+  // sale_date, com os itens dentro. Erro sobe: a tela avisa e mantém o que tinha.
   const carregarProdutosDoPeriodo = useCallback(async (de, ate) => {
     if (!franchiseId) return [];
     const vendas = await Sale.filter({ franchise_id: franchiseId }, null, null, {
-      columns: "id, sale_date",
+      columns: `id, ${ITENS_DA_VENDA}`,
       fetchAll: true,
       gte: { sale_date: de },
       lte: { sale_date: ate },
     });
-    const ids = vendas.map((s) => s.id);
-    const itens = [];
-    for (let i = 0; i < ids.length; i += 500) {
-      const parte = await SaleItem.filter({ sale_id: ids.slice(i, i + 500) }, null, null, {
-        columns: "id, sale_id, quantity, unit_price, product_name",
-        fetchAll: true,
-      });
-      itens.push(...parte);
-    }
-    return getTopProducts(itens, Infinity);
+    return getTopProducts(separarVendas(vendas).saleItems, Infinity);
   }, [franchiseId]);
 
   // Parados no freezer (28+ dias sem venda, com estoque > 0)
   const paradosCount = useMemo(() => {
     const cutoff = format(subDays(new Date(), 28), "yyyy-MM-dd");
+    // Aberta num mês antigo (link do Financeiro), a tela não tem as vendas de agora: tudo pareceria parado.
+    if (!intervaloCobre(janelaNaTela, { start: cutoff, end: format(new Date(), "yyyy-MM-dd") })) return 0;
     const recentSaleIds = new Set(
       sales.filter(s => (s.sale_date || s.created_at || "").substring(0, 10) >= cutoff).map(s => s.id)
     );
@@ -373,7 +345,7 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
       saleItems.filter(si => recentSaleIds.has(si.sale_id)).map(si => si.inventory_item_id)
     );
     return inventoryItems.filter(i => i.active !== false && (parseFloat(i.quantity) || 0) > 0 && !soldItemIds.has(i.id)).length;
-  }, [sales, saleItems, inventoryItems]);
+  }, [sales, saleItems, inventoryItems, janelaNaTela]);
 
   // ─── Handlers
   const handlePrevMonth = () => setSelectedMonth(m => subMonths(m, 1));
@@ -526,8 +498,8 @@ export default function TabResultado({ franchiseId, currentUser, contacts = [], 
   // Export columns/data — fonte única em src/lib/salesExport.js
   const exportColumns = SALES_EXPORT_COLUMNS;
   const exportData = useMemo(
-    () => buildSalesExportRows(monthSales, contactsMap, { includeTotalsRow: true, produtosPorVenda: produtosDasVendas }),
-    [monthSales, contactsMap, produtosDasVendas]
+    () => buildSalesExportRows(monthSales, contatos, { includeTotalsRow: true, produtosPorVenda: produtosDasVendas }),
+    [monthSales, contatos, produtosDasVendas]
   );
 
   // Arquivo e título com a unidade (16/12/2026, auditoria B5): quem tem 2 unidades baixava dois

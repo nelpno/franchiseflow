@@ -17,6 +17,9 @@ import ConversionDetailSheet from "../ConversionDetailSheet";
 import FinancialObligationsCard from "../FinancialObligationsCard";
 import { pedidoEmDestaque } from "../OpenOrderStrip";
 import { cenarioPrioritario } from "../PriorityAction";
+import { useAvisoEstoque } from "@/hooks/useAvisoEstoque";
+import { chaveJaAbri, quemEspera } from "@/lib/clientesEsperando";
+import { useClientesEsperando } from "./ClientesEsperando";
 import { faixaMensalidade } from "@/lib/pagamentos";
 import {
   MESES_EVOLUCAO, aReceberDesde, avaliarAgora, marketingDoMesAlvo, mesAlvoMarketing, diasSeguidosBatendoMeta, faturamentoDoDia,
@@ -49,6 +52,11 @@ function Bloco({ id, children }) {
 // Sem o histórico (carregando ou falhou) a evolução mostra só o que a janela principal cobre:
 // o mês atual e os 3 anteriores inteiros.
 const MESES_SEM_HISTORICO = 4;
+
+// Quem ela já abriu pelo "Responder" (o ClientesEsperando guarda no aparelho).
+function abertosDe(evoId) {
+  try { return JSON.parse(localStorage.getItem(chaveJaAbri(evoId))) || {}; } catch { return {}; }
+}
 
 // Mesma ordem dos blocos da tela, sem ícone (a fonte pode não ter carregado ainda).
 function EsqueletoBlocos() {
@@ -122,6 +130,14 @@ export default function InicioV2({
     };
   }, [allSales, historico, summaries, evoId, hojeStr, corteAReceber, vendasOk]);
 
+  // Avisos de venda do "Agora", um por vez: com cliente esperando resposta, o de estoque cede.
+  const esperando = useClientesEsperando(evoId);
+  const temEspera = quemEspera(esperando.lista, abertosDe(evoId)).length > 0;
+  const estoque = useAvisoEstoque({
+    evoId, hoje: hojeStr, pedidos: purchaseOrders,
+    ligado: estadoCarga === "ok" && !modoReduzido && !falhas.includes("pedidos") && !esperando.carregando && !temEspera, // ainda lendo quem espera: aguarda a vez
+  });
+
   // P3-2 #1: a carga desta unidade estourou o tempo — diz isso e deixa tentar de novo.
   if (estadoCarga === "erro") {
     return (
@@ -152,7 +168,7 @@ export default function InicioV2({
   // marketing, a linha do cartão some (antes: "recusado" de um mês + "pendente" de outro).
   const mktDoMes = marketingDoMesAlvo(marketingPayment);
   const cenario = agora.mostrarPrioridade
-    ? cenarioPrioritario({ marketingPayment: mktDoMes, botActive, botConfigured, botSilentDays, hasRecentSales, subscription })
+    ? cenarioPrioritario({ avisoEstoque: estoque.aviso, marketingPayment: mktDoMes, botActive, botConfigured, botSilentDays, hasRecentSales, subscription })
     : null;
   // P3 S18 #7: a mensalidade que já está no "Agora" (faixa perto do vencimento ou ação de
   // vencida) não se repete no cartão do fim; a linha do marketing continua.
@@ -213,6 +229,11 @@ export default function InicioV2({
         <div className={COLUNA}>
         <Bloco id="agora">
         <InicioAgora
+          evoId={evoId}
+          avisoEstoque={estoque.aviso}
+          estoqueCarregando={estoque.carregando}
+          esperandoConhecido={esperando.lista !== undefined}
+          temEspera={temEspera}
           subscription={subscription}
           purchaseOrders={purchaseOrders}
           aReceber={dados.aReceber}

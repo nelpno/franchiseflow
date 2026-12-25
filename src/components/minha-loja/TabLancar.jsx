@@ -113,6 +113,7 @@ export default function TabLancar({
   initialPhone = null,
   initialPeriod = null,
   initialSearch = null,
+  initialAReceber = false,
 }) {
   // S12 (28/09/2026): lista nova ("A receber" com "Recebi", WhatsApp na linha, dias,
   // paginação de 50).
@@ -152,7 +153,8 @@ export default function TabLancar({
   const [searchTerm, setSearchTerm] = useState("");
   const [confirmationFilter, setConfirmationFilter] = useState("all");
   // Lista vazia só por causa do PERÍODO (sem busca nem filtro de recebido): a unidade tem vendas em outros meses.
-  const soPeriodoVazio = sales?.length > 0 && !searchTerm.trim() && confirmationFilter === "all";
+  const buscando = !!searchTerm.trim();
+  const soPeriodoVazio = sales?.length > 0 && !buscando && confirmationFilter === "all";
   const [togglingIds, setTogglingIds] = useState(new Set());
   const togglingRef = useRef(new Set());
   // S12.6 (P3): o "Desfazer" do aviso só vale enquanto nada mudou — nem a venda (outro
@@ -193,6 +195,13 @@ export default function TabLancar({
     setSearchTerm(initialSearch);
   }, [initialSearch]);
 
+  // "Ver" das vendas a receber da Início: já na lista de A receber, dos 6 meses (as antigas são as que mais importam).
+  useEffect(() => {
+    if (!initialAReceber) return;
+    setPeriod("all");
+    setConfirmationFilter("pending");
+  }, [initialAReceber]);
+
   // Filtro mudou: volta para a 1ª página.
   useEffect(() => {
     setVisiveis(PAGINA_VENDAS);
@@ -208,7 +217,7 @@ export default function TabLancar({
   }, [contacts]);
 
   // Period filtering (regra em lib/vendasLista.js, a mesma de sempre, agora testada)
-  const vendasDoPeriodo = useMemo(() => {
+  const vendasNoPeriodo = useMemo(() => {
     const monthRef = addMonths(new Date(), monthOffset);
     return filtrarVendas(sales, {
       period,
@@ -220,6 +229,19 @@ export default function TabLancar({
       contactsMap,
     });
   }, [sales, period, monthOffset, searchTerm, contactsMap]);
+  // A busca procura também fora do período: antes, a venda de três semanas atrás dava "Nenhuma venda registrada".
+  // Nada no período = mostra logo o que achou nos 6 meses; achou nos dois = avisa quantas ficaram de fora.
+  const achadasNos6Meses = useMemo(
+    () => (buscando && period !== "all" ? filtrarVendas(sales, { period: "all", searchTerm, contactsMap }) : vendasNoPeriodo),
+    [buscando, period, sales, searchTerm, contactsMap, vendasNoPeriodo]
+  );
+  // conta só as do filtro à vista: a "A receber" de dois meses atrás tem de aparecer mesmo com uma venda paga neste mês
+  const noFiltro = (s) => confirmationFilter === "all" || !!s.payment_confirmed === (confirmationFilter === "confirmed");
+  const achadasNoFiltro = achadasNos6Meses.filter(noFiltro).length;
+  const noPeriodoENoFiltro = vendasNoPeriodo.filter(noFiltro).length;
+  const foraDoPeriodo = achadasNoFiltro - noPeriodoENoFiltro;
+  const buscaAlargada = noPeriodoENoFiltro === 0 && foraDoPeriodo > 0;
+  const vendasDoPeriodo = buscaAlargada ? achadasNos6Meses : vendasNoPeriodo;
   const filteredSales = useMemo(
     () => (confirmationFilter === "all"
       ? vendasDoPeriodo
@@ -613,9 +635,9 @@ export default function TabLancar({
   // busca e o "A receber", e o título dizia só "(Este mês)"; alguém mandava o PDF de 3 vendas achando que
   // era o mês. "Todas" carrega só os últimos 6 meses (Vendas.jsx) e agora diz isso.
   const exportConfig = useMemo(() => {
-    const periodLabel = period === "month"
+    const periodLabel = period === "month" && !buscaAlargada
       ? formatMonthLabel(monthOffset)
-      : period === "all"
+      : period === "all" || buscaAlargada
         ? "últimos 6 meses"
         : (PERIOD_FILTERS.find((p) => p.value === period)?.label || "vendas");
     const soRecebido = { pending: "só a receber", confirmed: "só recebidas" }[confirmationFilter] || "";
@@ -636,7 +658,7 @@ export default function TabLancar({
       return { data: buildSalesExportRows(filteredSales, contactsMap, { includeTotalsRow: true, produtosPorVenda: produtosPorVenda(partes.flat()) }) };
     };
     return { filename, title, data, prepararDados };
-  }, [filteredSales, contactsMap, period, monthOffset, franchiseName, confirmationFilter, searchTerm]);
+  }, [filteredSales, contactsMap, period, buscaAlargada, monthOffset, franchiseName, confirmationFilter, searchTerm]);
 
   const propsDoExport = {
     data: exportConfig.data,
@@ -862,21 +884,22 @@ export default function TabLancar({
                     </div>
                   )}
                 </div>
-                <div className="space-y-4">
+                {/* Tocar nos produtos, no pagamento ou nos valores abre a edição: 206 toques sem resposta na venda aberta
+                    em 14 dias (dez/2026). Quem está copiando um texto não é interrompido. */}
+                <div
+                  className="-mx-2 cursor-pointer space-y-4 rounded-lg px-2 py-1 transition-colors active:bg-surface-2 md:hover:bg-surface-2"
+                  title="Editar a venda"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!window.getSelection()?.toString()) handleEditSale(sale);
+                  }}
+                >
                   {/* Sale items */}
                   {saleItemsList.length > 0 ? (
                     <div>
                       <p className={ROTULO}>Produtos</p>
                       {/* quantidade na frente, como se separa o pedido */}
-                      {/* tocar no produto abre a edição: 21 toques sem resposta de 9 pessoas em 14 dias (dez/2026) */}
-                      <ul
-                        className="-mx-2 mt-1.5 cursor-pointer space-y-1.5 rounded-lg px-2 py-1 transition-colors active:bg-surface-2 md:hover:bg-surface-2"
-                        title="Editar a venda"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!window.getSelection()?.toString()) handleEditSale(sale);
-                        }}
-                      >
+                      <ul className="mt-1.5 space-y-1.5">
                         {saleItemsList.map((si) => (
                           <li key={si.id} className="flex items-baseline gap-2 text-sm">
                             <span className="w-7 shrink-0 font-bold font-mono-numbers text-ink">{si.quantity}×</span>
@@ -1044,8 +1067,8 @@ export default function TabLancar({
             />
             <Input
               type="search"
-              aria-label="Buscar venda pelo nome ou telefone do cliente"
-              placeholder="Buscar nome ou telefone"
+              aria-label="Buscar venda por nome, telefone, valor ou número da venda"
+              placeholder="Nome, telefone ou valor"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="rounded-xl border-surface-line bg-white pl-9 shadow-none placeholder:text-ink-3 md:h-11"
@@ -1154,6 +1177,18 @@ export default function TabLancar({
         </div>
       )}
 
+      {/* O que a busca achou fora do período escolhido */}
+      {buscaAlargada && (
+        <p role="status" className="px-1 text-sm text-ink-2">
+          Nada em <strong className="font-semibold text-ink">{period === "month" ? formatMonthLabel(monthOffset) : period === "today" ? "hoje" : "esta semana"}</strong>. Mostrando o que achei nos últimos 6 meses.
+        </p>
+      )}
+      {buscando && !buscaAlargada && foraDoPeriodo > 0 && (
+        <button type="button" onClick={() => setPeriod("all")} className="flex min-h-11 items-center px-1 text-left text-sm font-semibold text-brand-dark underline underline-offset-2">
+          Ver também {foraDoPeriodo === 1 ? "1 venda" : `${foraDoPeriodo} vendas`} de outros dias
+        </button>
+      )}
+
       {/* Sales list */}
       {filteredSales.length === 0 && historicoLoading ? (
         // S8.1: estoque já chegou (o form de venda abre normal); histórico ainda vem atrás —
@@ -1169,18 +1204,29 @@ export default function TabLancar({
           {/* Unidade com vendas em outros meses (ex.: só a caixa "A receber" mostra algo):
               o vazio é do PERÍODO, não da unidade (teste do Chamar Uber, 08/10/2026). */}
           <h3 className="text-lg font-medium text-ink mb-1 font-plus-jakarta">
-            {soPeriodoVazio ? "Nenhuma venda neste período" : "Nenhuma venda registrada"}
+            {buscando ? `Nenhuma venda com “${searchTerm.trim()}”`
+              : confirmationFilter === "pending" && sales.length > 0 ? "Nada a receber neste período"
+              : confirmationFilter === "confirmed" && sales.length > 0 ? "Nenhuma venda recebida neste período"
+              : soPeriodoVazio ? "Nenhuma venda neste período" : "Nenhuma venda registrada"}
           </h3>
           <p className="text-sm text-ink-2 max-w-sm">
-            {soPeriodoVazio ? "Troque o período acima ou registre uma venda." : "A venda do robô entra aqui sozinha. A de balcão, ligação ou WhatsApp você registra em Nova venda: baixa o estoque e soma no seu mês."}
+            {buscando ? `Procurei nos últimos 6 meses${confirmationFilter === "all" ? "" : `, só em ${confirmationFilter === "pending" ? "A receber" : "Recebidas"}`}. Tente só o primeiro nome, um pedaço do telefone ou o valor.`
+              : confirmationFilter !== "all" && sales.length > 0 ? "Para ver as outras, toque em Todas ou troque o período acima."
+              : soPeriodoVazio ? "Troque o período acima ou registre uma venda." : "A venda do robô entra aqui sozinha. A de balcão, ligação ou WhatsApp você registra em Nova venda: baixa o estoque e soma no seu mês."}
           </p>
-          <Button
-            onClick={handleNewSale}
-            className="mt-4 bg-brand hover:bg-brand-dark text-white gap-1.5"
-          >
-            <MaterialIcon icon="add_circle" size={18} />
-            Nova venda
-          </Button>
+          {buscando ? (
+            <Button variant="outline" onClick={() => { setSearchTerm(""); setConfirmationFilter("all"); }} className="mt-4 h-11">
+              Limpar a busca
+            </Button>
+          ) : (
+            <Button
+              onClick={handleNewSale}
+              className="mt-4 bg-brand hover:bg-brand-dark text-white gap-1.5"
+            >
+              <MaterialIcon icon="add_circle" size={18} />
+              Nova venda
+            </Button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -1212,6 +1258,7 @@ export default function TabLancar({
           )}
         </div>
       )}
+
 
       {/* Sale Form Dialog */}
       <Dialog open={showFormDialog} onOpenChange={(open) => {

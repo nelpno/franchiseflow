@@ -1,4 +1,5 @@
 // Peças visuais da lista "Quem chamar hoje" (dados e gravação ficam em DailyActionsList).
+import { Link } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { formatBRL } from "@/lib/formatters";
 import { getWhatsAppLink } from "@/lib/whatsappUtils";
@@ -23,6 +24,20 @@ export function MonthSummary({ summary, className = "" }) {
         </>
       )}
     </p>
+  );
+}
+
+// O nome abre o cadastro do cliente em "Todos os clientes" (tocavam nele e nada acontecia). Telefone no state, fora da URL (LGPD).
+function NomeDoCliente({ item, className = "" }) {
+  return (
+    <Link
+      to="/MyContacts?aba=todos"
+      state={{ cliente: item.telefone || nomeExibicao(item) }}
+      aria-label={`Abrir o cadastro de ${nomeExibicao(item)}`}
+      className={`underline decoration-ink-4 decoration-1 underline-offset-4 md:hover:decoration-ink ${className}`}
+    >
+      {nomeExibicao(item)}
+    </Link>
   );
 }
 
@@ -130,7 +145,7 @@ export function ActionCard({ item, message, onCall, onSkip, animationDelay, espe
         {tipo.titulo}
       </p>
       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 font-plus-jakarta text-base font-bold text-ink">
-        {nomeExibicao(item)}
+        <NomeDoCliente item={item} className="inline-flex min-h-10 items-center" />
         {marcaDoCliente(item.compras).key === "fiel" && (
           <span className="inline-flex items-center gap-1 rounded-full bg-brand-gold-soft px-2 py-0.5 font-[Inter] text-xs font-semibold text-brand-gold-ink">
             <MaterialIcon icon="star" size={14} aria-hidden="true" />
@@ -198,10 +213,15 @@ export function CompactRow({ item, message, onCall, espera = 0 }) {
           <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-brand" aria-hidden="true" />
         )}
       </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-plus-jakarta font-semibold text-ink">{nomeExibicao(item)}</p>
-        <p className="line-clamp-2 text-sm text-ink-2">{tipo.motivo(item)}</p>
-      </div>
+      <Link
+        to="/MyContacts?aba=todos"
+        state={{ cliente: item.telefone || nomeExibicao(item) }}
+        aria-label={`Abrir o cadastro de ${nomeExibicao(item)}`}
+        className="min-w-0 flex-1"
+      >
+        <span className="block truncate font-plus-jakarta font-semibold text-ink">{nomeExibicao(item)}</span>
+        <span className="line-clamp-2 text-sm text-ink-2">{tipo.motivo(item)}</span>
+      </Link>
       <CallButton item={item} message={message} onCall={onCall} compact espera={espera} />
     </div>
   );

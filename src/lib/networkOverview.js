@@ -36,6 +36,13 @@ export function semVendaDias(row) {
   return num(row?.days_since_last_sale);
 }
 
+// A lista da rede só procura venda nos últimos 90 dias: sem data numa unidade mais velha que isso quer dizer
+// "há mais de 90 dias", não "nunca" (a Ficha, que olha tudo, dizia 116 dias para quem a lista chamava de "nunca vendeu").
+export const JANELA_VENDA_DIAS = 90;
+export function semVendaNaJanela(row) {
+  return !!row && "rev_90d" in row && semVendaDias(row) === null && num(row.age_days) !== null && num(row.age_days) >= JANELA_VENDA_DIAS;
+}
+
 // < IDADE_NOVA_DIAS na rede. Usa age_days quando existe; senão o is_new do banco.
 export function ehNova(row) {
   if (!row) return false;
@@ -235,7 +242,7 @@ export function sinaisUnidade(row) {
     let titulo = null;
     if (chave === "sem_venda" && semVenda(row)) {
       const d = semVendaDias(row);
-      titulo = d === null ? "Nunca vendeu" : `Sem venda ${haDias(d)}`;
+      titulo = semVendaNaJanela(row) ? `Sem venda há mais de ${JANELA_VENDA_DIAS} dias` : d === null ? "Nunca vendeu" : `Sem venda ${haDias(d)}`;
     } else if (chave === "robo_parado" && roboParado(row)) {
       titulo = `Robô sem conversa ${haDias(num(row.days_since_last_bot))}`;
     } else if (chave === "caiu" && caiu(row)) {
@@ -433,7 +440,7 @@ export const OPCOES_ORDEM = {
   sem_venda: {
     rotulo: "Sem venda há",
     direcaoPadrao: "desc",
-    valor: (row) => semVendaDias(row),
+    valor: (row) => (semVendaNaJanela(row) ? JANELA_VENDA_DIAS + 1 : semVendaDias(row)),
   },
   robo: {
     rotulo: "Robô",

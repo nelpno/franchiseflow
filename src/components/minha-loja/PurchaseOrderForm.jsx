@@ -800,7 +800,8 @@ export default function PurchaseOrderForm({
                 <MaterialIcon icon="schedule" size={18} className="text-brand shrink-0 mt-px" />
                 <span>
                   O pedido desta semana {textoCorte()}.
-                  {primeiroPedido && ` Chega ${ENTREGA_TEXTO}, e você paga por Pix quando receber e conferir.`}
+                  {` Chega ${ENTREGA_TEXTO}.`}
+                  {primeiroPedido && " Você paga por Pix quando receber e conferir."}
                 </span>
               </p>
             </div>
@@ -978,9 +979,9 @@ export default function PurchaseOrderForm({
             id="obs-pedido"
             value={notes}
             onChange={(e) => { usuarioMexeuRef.current = true; setNotes(e.target.value); }}
-            placeholder={primeiroPedido ? "Uniforme? Escreva aqui quantos e o tamanho (ex.: 2 uniformes, tamanho M)" : "Se quiser, escreva algo sobre o pedido"}
+            placeholder={primeiroPedido ? "Uniforme? Escreva aqui quantos e o tamanho (ex.: 2 uniformes, tamanho M)" : "É acréscimo de outro pedido, ou vai junto com outra unidade? Escreva aqui."}
             rows={2}
-            className="w-full resize-none rounded-xl border border-surface-line bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand/20"
+            className="w-full resize-none rounded-xl border border-surface-line bg-white px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/20"
           />
         </div>
         <p className="text-sm text-ink-2">

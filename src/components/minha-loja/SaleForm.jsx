@@ -31,7 +31,7 @@ import { FEATURE_KEYS } from "@/lib/featureFlags";
 import { nasceRecebida } from "@/lib/recebimento";
 import { fireCapiOnConfirm } from "@/lib/capiManual";
 import { acharVendaDoRobo, janelaDeBusca } from "@/lib/vendaRepetida";
-import { soTrocaNomeDoCliente, aproveitaSoONome } from "@/lib/clienteDaVenda";
+import { buscarClientes, soTrocaNomeDoCliente, aproveitaSoONome } from "@/lib/clienteDaVenda";
 import { dataDoRascunho, assinaturaEdicao } from "@/lib/rascunhoVenda";
 import { MOTIVOS_DESCONTO, limparCodigo } from "@/lib/cupom";
 import { creditoDisponivelNaVenda, origemDoDesconto } from "@/lib/creditoCliente";
@@ -271,26 +271,35 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
 }
 
 // ---------------------------------------------------------------------------
-// ContactAutocomplete — server-side search with debounce
+// ContactAutocomplete: procura na lista de clientes que a tela já tem (lib/clienteDaVenda.js, buscarClientes);
+// o banco só entra quando ninguém casou (lista ainda carregando ou cadastro feito agora em outro aparelho).
 // ---------------------------------------------------------------------------
+const ultimaCompra = (c) =>
+  Number(c.purchase_count) > 0 && c.last_purchase_at
+    ? `última compra ${String(c.last_purchase_at).slice(8, 10)}/${String(c.last_purchase_at).slice(5, 7)}`
+    : "";
+
 function ContactAutocomplete({
   value,
   onChange,
   onSelect,
   onCreateNew,
   franchiseId,
+  contatos = [],
   placeholder = "Buscar por nome ou telefone...",
   className = "",
   id,
 }) {
   const [showDropdown, setShowDropdown] = useState(false);
-  const [searchResults, setSearchResults] = useState([]);
+  const [doBanco, setDoBanco] = useState([]);
   const [hasQuery, setHasQuery] = useState(false);
   const [searching, setSearching] = useState(false);
   const [ativo, setAtivo] = useState(0);
   const wrapperRef = useRef(null);
   const debounceRef = useRef(null);
   const abortRef = useRef(null);
+  const daTela = useMemo(() => (hasQuery ? buscarClientes(contatos, value) : []), [hasQuery, contatos, value]);
+  const searchResults = daTela.length ? daTela : doBanco;
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -325,14 +334,13 @@ function ContactAutocomplete({
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
-        setSearchResults(results);
+        setDoBanco(results);
         setAtivo(0);
-        setShowDropdown(true);
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
         console.error("Erro na busca de contatos:", err);
-        setSearchResults([]);
+        setDoBanco([]);
       }
     } finally {
       if (!controller.signal.aborted) setSearching(false);
@@ -343,24 +351,27 @@ function ContactAutocomplete({
     const inputVal = e.target.value;
     onChange(inputVal);
 
+    clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+    setSearching(false);
+    setDoBanco([]);
+    setAtivo(0);
     if (inputVal.trim().length < 1) {
-      setSearchResults([]);
       setShowDropdown(false);
       setHasQuery(false);
-      clearTimeout(debounceRef.current);
-      abortRef.current?.abort();
       return;
     }
 
     setHasQuery(true);
     setShowDropdown(true);
-    clearTimeout(debounceRef.current);
+    if (buscarClientes(contatos, inputVal, 1).length) return;
+    setSearching(true);
     debounceRef.current = setTimeout(() => doSearch(inputVal), 300);
   };
 
   const handleSelect = (contact) => {
     setShowDropdown(false);
-    setSearchResults([]);
+    setDoBanco([]);
     setHasQuery(false);
     clearTimeout(debounceRef.current);
     onSelect(contact);
@@ -423,7 +434,7 @@ function ContactAutocomplete({
                   {contact.nome || "Sem nome"}
                 </span>
                 <span className="text-sm text-ink-2">
-                  {formatPhone(contact.telefone)}
+                  {[formatPhone(contact.telefone), ultimaCompra(contact)].filter(Boolean).join(" · ") || "Sem telefone"}
                 </span>
               </div>
             </button>
@@ -1782,6 +1793,7 @@ export default function SaleForm({
           onSelect={handleContactSelect}
           onCreateNew={handleOpenInlineCreate}
           franchiseId={franchiseId}
+          contatos={contacts}
           className="bg-white"
         />
         {!isEditing && !contactId && !contactSearch && !pedirTelefone && (
@@ -2032,7 +2044,7 @@ export default function SaleForm({
           );
         })}
 
-        <div className="flex gap-2 [&>button]:flex-1 md:[&>button]:flex-none">
+        <div className="flex gap-2 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-2 md:[&>button]:px-3 md:[&>button]:flex-none">
         <Button
           type="button"
           variant="outline"
@@ -2324,7 +2336,7 @@ export default function SaleForm({
 
             {deliveryFeeOptions.length > 1 && (
               <div>
-                <p className="text-xs text-ink-3 mb-1.5">Sua tabela de frete:</p>
+                <p className="text-sm text-ink-3 mb-1.5">Sua tabela de frete:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {deliveryFeeOptions.map((opt) => {
                     const ativo = Number(deliveryFee) === opt.fee;

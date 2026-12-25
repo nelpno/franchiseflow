@@ -13,6 +13,7 @@ import {
   INTERVALO_CHAMADA_MS,
   montarMensagem,
   nomeExibicao,
+  separarPorMotivo,
   variantesDoDia,
 } from "@/lib/customerActions";
 import { createPageUrl } from "@/utils";
@@ -73,6 +74,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
   const [error, setError] = useState(null);
   const [skipItem, setSkipItem] = useState(null);
   const [animar, setAnimar] = useState(true);
+  const [verOutros, setVerOutros] = useState(false);
   // Intervalo entre chamados: o "Chamar" seguinte só libera INTERVALO_CHAMADA_MS depois do último.
   const [ultimoChamado, setUltimoChamado] = useState(() => lerUltimoChamado(franchiseId));
   const [agora, setAgora] = useState(() => Date.now());
@@ -224,7 +226,10 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
   const desfazer = (item) => gravar(item, null);
 
   const itens = data?.itens || [];
-  const pendentes = itens.filter((i) => !i.status_hoje);
+  const { primeiros, outros } = separarPorMotivo(itens);
+  const aVista = verOutros ? itens : primeiros;
+  const pendentes = aVista.filter((i) => !i.status_hoje);
+  const outrosPendentes = verOutros ? 0 : outros.filter((i) => !i.status_hoje).length;
   const variantes = variantesDoDia(itens);
   const mensagem = (item) => montarMensagem(item, { cidade, variante: variantes.get(String(item.contact_id)) ?? null });
   const espera = liberaEm > agora ? liberaEm - agora : 0;
@@ -271,12 +276,12 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
       <section className={`${CARTAO} min-w-0 space-y-3`}>
         <div className="min-w-0 space-y-1.5">
           <h2 className={H3_CARTAO}>Quem chamar hoje</h2>
-          <DayProgress items={itens} />
+          {primeiros.length > 0 && <DayProgress items={primeiros} />}
         </div>
 
         {dica}
 
-        {pendentes.length > 0 ? (
+        {primeiros.length === 0 ? null : pendentes.length > 0 ? (
           <div className="space-y-3">
             {pendentes.slice(0, 3).map((item) => (
               <CompactRow key={item.contact_id} item={item} message={mensagem(item)} onCall={chamar} espera={espera} />
@@ -296,7 +301,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
           to={`${createPageUrl("MyContacts")}?aba=hoje`}
           className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-surface-line text-sm font-semibold text-brand transition-colors hover:bg-surface"
         >
-          {pendentes.length > 3 ? `Ver os outros ${pendentes.length - 3}` : "Ver lista completa"}
+          {pendentes.length > 3 ? `Ver os outros ${pendentes.length - 3}` : primeiros.length === 0 ? `Ver ${itens.length === 1 ? "1 cliente" : `${itens.length} clientes`}` : "Ver lista completa"}
           <MaterialIcon icon="chevron_right" size={18} />
         </Link>
       </section>
@@ -308,7 +313,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
     <section className="min-w-0 space-y-3">
       <h2 className="sr-only">Quem chamar hoje</h2>
       <div className="-my-1 flex min-h-10 items-center justify-between gap-3">
-        {itens.length > 0 ? <DayProgress items={itens} /> : <span />}
+        {aVista.length > 0 ? <DayProgress items={aVista} /> : <span />}
         <Link to={`${createPageUrl("Tutoriais")}?abrir=clientes`} className={LINK_ACAO}>
           Como funciona?
         </Link>
@@ -342,11 +347,22 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
                 />
               ))}
             </div>
+          ) : aVista.length === 0 ? (
+            <p className="px-1 text-sm text-ink-2">Hoje ninguém voltou a falar com você nem está na hora de comprar de novo.</p>
           ) : (
             <p className="flex items-center gap-3 rounded-2xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok-ink">
               <MaterialIcon icon="check_circle" size={22} filled className="text-ok" aria-hidden="true" />
               Tudo em dia por hoje. Amanhã tem lista nova.
             </p>
+          )}
+          {outrosPendentes > 0 && (
+            <button
+              type="button"
+              onClick={() => setVerOutros(true)}
+              className="flex min-h-11 w-full items-center justify-center rounded-xl border border-surface-line bg-white text-sm font-semibold text-brand-dark active:bg-surface md:hover:bg-surface"
+            >
+              Ver mais {outrosPendentes === 1 ? "1 cliente" : `${outrosPendentes} clientes`}
+            </button>
           )}
           {tratados.length > 0 && (
             <ul className={`${LISTA} divide-y divide-surface-line`}>

@@ -14,17 +14,17 @@ export default function FranchiseSelector({ franchises }) {
 
   if (!franchises || franchises.length === 0) return null;
 
-  // Uma unidade só: o nome leva à Início; na própria Início, volta ao topo
-  // (dez/2026: 74 toques sem resposta aqui em 14 dias).
+  // Uma unidade só: não há o que escolher, então é nome e não botão (dez/2026: 74 toques sem resposta em 14 dias, a caixa
+  // colorida parecia abrir uma lista). Quem tocar mesmo assim volta à Início; na própria Início, ao topo.
   if (franchises.length === 1) {
     return (
       <Link
         to="/Dashboard"
         aria-label={`${nomeDaUnidade(franchises[0])}: ir para a Início`}
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className="min-w-0 flex h-11 items-center gap-2 px-3 rounded-xl bg-brand/5 text-sm font-medium text-brand transition-colors active:bg-brand/10 md:h-10 md:hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="min-w-0 flex h-11 items-center gap-2 rounded-xl text-sm font-medium text-ink md:h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
-        <MaterialIcon icon="storefront" size={16} className="shrink-0" />
+        <MaterialIcon icon="storefront" size={16} className="shrink-0 text-ink-2" />
         <span className="min-w-0 truncate max-w-[160px]">
           {nomeDaUnidade(franchises[0])}
         </span>

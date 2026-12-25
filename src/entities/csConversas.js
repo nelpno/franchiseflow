@@ -20,6 +20,15 @@ export async function getConversasDaUnidade(franchiseId, { signal, limite = 30 }
   return data || [];
 }
 
+/** Acordo do dono com a unidade ("não cobrar", "atende na mão"): o que vale para tudo ("*") vem primeiro. null = não tem. */
+export async function getAcordoDaUnidade(franchiseId, { signal } = {}) {
+  let query = supabase.from("cs_agreements").select("signal_key, reason, review_at").eq("franchise_id", franchiseId).is("revoked_at", null).order("signal_key").limit(1);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data?.[0] ?? null;
+}
+
 async function lerRpc(nome, franchiseId, signal) {
   let query = franchiseId ? supabase.rpc(nome, { p_evo: franchiseId }) : supabase.rpc(nome);
   if (signal) query = query.abortSignal(signal);

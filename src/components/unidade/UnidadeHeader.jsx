@@ -95,7 +95,7 @@ function Abas({ id, aba, stateAba, stateFicha }) {
       </nav>
       <nav aria-label="Outras telas desta unidade" className="flex flex-wrap gap-x-5">
         {telas.map(([rotulo, to]) => (
-          <Link key={rotulo} to={to} state={stateFicha} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-dark hover:underline">{rotulo}</Link>
+          <Link key={rotulo} to={to} state={stateFicha} className="inline-flex min-h-11 min-w-10 items-center justify-center text-sm font-semibold text-brand-dark hover:underline">{rotulo}</Link>
         ))}
       </nav>
     </div>

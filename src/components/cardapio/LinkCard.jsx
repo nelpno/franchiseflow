@@ -86,7 +86,7 @@ export function PrimeiroUsoCard({ painel, ligando, onLigar, onRecusado, onUsarRo
   );
 }
 
-export default function LinkCard({ painel, emDia, ligando, onLigar, onRecusado, onUsarRobo, salvandoRobo }) {
+export default function LinkCard({ painel, emDia, ligando, onLigar, onRecusado, onUsarRobo, salvandoRobo, faltaBio, onBio, marcandoBio }) {
   const [qr, setQr] = useState(null); // dataURL do QR aberto no diálogo
   const [gerandoQr, setGerandoQr] = useState(false);
   const links = linksDoCardapio(painel?.url);
@@ -169,6 +169,17 @@ export default function LinkCard({ painel, emDia, ligando, onLigar, onRecusado, 
       )}
       {!ativo && travas.length > 0 && (
         <ChecklistCard itens={travas} nomeUnidade={painel?.nome} refItem={refTrava} onUsarRobo={onUsarRobo} salvandoRobo={salvandoRobo} />
+      )}
+
+      {/* 25/12/2026: estava em "Antes de divulgar", no meio da tela (25 unidades sem o link na bio; quem pôs recebe pedido de
+          cliente novo por lá). Fica junto do botão que copia o link já marcado como bio, e some quando ela põe. */}
+      {ativo && links && faltaBio && (
+        <div className="flex items-center gap-3 rounded-xl bg-brand-soft py-2 pl-3 pr-2" data-falta-bio>
+          <p className="min-w-0 flex-1 text-sm leading-snug text-ink">Cole o link na bio do Instagram: quase todo pedido de lá é de cliente novo.</p>
+          <button type="button" className={`${BTN_SECUNDARIO} min-h-11 shrink-0 !px-3`} onClick={onBio} disabled={marcandoBio}>
+            {marcandoBio ? "Salvando…" : "Já coloquei"}
+          </button>
+        </div>
       )}
 
       {links ? (

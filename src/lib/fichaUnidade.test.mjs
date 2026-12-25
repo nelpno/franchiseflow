@@ -3,7 +3,7 @@
 import assert from "node:assert";
 import {
   motivoPrincipal, diagnosticar, roteiroPara, montarMensagemUnidade,
-  temPalavraProibida, guiaPara, PALAVRAS_PROIBIDAS,
+  temPalavraProibida, guiaPara, PALAVRAS_PROIBIDAS, conversaSemCartao, pedidoAberto, momentoDoPedido,
 } from "./fichaUnidade.js";
 
 let passed = 0;
@@ -268,6 +268,50 @@ test("diagnosticar não quebra com unit null/vazio", () => {
   // lista mostraria pra uma linha sem histórico algum) — o importante é não quebrar.
   assert.doesNotThrow(() => diagnosticar({}));
   assert.ok(diagnosticar({}).frase.length > 0);
+});
+
+const saudavel = {
+  ...baseUnit, owner_name: "Ana Souza", franchise_name: "Maxi Massas Unidade A",
+  sales: { days_since_last_sale: 0, rev_delta_pct: 5 }, bot: { days_since_last_conversation: 0, people_7d: 30 },
+  marketing: { months: [{ month: "2026-09", status: "confirmed", amount: 200 }], target_month: "2026-09", calendar_month: "2026-09" },
+  purchase_orders: { last: null, days_since_last: 1, recent: [] },
+  health: { flags: [{ key: "key_stock_zero", sev: "med" }], signals: {} },
+};
+const gestaoZerada = { meses: [{ mes: "2026-09" }], estoque: { campeoes_de_venda_zerados: [{ produto: "Lasanha A", vendidos_60d: 20 }, { produto: "Nhoque B", vendidos_60d: 12 }] } };
+
+test("conversaSemCartao: bandeira vaga do cache dá lugar aos produtos da Gestão", () => {
+  const c = conversaSemCartao(saudavel, { gestao: gestaoZerada });
+  assert.ok(c.mensagem.includes("Lasanha A e Nhoque B"), c.mensagem);
+  assert.deepStrictEqual(c.passos, ["2 dos mais vendidos estão zerados."]);
+  // sem os números da Gestão, fica a frase da bandeira
+  assert.ok(conversaSemCartao(saudavel).mensagem.includes("Quer ajuda para montar o pedido?"));
+});
+
+test("conversaSemCartao: quem acabou de pedir não ouve 'quer ajuda para montar o pedido?'", () => {
+  const pediu = { ...saudavel, purchase_orders: { ...saudavel.purchase_orders, recent: [{ status: "entregue", ordered_at: "2026-09-24T12:00:00Z" }, { status: "pendente", ordered_at: "2026-09-24T01:30:00Z" }] } };
+  assert.deepStrictEqual(pedidoAberto(pediu), { data: "23/09" }); // data de Brasília, só o que não chegou
+  assert.strictEqual(pedidoAberto(saudavel), null);
+  const hoje = new Date("2026-12-24T15:00:00Z");
+  const com = (...recent) => ({ purchase_orders: { recent } });
+  const veio = (pediu, chegou) => ({ status: "entregue", ordered_at: `${pediu}T12:00:00Z`, delivered_at: `${chegou}T15:00:00Z` });
+  assert.strictEqual(momentoDoPedido(com(veio("2026-12-13", "2026-12-20")), hoje).chegouEm, "20/12");
+  assert.strictEqual(momentoDoPedido(com(veio("2026-11-16", "2026-11-29")), hoje).diasSemPedir, 38);
+  assert.deepStrictEqual(momentoDoPedido(com(veio("2026-12-06", "2026-12-12")), hoje), { pedidoEm: null, chegouEm: null, diasSemPedir: null });
+  assert.ok(momentoDoPedido(com({ status: "confirmado", ordered_at: "2026-12-23T12:00:00Z" }, veio("2026-11-16", "2026-11-29")), hoje).pedidoEm === "23/12");
+  assert.ok(conversaSemCartao(pediu).mensagem.endsWith("Eles entraram no pedido de 23/09?"));
+  assert.ok(conversaSemCartao(pediu, { gestao: gestaoZerada }).mensagem.endsWith("Eles vêm no pedido de 23/09 ou falta acertar a contagem?"));
+});
+
+test("conversaSemCartao: acordo do dono manda na cobrança", () => {
+  const c = conversaSemCartao(baseUnit, { acordo: { signal_key: "*", reason: "x" } });
+  assert.strictEqual(c.mensagem, "");
+  assert.deepStrictEqual(c.passos, []);
+  assert.ok(c.texto.includes("Sem venda")); // o que está acontecendo continua visível
+  const mudo = { ...saudavel, bot: { days_since_last_conversation: 90, people_7d: 0 }, health: { flags: [], signals: {} } };
+  assert.ok(conversaSemCartao(mudo).mensagem.includes("Quer voltar a usar?")); // 90 dias: deixou de usar
+  assert.ok(conversaSemCartao(mudo).passos[0].includes("deixou de usar"));
+  assert.ok(conversaSemCartao({ ...mudo, bot: { days_since_last_conversation: 9 } }).mensagem.includes("ainda está conectado"));
+  assert.ok(!conversaSemCartao(mudo, { acordo: { signal_key: "bot_silent", reason: "x" } }).mensagem.includes("robô"));
 });
 
 console.log(`${passed} testes passaram.`);

@@ -12,6 +12,7 @@ import MensalidadeFaixa from "../MensalidadeFaixa";
 import OpenOrderStrip from "../OpenOrderStrip";
 import PriorityAction from "../PriorityAction";
 import { InicioErroLinha } from "./InicioErro";
+import ClientesEsperando from "./ClientesEsperando";
 
 function AReceberFaixa({ aReceber }) {
   if (aReceber?.status !== "ok" || !(aReceber.n > 0)) return null;
@@ -23,12 +24,13 @@ function AReceberFaixa({ aReceber }) {
       titulo={n === 1 ? "1 venda a receber" : `${n} vendas a receber`}
       detalhe={`${formatBRLInteger(total)} no total. Toque em Recebi quando o dinheiro entrar.`}
       acao="Ver"
-      to="/Vendas"
+      to="/Vendas?filtro=receber"
     />
   );
 }
 
 export default function InicioAgora({
+  evoId, avisoEstoque, estoqueCarregando = false, esperandoConhecido = true, temEspera = false,
   subscription, purchaseOrders, aReceber, agora, marketingPayment, botActive, botConfigured, botSilentDays,
   hasRecentSales, onOpenPaymentSheet, onTentarDeNovo,
 }) {
@@ -39,14 +41,17 @@ export default function InicioAgora({
         <MensalidadeFaixa subscription={subscription} />
         <OpenOrderStrip purchaseOrders={purchaseOrders} />
         <AReceberFaixa aReceber={aReceber} />
-        {agora?.carregando && <div className="p-4"><Skeleton className="h-10 rounded-xl" /></div>}
+        {/* Um aviso de venda por vez: cliente esperando > mais vendidos zerados > tempo sem pedido (Nelson, 24/12/2026) */}
+        <ClientesEsperando evoId={evoId} />
+        {(agora?.carregando || estoqueCarregando) && <div className="p-4"><Skeleton className="h-10 rounded-xl" /></div>}
         {agora?.erro && (
           <div className="p-3">
             <InicioErroLinha texto="Não consegui conferir todos os avisos agora." onTentarDeNovo={onTentarDeNovo} />
           </div>
         )}
-        {agora?.mostrarPrioridade && (
+        {agora?.mostrarPrioridade && !estoqueCarregando && (
           <PriorityAction
+            avisoEstoque={avisoEstoque}
             marketingPayment={marketingPayment}
             botActive={botActive}
             botConfigured={botConfigured}
@@ -54,7 +59,7 @@ export default function InicioAgora({
             hasRecentSales={hasRecentSales}
             subscription={subscription}
             onOpenPaymentSheet={onOpenPaymentSheet}
-            semTudoEmDia={!agora.permitirTudoEmDia}
+            semTudoEmDia={!agora.permitirTudoEmDia || temEspera || !esperandoConhecido}
           />
         )}
       </div>

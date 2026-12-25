@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import PageHeader from "@/components/shared/PageHeader";
@@ -19,17 +19,18 @@ export default function Tutoriais() {
   const role = user?.role;
   const equipe = ehEquipe(role);
   const [searchParams, setSearchParams] = useSearchParams();
+  const topoRef = useRef(null);
   const guia = acharGuia(searchParams.get("abrir"), role);
 
   useEffect(() => {
-    if (guia) window.scrollTo({ top: 0 });
+    if (guia) topoRef.current?.scrollIntoView({ block: "start" }); // a tela da equipe rola por dentro: window.scrollTo não mexe
   }, [guia]);
 
   const abrirGuia = (slug) => setSearchParams({ abrir: slug });
 
   if (guia) {
     return (
-      <div className={`${PAGINA} pb-24 md:pb-6`}>
+      <div ref={topoRef} className={`${PAGINA} scroll-mt-20 pb-24 md:pb-6`}>
         <GuiaDetalhe key={guia.slug} guia={guia} role={role} equipe={equipe} voltarLabel="Ajuda"
           onVoltar={() => setSearchParams({})} onAbrir={abrirGuia} />
       </div>

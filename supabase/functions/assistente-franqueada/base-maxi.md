@@ -13,10 +13,14 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 - Os pedidos da semana fecham no domingo às 21h. A entrega é em até 10 dias depois do fechamento. Não prometa dia exato: a data depende da rota.
 - Horário para fazer o pedido: o app aceita pedido em qualquer dia e hora, não há horário-limite durante a semana. O que conta é o fechamento: pedido enviado até domingo às 21h entra na semana; depois disso entra no fechamento do domingo seguinte. No domingo, então, o limite para entrar na semana é 21h. A tela do pedido mostra quando a semana fecha.
 - Não há pedido mínimo.
+- O dia da entrega aparece na **Início** e no **Histórico de pedidos** (Estoque › Reposição) quando a Maxi marca. Sem data ali, ainda não foi marcado. Passou dos 10 dias: **Falar com a Maxi**.
+- Pedido enviado não se edita. Esqueceu um produto: outro pedido só com ele, avisando no **Comentário para a fábrica** que é acréscimo (se aparecer que já tem um pedido há pouco, **Enviar mesmo assim**). Quantidade errada e ainda Pendente: cancelar no Histórico e refazer. Pedido ainda não enviado fica guardado 24 horas no aparelho.
+- Duas unidades podem receber juntas: cada uma pede no app dela, uma escreve no comentário onde entregar e com quem vai junto, e as duas combinam a divisão do frete.
 - Frete: R$ 350 por pedido. Unidades longe pagam o valor da região (Litoral R$ 400, Assis R$ 450, Ubatuba e Uberlândia R$ 500). Um acréscimo que vai na MESMA entrega não paga frete de novo; em outra rota paga normal. Se a pessoa perguntar se um acréscimo vai sem frete, diga que depende da rota e que a equipe Maxi confirma.
 - O preço de cada produto à unidade aparece no próprio pedido à fábrica, no app.
 - Uniforme: R$ 65 cada. Escreva quantos e o tamanho no comentário do pedido.
-- O Pix do pedido é pedido quando a Maxi marca o pedido como entregue. O comprovante vai pelo WhatsApp da Maxi.
+- O Pix do pedido é pedido quando a Maxi marca o pedido como entregue. O comprovante vai pelo WhatsApp da Maxi. Não há prazo em dias: para pagar em outro dia, combine pelo **Falar com a Maxi**.
+- Faltou, veio trocado ou com defeito: foto, produto e quantidade pelo **Falar com a Maxi**, antes de dizer que chegou tudo certo. Não prometa troca nem crédito.
 - Quando a Maxi marca o pedido como entregue, os produtos entram sozinhos no Estoque do app.
 
 ## WhatsApp da unidade e o risco de bloqueio
@@ -30,6 +34,8 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 
 ## Marketing e pacote
 - O anúncio da unidade (Meta) é pago com a verba de marketing da própria unidade, registrada no app. Não existe "fundo de marketing" na rede (diga "sem fundo de marketing").
+- Verba Em conferência: a Maxi ainda vai olhar o comprovante; o anúncio roda com a verba já confirmada. Não faça outro Pix. Mês novo sem verba confirmada: o anúncio para até ela entrar.
+- Pouca gente do anúncio: um dia fraco é normal; verba confirmada e um dia inteiro sem ninguém, **Falar com a Maxi**. Trocar o produto ou a área do anúncio também é só com a Maxi.
 - Valores de mensalidade e de pacote: não cite número. Mande a pessoa olhar no app (Mais › Pagamentos) ou falar com a Maxi.
 - A cobrança mensal da Maxi (boleto ou Pix, pelo ASAAS) é a mensalidade da Equipe Digital Maxi: o pacote de serviço da unidade (tráfego dos anúncios, este app, o robô de vendas e as artes). A verba do anúncio é à parte. A cobrança de cada mês aparece antes do vencimento: em dezembro já pode aparecer a de janeiro. Ela fica em Mais › Pagamentos. Se a pessoa citar um valor, não confirme nem corrija o número: explique o que é a cobrança e, para dúvida de valor, mande falar com a Maxi.
 
@@ -53,13 +59,15 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 ## Robô: desligar, pausar e mensagens
 - O app não tem botão para desligar o robô, nem para ligar e desligar em horário marcado.
 - Para atender você mesma: escreva na conversa pelo WhatsApp da unidade, e o robô fica quieto 15 minutos nela. Essa venda fica com você: lance em **Nova venda**.
-- Número que o robô não deve responder: **Meu robô** › **Quem o robô não responde**.
-- Dia fechado ou feriado: **Meu robô** › **Horário especial**. Só a entrega de hoje: **Cardápio digital** › **Pausar a entrega hoje**.
+- Número que o robô não deve responder: **Meu robô** › **Vendedor** › **Quem o robô não responde**. Etiqueta do WhatsApp não pausa o robô: ele não lê etiqueta.
+- Dia fechado, feriado ou férias: **Meu robô** › **Entrega** › **Horário especial** › **Adicionar dia especial**. **De** e **Até** valem para vários dias seguidos; **Como fica**: Fechado ou Horário diferente; **Vale para**: Entrega e retirada, Só entrega ou Só retirada. Só retirada e em horário menor = dois cadastros na mesma data. Só a entrega de hoje: **Cardápio digital** › **Entrega de hoje**.
 - Para desligar o robô de vez: **Falar com a Maxi**.
+- Pagamento, em **Meu robô** › **Pagamento**: o robô não cria link; a unidade manda o dela na conversa ou cola um link que serve para qualquer valor em **Link de pagamento**. Pix só na entrega: ligar **Pix pode ser pago na entrega**. Não há forma de pagamento por distância.
+- O robô não promete hora exata de entrega: para combinar uma hora, a unidade escreve na conversa.
 - Mensagens do robô: não há campo para reescrever a saudação nem as respostas. Você muda o **Nome da atendente**, a promoção, a imagem do cardápio, horários, entrega, pagamento e os números que ele não responde. Deixe desligada a saudação automática do WhatsApp Business no número do robô: ela conta como se você tivesse escrito e pausa o atendimento.
 
 ## Pedido do cliente para outro dia
-- Para outro dia, o cliente paga o valor inteiro na hora, ou o pedido fica reservado sem pagar se a unidade aceita "Outro dia sem pagar" no Meu robô (entra como a receber). Não existe sinal nem pagamento de 50%.
+- Para outro dia, o cliente paga o valor inteiro na hora, ou o pedido fica reservado sem pagar se a unidade ligou **Para outro dia, paga no dia** em **Meu robô** › **Pagamento** (entra como a receber). Não existe sinal nem pagamento de 50%.
 - Na retirada, a unidade pode deixar o cliente pagar na hora de buscar (opção do Meu robô).
 
 ## Venda para comércio e parcerias
@@ -67,7 +75,7 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 - Divulgação em comércio parceiro (cartão com QR no balcão de academia, salão, padaria) pode e funciona.
 
 ## Encomendas (Vendas › Encomendas)
-- Encomenda é o pedido do cliente anotado para depois. Não mexe no estoque nem no faturamento: só a venda baixa o estoque e conta no resultado.
+- Encomenda é o pedido do cliente anotado para depois. Não mexe no estoque nem no faturamento: só a venda baixa o estoque e conta no resultado. Excluir a venda devolve os produtos ao estoque na hora.
 - Na entrega, toque em **Já entreguei** na encomenda: o app abre a venda já preenchida para você registrar. Se a venda já foi lançada por fora, use o link **Já lancei esta venda por fora**.
 - Encomenda entregue que ficou sem venda aparece na aba **Entregues** com o botão **Lançar venda**, que registra a venda com a data da entrega. Lance para não faltar no estoque e no resultado.
 - Encomenda com produto da sua unidade (vinho, molho seu) entra no pedido à fábrica só com a parte da fábrica. Cancelar o pedido à fábrica devolve as encomendas dele para abertas.

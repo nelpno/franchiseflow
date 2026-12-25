@@ -16,6 +16,7 @@ import InicioErro, { InicioErroLinha } from "./InicioErro";
 // `rankingDiaOk` = a posição do dia veio desta carga, do dia de hoje e sem erro. O que não se
 // sabe não aparece — nunca "sem venda hoje" por causa de uma falha.
 export function InicioRanking({ ranking, rankingDiaOk, rankingDiaFalhou = false, rankingMes, nomeMes, onTentarDeNovo }) {
+  const navigate = useNavigate();
   if (rankingMes?.status === "erro") {
     return <InicioErro rotulo="Ranking" texto="Não consegui carregar o ranking do mês." onTentarDeNovo={onTentarDeNovo} />;
   }
@@ -42,7 +43,12 @@ export function InicioRanking({ ranking, rankingDiaOk, rankingDiaFalhou = false,
     : null;
 
   return (
-    <section className={`${CARTAO} flex flex-wrap items-center gap-3`} aria-label="Ranking">
+    // Tocar abre o Resultado, como o cartão do mês: a posição sai das vendas do mês (55 toques sem resposta em 14 dias, dez/2026).
+    <section
+      className={`${CARTAO} flex cursor-pointer flex-wrap items-center gap-3 transition-colors md:hover:border-ink-4`}
+      aria-label="Ranking"
+      onClick={(e) => { if (!e.target.closest("button, a")) navigate("/Gestao?tab=resultado"); }}
+    >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-gold-soft text-brand-gold-ink">
         <MaterialIcon icon="military_tech" size={24} filled aria-hidden="true" />
       </span>

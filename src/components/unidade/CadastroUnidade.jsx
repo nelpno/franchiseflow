@@ -160,7 +160,7 @@ function Dados({ franchise, config, editar, unit, evo, stateFicha, onSalvo, onFe
       <Bloco>
         <Linha rotulo="Responsável" valor={o.owner_name} />
         <Linha rotulo="WhatsApp do responsável" valor={o.personal_phone_for_summary && formatPhone(o.personal_phone_for_summary)} copiar />
-        <Linha rotulo="WhatsApp que atende os clientes" valor={franchise.whatsapp_publico && formatPhone(franchise.whatsapp_publico)} copiar vazio="O robô ainda não foi ligado" />
+        <Linha rotulo="WhatsApp que atende os clientes" valor={franchise.whatsapp_publico && formatPhone(franchise.whatsapp_publico)} copiar vazio={unit?.bot?.days_since_last_conversation != null ? "Sem número ligado ao robô hoje" : "O robô ainda não foi ligado"} />
       </Bloco>
       <Bloco titulo="Nota fiscal e cobrança">
         <Linha rotulo={o.cpf_cnpj.length === 14 ? "CNPJ" : "CPF"} valor={o.cpf_cnpj && formatarCpfCnpj(o.cpf_cnpj)} copiar />
@@ -245,7 +245,7 @@ function Acessos({ pessoas, convite, carregando, admin, onConvidar, onLigar, onT
       {!pessoas && convite?.email && <p className="break-words text-sm font-semibold text-ink">{convite.email}</p>}
       {pessoas?.length === 0 && !status && <p className="text-sm font-medium text-warn-ink">Ninguém entra nesta unidade ainda. Mande o convite.</p>}
       {status && <p className={`text-sm ${TOM_CONVITE[status.tom]}`}>{status.texto}</p>}
-      {!pessoas && !convite?.email && !carregando && <p className="text-sm text-ink-2">Nenhum convite registrado.</p>}
+      {!pessoas && !convite?.email && !carregando && <p className="text-sm text-ink-2">Sem convite pelo app. Quem já tem conta aparece só para o administrador.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onConvidar} className={BTN_SECUNDARIO}>
           <MaterialIcon icon="mail" size={18} aria-hidden="true" />

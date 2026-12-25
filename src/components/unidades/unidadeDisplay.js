@@ -10,6 +10,8 @@ import {
   infoMesSeguinte,
   FILTROS_REV_90D,
   ehNova,
+  JANELA_VENDA_DIAS,
+  semVendaNaJanela,
   IDADE_NOVA_DIAS,
 } from "@/lib/networkOverview";
 
@@ -82,8 +84,32 @@ export function semVendaLabel(row) {
     }
     return { texto: d == null ? "ainda sem venda" : `${d} ${d === 1 ? "dia" : "dias"}`, destaque: false };
   }
+  if (semVendaNaJanela(row)) return { texto: `mais de ${JANELA_VENDA_DIAS} dias`, destaque: true };
   if (d == null) return { texto: "nunca vendeu", destaque: true };
   return { texto: `${d} ${d === 1 ? "dia" : "dias"}`, destaque: d >= DIAS_SEM_VENDA };
+}
+
+// No cartão do celular não há colunas: com a lista ordenada por um número que não aparece no cartão, é ele que
+// entra no lugar do faturamento (a coluna visível tem de ser a que ordena). null = fica o faturamento.
+export function numeroDaOrdem(row, ordem) {
+  if (ordem === "sem_venda") {
+    const v = semVendaLabel(row);
+    const valor = v.texto === "0 dias" ? "hoje" : /dias?$/.test(v.texto) ? `há ${v.texto}` : v.texto;
+    return { rotulo: "Última venda", valor, tom: v.destaque ? "text-err" : "text-ink" };
+  }
+  if (ordem === "robo") {
+    const r = roboLabel(row);
+    return { rotulo: "Robô", valor: r.texto, tom: r.destaque ? "text-err" : "text-ink" };
+  }
+  if (ordem === "ultimo_pedido") {
+    const p = pedidoLabel(row);
+    return { rotulo: "Pedido", valor: p.extra ? `${p.texto} · ${p.extra}` : p.texto, tom: "text-ink" };
+  }
+  if (ordem === "verba") {
+    const v = verbaInfo(row);
+    return { rotulo: "Verba", valor: v.texto, tom: v.status === "nao_pagou" ? "text-err" : "text-ink" };
+  }
+  return null;
 }
 
 export function roboLabel(row) {

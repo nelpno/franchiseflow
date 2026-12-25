@@ -2,6 +2,8 @@
 // VENDAS (montarEvolucao em src/lib/inicioMes.js), nunca por daily_summaries.
 // 29/09: aba "7 dias" (montarUltimosDias) — as barras dia a dia da Início antiga (pedido de Santos).
 import React, { useState } from "react";
+import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBRLCompact, formatBRLInteger } from "@/lib/formatters";
 import { CARTAO, H3_CARTAO, CHIP, CHIP_ATIVO, CHIP_INATIVO } from "@/components/shared/adminUi";
@@ -16,30 +18,50 @@ function lerVista() {
   }
 }
 
-function Barras({ itens }) {
+// Tocar na barra escreve o valor inteiro e quantas vendas (20 toques sem resposta em 14 dias, dez/2026):
+// o "title" que existia só aparece com o mouse parado em cima.
+function Barras({ itens, frase }) {
+  const [tocada, setTocada] = useState(null);
+  const escolhida = itens.find((m) => m.chave === tocada);
   const maior = Math.max(...itens.map((m) => m.valor), 1);
   return (
+    <>
     <div className="mt-4 grid gap-2" style={{ gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))` }}>
       {itens.map((m) => {
         const altura = Math.max(4, Math.round((m.valor / maior) * 88));
         return (
-          <div key={m.chave} className="flex min-w-0 flex-col items-center gap-1" title={formatBRLInteger(m.valor)}>
-            <div className="flex h-[112px] w-full flex-col items-center justify-end gap-1">
+          <button
+            type="button"
+            key={m.chave}
+            aria-pressed={tocada === m.chave}
+            aria-label={frase(m)}
+            onClick={() => setTocada((atual) => (atual === m.chave ? null : m.chave))}
+            className={`flex min-w-0 flex-col items-center gap-1 rounded-lg pb-1 transition-colors active:bg-surface md:hover:bg-surface ${tocada === m.chave ? "bg-surface-2" : ""}`}
+          >
+            <span className="flex h-[112px] w-full flex-col items-center justify-end gap-1">
               <span className={`text-xs tabular-nums ${m.atual ? "font-bold text-brand" : "text-ink-3"}`}>
                 {m.valor > 0 ? formatBRLCompact(m.valor).replace("R$ ", "") : "—"}
               </span>
-              <div
-                className={`w-full max-w-[44px] rounded-t-lg ${m.atual ? "bg-brand" : "bg-brand/15"}`}
+              <span
+                className={`block w-full max-w-[44px] rounded-t-lg ${m.atual ? "bg-brand" : "bg-brand/15"}`}
                 style={{ height: altura }}
               />
-            </div>
+            </span>
             <span className={`text-sm capitalize ${m.atual ? "font-bold text-ink" : "text-ink-2"}`}>{m.rotulo}</span>
-          </div>
+          </button>
         );
       })}
     </div>
+    {escolhida && <p role="status" className="mt-2 text-sm font-semibold text-ink">{frase(escolhida)}</p>}
+    </>
   );
 }
+
+const quantas = (n) => `${n} ${n === 1 ? "venda" : "vendas"}`;
+const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const fraseMes = (m) =>
+  `${maiuscula(format(parseISO(`${m.chave.slice(0, 7)}-01`), "MMMM", { locale: ptBR }))}${m.atual ? " até hoje" : ""}: ${formatBRLInteger(m.valor)} em ${quantas(m.vendas)}`;
+const fraseDia = (d) => `${d.atual ? "Hoje" : `Dia ${d.chave.slice(8, 10)}/${d.chave.slice(5, 7)}`}: ${formatBRLInteger(d.valor)} em ${quantas(d.vendas)}`;
 
 export default function InicioEvolucao({ meses, dias, status, mediana, nomeMes, onTentarDeNovo }) {
   const [vista, setVista] = useState(lerVista);
@@ -88,7 +110,7 @@ export default function InicioEvolucao({ meses, dias, status, mediana, nomeMes, 
       {emDias ? (
         <>
           {temDias ? (
-            <Barras itens={dias} />
+            <Barras key="dias" itens={dias} frase={fraseDia} />
           ) : (
             <p className="mt-4 text-sm text-ink-2">Nenhuma venda nos últimos 7 dias.</p>
           )}
@@ -101,7 +123,7 @@ export default function InicioEvolucao({ meses, dias, status, mediana, nomeMes, 
       ) : (
         <>
           {temMeses ? (
-            <Barras itens={meses} />
+            <Barras key="meses" itens={meses} frase={fraseMes} />
           ) : (
             <p className="mt-4 text-sm text-ink-2">Ainda sem vendas nos últimos meses.</p>
           )}

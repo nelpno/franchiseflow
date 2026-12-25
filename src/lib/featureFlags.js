@@ -13,6 +13,7 @@
 //                  Só liga depois da prova do robô com a linha "Promoção:" do #PED- (ESPEC 5.1 A4).
 //   credito_cliente — crédito do cliente (troco que fica, pagou a mais): selo + "Dar crédito" em Meus clientes e "Usar" na
 //                     venda (23/11/2026, ligada na rede). Desligar esconde as telas; o saldo e a trava do banco continuam.
+//   cs_leitura_ia — no Mural e na Ficha, o que falar e a mensagem pronta escritos pela IA com os números do dia (25/12/2026). Desligada = texto fixo.
 
 export const FEATURE_KEYS = Object.freeze({
   CREDITO_CLIENTE: "credito_cliente",
@@ -20,6 +21,7 @@ export const FEATURE_KEYS = Object.freeze({
   CHAMAR_UBER: "chamar_uber",
   CARDAPIO_DIGITAL: "cardapio_digital",
   CARDAPIO_KIT: "cardapio_kit",
+  CS_LEITURA_IA: "cs_leitura_ia",
 });
 
 export function isFeatureOn(flags, key) {

@@ -5,7 +5,7 @@
 // Mesma régua de "sem verba do mês" e o mesmo mês (banco, nunca o relógio do aparelho) da
 // home/Unidades — reusar em vez de reimplementar evita a régua nova divergir da que já existe
 // (princípio 3 do plano; achado "duplicidades" 26/09 sobre o mês nomeado divergindo entre telas).
-import { semVerba, semVenda, semVendaDias, caiu, deltaVendas, novaNaTrilha, mesesVerba } from "../../../lib/networkOverview.js";
+import { JANELA_VENDA_DIAS, semVerba, semVenda, semVendaDias, semVendaNaJanela, caiu, deltaVendas, novaNaTrilha, mesesVerba } from "../../../lib/networkOverview.js";
 import { nomeMes, diasDesde, haDias, formatPct } from "../../../lib/adminFormat.js";
 import { montarMensagemFranqueado } from "../../../lib/mensagemFranqueado.js";
 
@@ -31,6 +31,7 @@ export function obsNaoPagou(row) {
   if (!row) return "";
   // Nova na trilha só cai aqui com mais de 30 dias parada: aí é problema de verdade.
   if (semVenda(row)) {
+    if (semVendaNaJanela(row)) return `também sem venda há mais de ${JANELA_VENDA_DIAS} dias`;
     const d = semVendaDias(row);
     return d === null ? "também nunca vendeu" : `também sem venda ${haDias(d)}`;
   }

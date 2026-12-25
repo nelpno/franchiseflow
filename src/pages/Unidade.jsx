@@ -12,11 +12,10 @@ import ErrorState from "@/components/shared/ErrorState";
 import { CARTAO, LINK_VOLTAR, PAGINA } from "@/components/shared/adminUi";
 import { getUnitDetail } from "@/entities/all";
 import { cartoesEmFoco, raiaDoCartao } from "@/lib/csMural";
-import { diagnosticar, montarMensagemUnidade, roteiroPara } from "@/lib/fichaUnidade";
-import { pontosDaGestao } from "@/lib/gestaoUnidade";
-import { mensagemPelosPontos } from "@/lib/mensagemFranqueado";
-import { linhaDaFicha, nomeCurto, rotuloMesVerba, voltarDaFicha } from "@/lib/networkOverview";
-import { invalidarCs, useCsMural, useGestaoUnidade } from "@/hooks/useCsMural";
+import { conversaSemCartao, pedidoAberto } from "@/lib/fichaUnidade";
+import { nomeCurto, voltarDaFicha } from "@/lib/networkOverview";
+import { invalidarCs, useAcordoDaUnidade, useCsMural, useGestaoUnidade } from "@/hooks/useCsMural";
+import { useLeituraUnidade } from "@/hooks/useLeituraUnidade";
 import UnidadeHeader from "@/components/unidade/UnidadeHeader";
 import FaixaNumeros from "@/components/unidade/FaixaNumeros";
 import { numerosDaFicha } from "@/components/unidade/numerosDaUnidade";
@@ -51,11 +50,15 @@ export default function Unidade() {
   });
   const mural = useCsMural();
   const gestao = useGestaoUnidade(temAcesso ? evo : null);
+  const { data: acordo } = useAcordoDaUnidade(temAcesso ? evo : null);
   // Sem o Mural (erro ou carregando) a Ficha abre igual, com o diagnóstico dos números.
   const card = useMemo(
     () => (cartoesEmFoco(mural.data?.cards, { unidade: evo }) || []).find((c) => raiaDoCartao(c) !== "resolvidos") || null,
     [mural.data, evo],
   );
+
+  // espera o Mural para não ler duas vezes: uma sem o cartão e outra com ele
+  const leitura = useLeituraUnidade({ evo, card, ativa: temAcesso && !mural.isLoading });
 
   const linkVoltar = <Link to={voltar.to} className={LINK_VOLTAR}>{voltar.texto}</Link>;
 
@@ -80,15 +83,8 @@ export default function Unidade() {
   const noCadastro = podeVerFinanceiro && searchParams.get("aba") === "cadastro";
   // de onde a pessoa veio não se perde ao trocar de aba nem ao abrir outra tela da unidade e voltar
   const stateFicha = { from: location.pathname + location.search, label: `a ficha de ${nome}`, volta: location.state };
-  const diagnostico = diagnosticar(unit);
   // Sem alerta na régua, o assunto sai dos mesmos números da Gestão ao lado: a tela não diz "está indo bem" com campeão zerado.
-  const pontos = diagnostico.motivo ? [] : pontosDaGestao(gestao.data, { sinais: unit.health?.signals, max: 3 });
-  const aFalar = pontos.filter((p) => !p.bom);
-  const semCartao = {
-    texto: aFalar.length ? "Sem alerta hoje. O que os números mostram:" : [diagnostico.frase, diagnostico.detalhe].filter(Boolean).join(" "),
-    passos: aFalar.length ? aFalar.map((p) => `${p.titulo}.`) : roteiroPara(diagnostico.motivo, { mes: rotuloMesVerba(linhaDaFicha(unit)) }),
-    mensagem: mensagemPelosPontos(pontos, { nome: unit.owner_name }) || montarMensagemUnidade(unit),
-  };
+  const semCartao = conversaSemCartao(unit, { gestao: gestao.data, acordo });
   const atualizar = () => {
     setSalvamentos((n) => n + 1);
     queryClient.invalidateQueries({ queryKey: chave });
@@ -118,7 +114,7 @@ export default function Unidade() {
         <div className="space-y-4 clg:order-2">
           {card && <DecisoesDoNelson cards={[card, ...(card.extras || [])]} />}
           <div className={`${CARTAO} space-y-4`}>
-            <SituacaoCartao card={card} semPrincipal={user?.role === "admin" && card?.lane === "com_nelson" && !!card.escalated_at} />
+            <SituacaoCartao card={card} acordo={acordo} semPrincipal={user?.role === "admin" && card?.lane === "com_nelson" && !!card.escalated_at} />
             {mural.isLoading ? (
               <Skeleton className="h-64 rounded-xl motion-reduce:animate-none" />
             ) : (
@@ -127,6 +123,7 @@ export default function Unidade() {
                 card={card}
                 unidade={{ evo, nome, dono: unit.owner_name, telefone: unit.phone }}
                 semCartao={semCartao}
+                {...leitura}
                 origem="ficha"
                 onSalvo={atualizar}
               />
@@ -134,7 +131,7 @@ export default function Unidade() {
           </div>
           <HistoricoConversas evo={evo} visiveis={5} className={CARTAO} assinaturas={unit.cs?.recent_events} />
         </div>
-        <div className="clg:order-1"><GestaoUnidade evo={evo} nome={nome} sinais={unit.health?.signals} /></div>
+        <div className="clg:order-1"><GestaoUnidade evo={evo} nome={nome} sinais={unit.health?.signals} pedidoAberto={pedidoAberto(unit)} /></div>
       </div>
       </>
       )}

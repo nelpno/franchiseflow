@@ -22,6 +22,16 @@ export function proximoCorte(agora = new Date()) {
   return new Date(instante);
 }
 
+// Pedido ainda não entregue e sem previsão da fábrica: a promessa de sempre, sem data (no pico a rota muda).
+// Passou o prazo máximo (fechamento + 10 dias), a frase some: repetir a promessa vencida seria mentira.
+export const PRAZO_MAXIMO_DIAS = 10;
+export function textoPrazoDoPedido(pedidoEm, agora = new Date()) {
+  const feito = new Date(pedidoEm);
+  if (!pedidoEm || Number.isNaN(feito.getTime())) return "";
+  if (agora.getTime() > proximoCorte(feito).getTime() + PRAZO_MAXIMO_DIAS * DIA_MS) return "";
+  return "Chega em até 10 dias depois do fechamento de domingo";
+}
+
 // "fecha hoje às 21h" | "fecha amanhã (domingo) às 21h" | "fecha domingo às 21h, daqui a 4 dias"
 export function textoCorte(agora = new Date()) {
   const corte = proximoCorte(agora);

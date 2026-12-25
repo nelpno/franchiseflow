@@ -87,7 +87,7 @@ export default function AdminHoje() {
         </div>
       </header>
 
-      {/* Celular: resolver, números, unidades. Computador: números em cima e as duas listas lado a lado. */}
+      {/* Celular: resolver, números, decisões, unidades. Computador: números em cima e as duas listas lado a lado. */}
       <div className={`grid grid-cols-1 items-start gap-5 ${isAdmin ? "cmd:grid-cols-2 cmd:grid-rows-[auto_auto_1fr]" : ""}`}>
         {isAdmin && (
           <div className="min-w-0 cmd:order-2">
@@ -108,6 +108,11 @@ export default function AdminHoje() {
             <ResumoRedeCards carregando={isLoading} resumo={resumo} funil={funil} mes={mesesVerba(overview)?.mes} fatDia={fatDia} />
           )}
         </div>
+        {/* Só admin e só quando há: o que o CS mandou para o dono decidir. No celular vem antes da lista de unidades:
+            no fim da tela, um pedido do Celso ficou 43 dias sem resposta (24/12/2026). */}
+        <div className="min-w-0 empty:hidden cmd:order-4">
+          <DecisoesDoNelson />
+        </div>
         {!loadError && (
           <div className="min-w-0 cmd:order-3 cmd:row-span-2">
             {isLoading ? (
@@ -120,10 +125,6 @@ export default function AdminHoje() {
             )}
           </div>
         )}
-        {/* Só admin e só quando há: o que o CS mandou para o dono decidir. */}
-        <div className="min-w-0 empty:hidden cmd:order-4">
-          <DecisoesDoNelson />
-        </div>
       </div>
     </div>
   );

@@ -47,6 +47,35 @@ function dataDaVenda(s) {
   return s.sale_date || s.created_at?.substring(0, 10) || "";
 }
 
+/** Só dígitos, sem o 55 do Brasil (o cadastro guarda dos dois jeitos). */
+const soTelefone = (t) => String(t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+
+/**
+ * O que foi digitado parece um valor? "87,50", "R$ 87,5", "1.234,00" → como o valor aparece na tela ("87,50");
+ * "87" → "87," (qualquer venda de 87 reais e uns centavos). Outra coisa → null.
+ */
+export function valorDigitado(termo) {
+  const t = String(termo || "").replace(/r\$/i, "").trim();
+  if (!/^\d{1,3}(\.\d{3})+(,\d{0,2})?$|^\d{1,6}([.,]\d{0,2})?$/.test(t)) return null;
+  const limpo = /^\d{1,3}(\.\d{3})+/.test(t) ? t.replace(/\./g, "") : t.replace(".", ",");
+  return limpo.includes(",") ? limpo : `${limpo},`;
+}
+
+/** A venda casa com a busca? Nome, telefone (do cadastro ou o gravado na venda), valor ou número da venda. */
+export function casaVenda(sale, termo, contato = null) {
+  const t = String(termo || "").trim();
+  if (!t) return true;
+  if (casaBusca(contato?.nome, t) || casaBusca(sale.customer_name, t)) return true;
+  if (/\p{L}/u.test(t.replace(/r\$/i, ""))) return false;
+  const digitos = soTelefone(t);
+  if (/^#\s*\d+$/.test(t)) return String(sale.sale_number ?? "") === digitos;
+  const soValor = /r\$|,/i.test(t);
+  if (!soValor && digitos.length >= 3 && [contato?.telefone, sale.contact_phone].some((f) => soTelefone(f).includes(digitos))) return true;
+  if (!soValor && digitos && String(sale.sale_number ?? "") === digitos) return true;
+  const v = valorDigitado(t);
+  return !!v && getSaleNetValue(sale).toFixed(2).replace(".", ",").startsWith(v);
+}
+
 /**
  * @param {Array} sales
  * @param {{period:string, monthStart?:string, monthEnd?:string, todayStr:string, weekStart:string,
@@ -57,7 +86,6 @@ export function filtrarVendas(sales, f) {
     period, monthStart, monthEnd, todayStr, weekStart,
     searchTerm = "", confirmationFilter = "all", contactsMap = {},
   } = f;
-  const termDigits = searchTerm.replace(/[^0-9]/g, "");
   return sales
     .filter((s) => {
       const saleDate = dataDaVenda(s);
@@ -65,13 +93,7 @@ export function filtrarVendas(sales, f) {
       if (period === "week" && saleDate < weekStart) return false;
       if (period === "month" && (saleDate < monthStart || saleDate > monthEnd)) return false;
 
-      if (searchTerm) {
-        const contact = s.contact_id ? contactsMap[s.contact_id] : null;
-        // Telefone: compara so digitos, para casar "11 99999-1234", "(11)99999", "999991234"
-        const phoneDigits = (contact?.telefone || "").replace(/[^0-9]/g, "");
-        const phoneHit = termDigits.length >= 3 && phoneDigits.includes(termDigits);
-        if (!casaBusca(contact?.nome, searchTerm) && !casaBusca(s.customer_name, searchTerm) && !phoneHit) return false;
-      }
+      if (searchTerm && !casaVenda(s, searchTerm, s.contact_id ? contactsMap[s.contact_id] : null)) return false;
 
       if (confirmationFilter === "pending" && s.payment_confirmed) return false;
       if (confirmationFilter === "confirmed" && !s.payment_confirmed) return false;

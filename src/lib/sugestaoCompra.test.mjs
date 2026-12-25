@@ -200,6 +200,19 @@ await t("linhas: só produto da fábrica visível; ordem acabou > acabando > mai
   assert.equal(r.unidades, 52);
 });
 
+await t("caixa fechada: a sugestão já sai em caixas inteiras (a Reposição dizia 3 e o pedido abria com 12)", () => {
+  const pq = item({ id: "pq", product_name: "Pão de Queijo Tradicional - 1kg", quantity: 1, min_stock: 0 });
+  const s = sugestaoDeCompra(pq, { ritmoPorDia: 4 / 33, intervaloDias: 21 });
+  assert.equal(s.repor, 12);
+  assert.equal(s.reporTexto, "1 cx");
+  assert.ok(explicarSugestao(s, 21).startsWith("Sugerimos 1 cx (12 un.) porque"));
+  assert.equal(sugestaoDeCompra({ ...pq, quantity: 4 }, { ritmoPorDia: 4 / 33, intervaloDias: 21 }).repor, 0);
+  const avulso = sugestaoDeCompra(item({ quantity: 1 }), { ritmoPorDia: 4 / 33, intervaloDias: 21 });
+  assert.equal(avulso.repor, 3);
+  assert.equal(avulso.reporTexto, "3");
+  assert.equal(resumoDeCompra(linhasDeCompra([pq], { ritmo: { pq: 4 / 33 }, intervaloDias: 21 })).unidades, 12);
+});
+
 await t("carregarDatasDePedidos: 180 dias inteiros paginados (sem teto), só status válidos, rejeita no erro", async () => {
   let pedido;
   const PurchaseOrder = { filter: async (crit, ord, lim, opts) => { pedido = { crit, ord, lim, opts }; return [

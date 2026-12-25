@@ -5,7 +5,7 @@
 import { useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import AvisoLinha from "@/components/shared/AvisoLinha";
-import { BTN_PRIMARIO, BTN_SECUNDARIO } from "@/components/shared/adminUi";
+import { BTN_PRIMARIO } from "@/components/shared/adminUi";
 import { linkWhatsAppMaxi } from "@/lib/contatoMaxi";
 
 const ICONE = {
@@ -17,7 +17,7 @@ const ICONE = {
 const LEITOR = { urgente: "falta, trava o cardápio", atencao: "recomendado, não trava" };
 
 /** Uma pendência em linha: serve ao checklist de ligar e ao quadro "Antes de divulgar". item = {id, titulo, detalhe, acao}. */
-export function LinhaPendencia({ item, tom, nomeUnidade, onPromocao, onBio, marcandoBio, onUsarRobo, salvandoRobo }) {
+export function LinhaPendencia({ item, tom, nomeUnidade, onPromocao, onUsarRobo, salvandoRobo }) {
   const a = item.acao;
   const icone = ICONE[item.id] || (item.id.startsWith("promo-") ? "sell" : "error");
   const titulo = <>{item.titulo}{LEITOR[tom] && <span className="sr-only"> ({LEITOR[tom]})</span>}</>;
@@ -39,15 +39,6 @@ export function LinhaPendencia({ item, tom, nomeUnidade, onPromocao, onBio, marc
   if (a.tipo === "whatsapp") {
     const href = linkWhatsAppMaxi(`Olá! Quero ligar o cardápio digital da ${nomeUnidade || "minha unidade"} e ${a.mensagem || "falta o WhatsApp da unidade no cadastro"}.`);
     return <AvisoLinha {...base} acao={href ? a.rotulo : undefined} href={href || undefined} />;
-  }
-  if (a.tipo === "bio") {
-    return (
-      <AvisoLinha {...base} selo={(
-        <button type="button" className={`${BTN_SECUNDARIO} min-h-11 shrink-0`} onClick={onBio} disabled={marcandoBio}>
-          {marcandoBio ? "Salvando…" : a.rotulo}
-        </button>
-      )} />
-    );
   }
   if (a.tipo === "promocao") return <AvisoLinha {...base} acao={a.rotulo} onClick={() => onPromocao?.(a.indice)} />;
   return <AvisoLinha {...base} acao={a.rotulo} to={a.to} />;

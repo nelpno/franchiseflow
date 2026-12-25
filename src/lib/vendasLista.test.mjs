@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   filtrarVendas, resumoVendas, paginar, gruposVisiveis, agruparPorDia, vendasAReceber,
   formatRecebidoEm, rotuloRecebimento, telefoneDaVenda, dataEmBrasilia, PAGINA_VENDAS,
-  horaEmBrasilia, diaMes, clienteDaVendaAberta,
+  horaEmBrasilia, diaMes, clienteDaVendaAberta, casaVenda, valorDigitado,
 } from "./vendasLista.js";
 import { getSaleNetValue } from "./financialCalcs.js";
 
@@ -129,6 +129,25 @@ test("venda aberta sem cadastro: telefone da própria venda e endereço vazio (n
   assert.match(String(a.telefone), /19911112222/);
   assert.equal(a.endereco, null);
   assert.doesNotThrow(() => clienteDaVendaAberta({ contact_id: "sumiu" }, {}));
+});
+
+test("busca de venda: nome sem acento, telefone do cadastro ou da venda, valor e número", () => {
+  const v = { sale_number: 412, value: 95, discount_amount: 7.5, delivery_fee: 0, customer_name: "João da Silva", contact_phone: "5511912345678" };
+  const sem = { ...v, customer_name: null, sale_number: 7 };
+  assert.equal(casaVenda(v, "joao silva"), true);
+  assert.equal(casaVenda(v, "silva joão"), true);
+  assert.equal(casaVenda(v, "maria"), false);
+  assert.equal(casaVenda(sem, "91234-56"), true); // telefone que só a venda guardou
+  assert.equal(casaVenda(sem, "+55 (11) 91234-5678"), true); // colado do WhatsApp
+  assert.equal(casaVenda(sem, "98888", { nome: "Ana", telefone: "11988887777" }), true);
+  for (const t of ["87,50", "R$ 87,50", "87,5", "87.50", "87"]) assert.equal(casaVenda(sem, t), true, t); // 95 - 7,50
+  for (const t of ["95,00", "R$ 95", "8", "87,51", "8,7"]) assert.equal(casaVenda(sem, t), false, t);
+  assert.equal(casaVenda(v, "#412"), true);
+  assert.equal(casaVenda(v, "412"), true);
+  assert.equal(casaVenda(v, "#41"), false);
+  assert.equal(casaVenda({ ...sem, value: 1241.5 }, "1.234,00"), true);
+  assert.equal(casaVenda(v, "  "), true);
+  assert.equal(valorDigitado("rua 12"), null);
 });
 
 console.log(`\n${passed} testes ok`);

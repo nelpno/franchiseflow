@@ -41,6 +41,8 @@ export default function Vendas() {
   // S12.5: "Vendas hoje" da Início abre a lista em Hoje (o TabLancar aplica).
   const periodoParam = searchParams.get("periodo") === "hoje" ? "today" : null;
   // "Ver compras" do cartão do cliente (Meus Clientes): busca pronta, vem no state (fora da URL).
+  // "Ver" das vendas a receber da Início (?filtro=receber): abre já em "A receber", nos 6 meses.
+  const soAReceber = searchParams.get("filtro") === "receber";
   const buscaParam = typeof location.state?.verCompras === "string" ? location.state.verCompras.slice(0, 60) : null;
   // Encomendas (17/11/2026): aba dentro de Vendas (?aba=encomendas, link do cartão da Início).
   // "Nova venda" (?action=nova-venda, FAB) sempre cai na aba de vendas.
@@ -146,7 +148,7 @@ export default function Vendas() {
         // fetchAll: sem ele o Supabase corta em 1.000 e o cliente antigo some do mapa —
         // a venda dele aparece com o nome do WhatsApp e sem telefone (Guarujá tem 3,3 mil; 06/10/2026).
         Contact.filter({ franchise_id: evoId }, '-created_at', null, {
-          columns: 'id, nome, telefone, status, franchise_id, endereco, bairro',
+          columns: 'id, nome, telefone, status, franchise_id, endereco, bairro, purchase_count, last_purchase_at',
           fetchAll: true,
         }),
       ]);
@@ -341,6 +343,7 @@ export default function Vendas() {
               initialPhone={phoneParam}
               initialPeriod={periodoParam}
               initialSearch={buscaParam}
+              initialAReceber={soAReceber}
             />
           </TabsContent>
           <TabsContent value="encomendas" className="mt-0">

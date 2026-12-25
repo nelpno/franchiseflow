@@ -5,7 +5,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import { safeHref } from "@/lib/safeHref";
 import { getWhatsAppLink } from "@/lib/whatsappUtils";
 import { linkFicha, nomeCurto, sinaisUnidade } from "@/lib/networkOverview";
-import { GRID_COLS, faturamentoInfo, idadeLabel, pedidoLabel, roboLabel, rotuloColunaFaturamento, rotuloColunaFaturamentoCurto, semVendaLabel, verbaInfo } from "./unidadeDisplay";
+import { GRID_COLS, faturamentoInfo, idadeLabel, numeroDaOrdem, pedidoLabel, roboLabel, rotuloColunaFaturamento, rotuloColunaFaturamentoCurto, semVendaLabel, verbaInfo } from "./unidadeDisplay";
 
 const VERBA_TOM = { nao_pagou: "font-semibold text-err", nao_pagou_nova: "text-ink-3", sem_campanha: "text-warn-ink", paga: "text-ok-ink" };
 
@@ -33,7 +33,8 @@ function SinalChip({ sinal }) {
 
 // `filtro` (opcional): em sem_venda/robo_parado a coluna do mês vira "vendia em 90 dias" (é ela que ordena a fila).
 // `podeCadastrar`: admin e gerente abrem a aba Cadastro; o CS não.
-export default function UnidadeRow({ row, filtro, podeCadastrar = false }) {
+// `ordem`: a escolhida em "Ordenar"; no celular o cartão mostra o número que está ordenando.
+export default function UnidadeRow({ row, filtro, ordem = null, podeCadastrar = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const nome = nomeCurto(row.franchise_name);
@@ -43,6 +44,7 @@ export default function UnidadeRow({ row, filtro, podeCadastrar = false }) {
   const robo = roboLabel(row);
   const pedido = pedidoLabel(row);
   const verba = verbaInfo(row);
+  const daOrdem = numeroDaOrdem(row, ordem);
   // Com a lista filtrada, o chip mostra O MOTIVO DO FILTRO, não o 1º sinal da régua: a lista "Sem verba"
   // aparecia cheia de "Sem venda" (29/09).
   const sinais = sinaisUnidade(row);
@@ -79,11 +81,18 @@ export default function UnidadeRow({ row, filtro, podeCadastrar = false }) {
           </div>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-sm">
             <p className="min-w-0 truncate text-ink-3">{quem}</p>
-            <span className="shrink-0 text-right tabular-nums" title={rotuloColunaFaturamento(filtro)}>
-              <span className="mr-1 text-xs text-ink-3">{rotuloColunaFaturamentoCurto(filtro)}</span>
-              <span className="font-semibold text-ink">{fat.valor}</span>
-              {fat.deltaLabel && <span className={`ml-1.5 font-semibold ${fat.tone}`}>{fat.deltaLabel}</span>}
-            </span>
+            {daOrdem ? (
+              <span className="shrink-0 text-right tabular-nums">
+                <span className="mr-1 text-xs text-ink-3">{daOrdem.rotulo}</span>
+                <span className={`font-semibold ${daOrdem.tom}`}>{daOrdem.valor}</span>
+              </span>
+            ) : (
+              <span className="shrink-0 text-right tabular-nums" title={rotuloColunaFaturamento(filtro)}>
+                <span className="mr-1 text-xs text-ink-3">{rotuloColunaFaturamentoCurto(filtro)}</span>
+                <span className="font-semibold text-ink">{fat.valor}</span>
+                {fat.deltaLabel && <span className={`ml-1.5 font-semibold ${fat.tone}`}>{fat.deltaLabel}</span>}
+              </span>
+            )}
           </div>
         </div>
         {whats}

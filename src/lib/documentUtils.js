@@ -57,7 +57,7 @@ export function cpfCnpjError(value) {
   }
   if (!isValidCpfCnpj(digits)) {
     const tipo = digits.length === 11 ? "CPF" : "CNPJ";
-    return `${tipo} inválido: confira os dígitos. Com o documento errado o ASAAS recusa o cadastro e a mensalidade não é criada.`;
+    return `${tipo} inválido: confira os dígitos.`;
   }
   return null;
 }

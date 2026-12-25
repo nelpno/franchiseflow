@@ -11,7 +11,7 @@
 // deste conteúdo estático. Este arquivo é só dado — zero lógica.
 //
 // Cada tarefa: { id, tipo: 'auto'|'dica'|'material', titulo, texto, destinos }.
-// destinos: [{ tipo: 'app'|'drive'|'video'|'pdf'|'acao', href?, acao?, rotulo }].
+// destinos: [{ tipo: 'app'|'whatsapp'|'drive'|'video'|'pdf'|'acao', href?, acao?, rotulo }].
 // Só 'auto' conta para o progresso: quem marca é o dado do sistema, nunca um toque. As 3 confirmações
 // manuais saíram em 24/12/2026: eram tocadas em bloco, dias depois do fato, e seguravam a trilha de quem
 // já vendia. O que elas lembravam virou dica. 'dica' e 'material' são apoio, sem sinal próprio.
@@ -235,10 +235,6 @@ export const JOURNEY_STEPS = [
         id: "maxi_grupo",
         nome: "Colocar no grupo das franquias",
         sub: "depois que o WhatsApp da unidade estiver pronto",
-      },
-      {
-        id: "maxi_validacao",
-        nome: "Validar o robô com um pedido de teste",
       },
     ],
   },

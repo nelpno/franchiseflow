@@ -75,12 +75,12 @@ function Produtos({ titulo, itens }) {
   );
 }
 
-export default function GestaoUnidade({ evo, nome, sinais = null }) {
+export default function GestaoUnidade({ evo, nome, sinais = null, pedidoAberto = null }) {
   const porDia = useFaturamentoDia(evo);
   const [diaAberto, setDiaAberto] = useState(false);
   const { data: rel, isLoading, isError, refetch } = useGestaoUnidade(evo);
   const meses = useMemo(() => mesesDaGestao(rel), [rel]);
-  const pontos = useMemo(() => pontosDaGestao(rel, { sinais }), [rel, sinais]);
+  const pontos = useMemo(() => pontosDaGestao(rel, { sinais, pedidoAberto }), [rel, sinais, pedidoAberto]);
   const posicao = useMemo(() => posicaoFechada(rel), [rel]);
   // O que a Ficha antiga guardava no "Raio-x" fechado: margem e variedade, em uma linha.
   const resumoCompra = [

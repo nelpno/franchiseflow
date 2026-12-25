@@ -21,7 +21,7 @@ function Convite() {
         <div className="min-w-0 space-y-1">
           <h2 className="font-plus-jakarta text-base font-bold text-ink">Conheça o “Quem chamar hoje”</h2>
           <p className="text-sm leading-relaxed text-ink-2">
-            A lista logo abaixo é nova todo dia: quem quase comprou, quem costuma repetir e quem sumiu.
+            Todo dia tem lista nova: quem voltou a falar com você e quem está na hora de comprar de novo.
             A mensagem já vem pronta, é só tocar em Chamar.
           </p>
           <Link to="/Tutoriais?abrir=clientes" className={LINK_ACAO}>

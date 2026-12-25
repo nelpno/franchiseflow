@@ -128,10 +128,10 @@ function TextoPedir({ info }) {
     return (
       <span className="inline-flex flex-col items-end leading-tight">
         <span className="text-ok-ink">{fmtQtd(s.aCaminho)} a caminho</span>
-        <span className="font-semibold text-brand-dark">pedir +{s.repor}</span>
+        <span className="font-semibold text-brand-dark">pedir +{s.reporTexto}</span>
       </span>
     );
-  if (s.repor > 0) return <span className="font-semibold text-brand-dark">Pedir {s.repor}</span>;
+  if (s.repor > 0) return <span className="font-semibold text-brand-dark">Pedir {s.reporTexto}</span>;
   if (s.aCaminho > 0) return <span className="text-ok-ink">{fmtQtd(s.aCaminho)} a caminho</span>;
   return <span className="text-ink-3">—</span>;
 }
@@ -280,7 +280,7 @@ export function ItemEstoqueSheet({
                   {!info.pronta
                     ? "Calculando a sugestão…"
                     : s.repor > 0
-                      ? `Sugestão: pedir ${s.repor}`
+                      ? `Sugestão: pedir ${s.reporTexto}`
                       : "Sugestão: nada a pedir agora"}
                 </p>
                 {info.pronta && <p className="mt-1 text-sm text-ink-2">{explicarSugestao(s, intervaloDias)}</p>}
