@@ -35,6 +35,9 @@ Vale por cima do que está abaixo quando falar de tela: o Kanban, a Pauta em car
 - **Últimas conversas** vêm de `getConversasDaUnidade` (`entities/csConversas.js`), que lê `commitment` e `note`.
 - **Ficha** (`pages/Unidade.jsx`): números em faixa, gestão à esquerda (`GestaoUnidade`: posição na rede no mês fechado, pontos para a conversa, 6 meses lado a lado, produtos que mudaram) e a mesma conversa à direita. Fonte da gestão: `get_cs_relatorio_unidade` (~3 s, só quando a Ficha abre); regras em `lib/gestaoUnidade.js`, com teste.
 - **Só o dono vê** `DecisoesDoNelson` (responder devolve o cartão, `devolver_cs_cartao`) e `ResumoSemanaCS`.
+- **Cartão guardado** (com o Nelson ou estacionado) não entra na conversa nem no registro (`FORA_DA_CONVERSA`, `cartoesVivos`): aparece à parte em `SituacaoCartao.jsx`, com "Falar agora" (tira do estacionamento). `saiSozinho` também o ignora.
+- **`DecisoesDoNelson`** usa o mesmo cache do Mural (`useCsMural`, `invalidarCs`) e aparece na Hoje, no Mural e na Ficha.
+- **Linha da lista** (`resumoDaLinha`): quem respondeu mostra o que respondeu; os outros, o pedido aberto.
 - **Telemetria:** `mural_unidade_aberta`, `pauta_copiar`, `pauta_registrado` (detalhe = resultado). Os `mural_*` antigos do cartão pararam.
 - ⏳ **Prova (duas semanas depois de publicar):** idas e voltas Mural ↔ Ficha caindo de 165 por mês; `pauta_copiar` > 0; registros por dia acima de 3; canal ligação > 5 em 60 dias.
 - **Desfazer:** `git revert` do commit (nada no banco depende da tela, fora o botão de responder das Decisões).

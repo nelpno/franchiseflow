@@ -20,6 +20,7 @@ Uso que decidiu: quase toda pergunta vinha das 4 sugestões, iguais em toda tela
 - **Sugestões por tela e 2 perguntas de continuação**: `src/lib/nonnaSugestoes.js` (puro, `node src/lib/nonnaSugestoes.test.mjs`). Sugestão nova só entra se as ferramentas ou a base respondem. A continuação sai das `ferramentas` que a Edge devolve.
 - **Texto pronto**: a Edge manda em linhas com `> ` e o app mostra num quadro com "Copiar texto". Publicar a função junto com o front (o front antigo mostraria o `>`).
 - **Abrir de outra tela**: `window.dispatchEvent(new CustomEvent("nonna:abrir", { detail: { pergunta } }))`. Com o cartão na tela (`[data-nonna-cartao]`, só na Ajuda) ele responde; senão a gaveta abre e pergunta. `NonnaGaveta semBotao` = só escuta.
+- **Caminho da tela para a equipe**: a equipe tem outro menu, então `executar(..., equipe)` troca o `onde_ver` de cada ferramenta por `ONDE_VER_EQUIPE` (`dados.ts`). Ferramenta nova = linha lá.
 - **Equipe**: `?id=`, `?franchise=` ou `?unidade=` na URL escolhe a unidade, só se for de uma unidade da lista. A Edge marca a pergunta com `[Quem pergunta: equipe Maxi]`.
 - **Base**: fatos novos (robô, alergia, conservação, porção, massa de pastel, mapa, retorno do investimento) tirados do guia/FAQ, da tela e da ficha de produção usada pelo robô vendedor. "Desligar o robô de vez" continua sendo Falar com a Maxi (não há botão nem horário marcado).
 - **Gerar a base numa worktree**: `universidade.md` não vem no git; o gerador agora para se ele faltar (antes saía sem as apostilas, calado).
