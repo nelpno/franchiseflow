@@ -584,9 +584,24 @@ export default function SaleForm({
   const usuarioMexeuContatoRef = useRef(false);
   const resolveuInicialRef = useRef(false);
 
-  // Pre-fill when editing
+  // Preenche UMA vez por venda: a lista de contatos recarrega sozinha a cada 5 min e apagava o que ela estava digitando.
+  // Contato que chega depois completa só o nome e o endereço que faltavam.
+  const vendaPreenchidaRef = useRef(null);
+  const contatoDaVendaPostoRef = useRef(null);
   useEffect(() => {
     if (!sale) return;
+    const contatoDaVenda = sale.contact_id ? contacts.find((ct) => ct.id === sale.contact_id) || null : null;
+    if (vendaPreenchidaRef.current === sale.id) {
+      if (contatoDaVenda && contatoDaVendaPostoRef.current !== sale.id && !usuarioMexeuContatoRef.current) {
+        contatoDaVendaPostoRef.current = sale.id;
+        setContactSearch(contatoDaVenda.nome || formatPhone(contatoDaVenda.telefone));
+        if (!sale.customer_address) setCustomerAddress((v) => v || contatoDaVenda.endereco || "");
+        if (!sale.customer_neighborhood) setCustomerNeighborhood((v) => v || contatoDaVenda.bairro || "");
+      }
+      return;
+    }
+    vendaPreenchidaRef.current = sale.id;
+    if (contatoDaVenda) contatoDaVendaPostoRef.current = sale.id;
 
     setPaymentMethod(sale.payment_method || "pix");
     setCardFeePercent(sale.card_fee_percent ?? 0);
@@ -614,9 +629,6 @@ export default function SaleForm({
     setContactId(sale.contact_id || null);
 
     // Set contact search display
-    const contatoDaVenda = sale.contact_id && contacts.length > 0
-      ? contacts.find((ct) => ct.id === sale.contact_id)
-      : null;
     if (contatoDaVenda) setContactSearch(contatoDaVenda.nome || formatPhone(contatoDaVenda.telefone));
 
     // O snapshot da venda manda; o contato so entra se a venda nao tiver nada gravado.

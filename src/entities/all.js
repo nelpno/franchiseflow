@@ -41,7 +41,8 @@ const paginarComTimeout = (montarQuery, signal) =>
 
 function createEntity(tableName) {
   return {
-    async list(orderBy, limit, { columns, signal, fetchAll, gte, lte } = {}) {
+    // `chave` (com fetchAll): coluna única que desempata as páginas. View sem `id` precisa dizer qual é a dela.
+    async list(orderBy, limit, { columns, signal, fetchAll, gte, lte, chave = 'id' } = {}) {
       const applyRangeFilters = (q) => {
         if (gte) for (const [col, val] of Object.entries(gte)) q = q.gte(col, val);
         if (lte) for (const [col, val] of Object.entries(lte)) q = q.lte(col, val);
@@ -54,7 +55,7 @@ function createEntity(tableName) {
           if (signal) query = query.abortSignal(signal);
           query = applyRangeFilters(query);
           if (order) query = query.order(order.column, { ascending: order.ascending });
-          if (!order || order.column !== 'id') query = query.order('id', { ascending: true });
+          if (!order || order.column !== chave) query = query.order(chave, { ascending: true });
           return query.range(from, to);
         }, signal);
       }
@@ -69,7 +70,7 @@ function createEntity(tableName) {
       return data || [];
     },
 
-    async filter(criteria, orderBy, limit, { columns, signal, fetchAll, gte, lte } = {}) {
+    async filter(criteria, orderBy, limit, { columns, signal, fetchAll, gte, lte, chave = 'id' } = {}) {
       const applyFilters = (q) => {
         if (criteria) {
           for (const [key, value] of Object.entries(criteria)) {
@@ -88,7 +89,7 @@ function createEntity(tableName) {
           if (signal) query = query.abortSignal(signal);
           query = applyFilters(query);
           if (order) query = query.order(order.column, { ascending: order.ascending });
-          if (!order || order.column !== 'id') query = query.order('id', { ascending: true });
+          if (!order || order.column !== chave) query = query.order(chave, { ascending: true });
           return query.range(from, to);
         }, signal);
       }

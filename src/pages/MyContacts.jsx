@@ -231,8 +231,8 @@ export default function MyContacts() {
     if (!creditoLigado || (!isAdmin && !activeEvoId)) { setSaldosCredito({}); return; }
     try {
       const linhas = isAdmin && !activeEvoId
-        ? await ClienteCreditoSaldo.list(null, null, { fetchAll: true, columns: "contact_id, saldo" })
-        : await ClienteCreditoSaldo.filter({ franchise_id: activeEvoId }, null, null, { fetchAll: true, columns: "contact_id, saldo" });
+        ? await ClienteCreditoSaldo.list(null, null, { fetchAll: true, columns: "contact_id, saldo", chave: "contact_id" })
+        : await ClienteCreditoSaldo.filter({ franchise_id: activeEvoId }, null, null, { fetchAll: true, columns: "contact_id, saldo", chave: "contact_id" });
       if (pedido === saldosPedidoRef.current) setSaldosCredito(mapaDeSaldos(linhas));
     } catch {
       if (pedido === saldosPedidoRef.current) setSaldosCredito({}); // sem saldo na tela não impede nada: a venda confere no banco
