@@ -110,6 +110,7 @@ const CONTINUA = {
   a_receber: ["Como marco que recebi o Pix de uma venda?", "Quanto eu vendi este mês?"],
   cardapio: ["Como crio um cupom de desconto?", "Me escreve um post divulgando o cardápio", "Por que um produto não aparece no cardápio?"],
   robo: ["Posso mudar as mensagens do robô?", "O que fazer se o robô parar de responder?", "Como mudo os horários de entrega?"],
+  produto: ["Quantas pessoas serve um canelone?", "Quanto tempo a massa dura na geladeira?", "Qual massa posso vender para quem não come ovo?"],
   padrao: ["Faz uma análise do meu mês", "O que está acabando no estoque?", "Até quando posso fazer o pedido da semana?"],
 };
 
@@ -124,12 +125,13 @@ const CONTINUA_EQUIPE = {
   clientes: ["Faz uma análise do mês desta unidade", "Qual o melhor dia da semana de venda dela?"],
   robo: ["Como o franqueado muda o horário de entrega?", "O que fazer se o robô da unidade parar de responder?"],
   cardapio: ["Por que um produto não aparece no cardápio?", "Como o franqueado cria um cupom de desconto?"],
+  produto: ["Quantas pessoas serve um canelone?", "Quanto tempo a massa dura na geladeira?"],
   comUnidade: ["Faz uma análise do mês desta unidade", "O que está acabando no estoque dela?"],
   semUnidade: ["Até quando a unidade pode fazer o pedido da semana?", "Quanto é o frete à fábrica?"],
 };
 
 // Sem unidade escolhida só vale o tema que a base responde: os outros perguntariam por "ela" sem ter quem.
-const SEM_PRECISAR_DE_UNIDADE = new Set(["texto", "robo", "cardapio"]);
+const SEM_PRECISAR_DE_UNIDADE = new Set(["texto", "robo", "cardapio", "produto"]);
 
 const POR_FERRAMENTA = {
   vendas_do_mes: "vendas", vendas_mes_a_mes: "vendas", melhores_dias: "vendas", resultado_do_mes: "resultado",
@@ -144,6 +146,7 @@ const POR_GUIA = {
   "lancar-gasto": "resultado", "verba-marketing": "anuncio", "como-funciona-anuncio": "anuncio", "venda-recebida": "a_receber",
 };
 const POR_PALAVRA = [
+  [/alerg|lactose|gl[úu]ten|geladeira|descongel|quantas pessoas|uva.?passa/i, "produto"],
   [/rob[ôo]/i, "robo"], [/card[áa]pio|cupom|promo/i, "cardapio"], [/pedido|frete|f[áa]brica/i, "pedidos"],
   [/estoque/i, "estoque"], [/client/i, "clientes"], [/an[úu]ncio/i, "anuncio"],
 ];

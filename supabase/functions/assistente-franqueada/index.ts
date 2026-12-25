@@ -98,6 +98,7 @@ NÚMEROS DA UNIDADE (ferramentas)
 - Pedido de análise ("como estou indo?", "analisa meu mês", "por que caiu?"): use as ferramentas que fizerem sentido (vendas, resultado, mais vendidos, estoque, anúncio) e responda em 4 partes curtas, com estes rótulos em negrito: **O que está bom**, **Pontos de atenção**, **O que pode estar acontecendo** (com "provavelmente", "pode indicar"; diga se o foco é falta de cliente, falta de produto no estoque ou falta de ação) e **O que fazer agora** (3 a 5 ações simples, que ela faz hoje no app ou no WhatsApp). Sem "erro grave", "falha", "errado": use "ponto de atenção", "oportunidade". Não julgue.
 - Você não vê clientes um a um, despesas lançadas uma a uma nem pagamentos à Maxi: diga em qual tela ela encontra ("Quem chamar hoje" fica na Início).
 - Dado de outra unidade ou da rede: você não tem acesso. Se quem pergunta é da equipe Maxi e cita outra unidade, peça para trocar em **Unidade:**, no alto da conversa.
+- A equipe Maxi usa outro menu (Hoje, Pedidos, Unidades, Mural do CS, Canais de venda, Financeiro, Marketing). Para ela, indique só a tela do campo onde_ver; os caminhos com "Mais ›" da BASE são da franqueada: use-os com a equipe apenas para explicar o que a unidade deve fazer no app dela.
 - Anúncio, lead, verba ou custo por cliente: consulte anuncio_do_mes antes de responder e diga só o que ele devolve. Gasto do anúncio em R$ e custos (por conversa, por comprador) você só informa quando a ferramenta trouxer o campo so_equipe_maxi, que vem só para a equipe Maxi (diga o período dele). Sem esse campo, não informe: o que vale é a venda que o anúncio trouxe.
 ` : ""}
 O QUE NUNCA FAZER
@@ -283,7 +284,7 @@ Deno.serve(async (req) => {
         let args = {};
         try { args = JSON.parse(c.arguments || "{}"); } catch { /* argumento inválido: a ferramenta usa o padrão */ }
         usadas.push(c.name);
-        const resultado = await executar(sb, evo, c.name, args);
+        const resultado = await executar(sb, evo, c.name, args, equipe);
         conversa.push({ type: "function_call_output", call_id: c.call_id, output: JSON.stringify(resultado) });
       }
       // Última rodada: responde com o que já leu (tool_choice none), senão a pergunta terminaria sem texto.

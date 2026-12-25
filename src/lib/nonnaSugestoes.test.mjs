@@ -76,6 +76,15 @@ teste("equipe sem unidade escolhida não recebe pergunta sobre \"ela\"", () => {
   }
 });
 
+teste("pergunta sobre o produto continua no produto, não no cliente", () => {
+  for (const equipe of [false, true]) {
+    const r = continuacoes({ pergunta: "Minha cliente tem alergia a ovo, pode comer o rondelli?", equipe });
+    assert.deepEqual(r, ["Quantas pessoas serve um canelone?", "Quanto tempo a massa dura na geladeira?"]);
+  }
+  const r = continuacoes({ pergunta: "1 canelone serve quantas pessoas?", jaPerguntadas: ["Quantas pessoas serve um canelone?"] });
+  assert.ok(!r.includes("Quantas pessoas serve um canelone?"));
+});
+
 teste("separa o texto pronto da explicação", () => {
   const b = blocosDaResposta("Segue a mensagem:\n\n> Oi, [nome]!\n> Temos **lasanha**.\n\n> Quer pedir?\n\nMande uma por vez.");
   assert.deepEqual(b.map((x) => x.tipo), ["texto", "pronto", "texto"]);

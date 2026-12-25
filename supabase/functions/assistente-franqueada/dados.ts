@@ -532,8 +532,29 @@ async function clientesDoMes(sb: SupabaseClient, evo: string, args: any) {
   };
 }
 
+// A equipe Maxi tem outro menu (src/lib/menuApp.js): "Mais › Gestão" não existe para ela. Vale o caminho daqui.
+const FICHA = "Unidades › abrir a unidade";
+const ONDE_VER_EQUIPE: Record<string, string> = {
+  vendas_do_mes: `${FICHA}, quadro "Mês a mês"`,
+  vendas_mes_a_mes: `${FICHA}, quadro "Mês a mês"`,
+  melhores_dias: `${FICHA}, quadro "Mês a mês", link Ver por dia`,
+  resultado_do_mes: `${FICHA}, link Resultado do mês`,
+  mais_vendidos: `${FICHA}, quadro "Mais vendidos em 30 dias"`,
+  estoque: `${FICHA}: os mais vendidos que estão zerados aparecem em "Pontos para a conversa"`,
+  clientes_do_mes: `${FICHA}, número "Clientes que voltam"`,
+  anuncio_do_mes: "menu Marketing",
+  pedidos_fabrica: "menu Pedidos",
+};
+
 /** Roda uma ferramenta. Erro vira texto para o modelo (nunca derruba a resposta). */
-export async function executar(sb: SupabaseClient, evo: string | null, nome: string, args: any) {
+export async function executar(sb: SupabaseClient, evo: string | null, nome: string, args: any, equipe = false) {
+  const r = await rodar(sb, evo, nome, args);
+  if (!equipe || !("onde_ver" in r)) return r;
+  const { onde_ver: _daFranqueada, ...resto } = r;
+  return ONDE_VER_EQUIPE[nome] ? { ...resto, onde_ver: ONDE_VER_EQUIPE[nome] } : resto;
+}
+
+async function rodar(sb: SupabaseClient, evo: string | null, nome: string, args: any): Promise<Record<string, unknown>> {
   try {
     const u = await resolverUnidade(sb, evo);
     if (!u.ok) return { erro: u.motivo };
