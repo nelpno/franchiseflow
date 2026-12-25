@@ -83,6 +83,8 @@ language sql stable security definer set search_path to 'public' as $function$
         -- robô + à mão: o robô grava a data da entrega e a unidade a do lançamento (até 1 dia de diferença)
         (b.source = 'manual'
          and b.sale_date between a.sale_date - 1 and a.sale_date + 1
+         -- a lançada à mão que já estava paga antes de o robô gravar é outra compra (cliente que voltou e pediu igual)
+         and not coalesce(b.payment_confirmed and b.confirmed_at < a.created_at - interval '12 hours', false)
          and (abs((a.value - coalesce(a.discount_amount, 0)) - (b.value - coalesce(b.discount_amount, 0))) <= 1
               or abs((a.value + coalesce(a.delivery_fee, 0) - coalesce(a.discount_amount, 0))
                      - (b.value + coalesce(b.delivery_fee, 0) - coalesce(b.discount_amount, 0))) <= 1
