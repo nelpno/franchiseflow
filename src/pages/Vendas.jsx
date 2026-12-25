@@ -43,7 +43,9 @@ export default function Vendas() {
   // "Ver compras" do cartão do cliente (Meus Clientes): busca pronta, vem no state (fora da URL).
   // "Ver" das vendas a receber da Início (?filtro=receber): abre já em "A receber", nos 6 meses.
   const soAReceber = searchParams.get("filtro") === "receber";
-  const buscaParam = typeof location.state?.verCompras === "string" ? location.state.verCompras.slice(0, 60) : null;
+  const verCompras = typeof location.state?.verCompras === "string" ? location.state.verCompras.slice(0, 60) : null;
+  // Aviso "Venda lançada duas vezes?" (?cliente=<id do contato>): o nome sai do cadastro, nunca da URL.
+  const rawCliente = searchParams.get("cliente");
   // Encomendas (17/11/2026): aba dentro de Vendas (?aba=encomendas, link do cartão da Início).
   // "Nova venda" (?action=nova-venda, FAB) sempre cai na aba de vendas.
   const aba = !actionParam && searchParams.get("aba") === "encomendas" ? "encomendas" : "vendas";
@@ -214,6 +216,8 @@ export default function Vendas() {
     if (!franchiseId) return [];
     return contacts.filter((c) => c.franchise_id === franchiseId);
   }, [contacts, franchiseId]);
+  const clienteDoAviso = useMemo(() => (rawCliente ? franchiseContacts.find((c) => c.id === rawCliente) : null), [rawCliente, franchiseContacts]);
+  const buscaParam = verCompras || clienteDoAviso?.telefone || clienteDoAviso?.nome || null;
 
   // Rodapé do cupom (S13.2): SÓ franchises.whatsapp_publico (número do robô, coluna própria).
   // NUNCA personal_phone_for_summary (celular PESSOAL do dono) nem phone_number (o CS usa para

@@ -61,7 +61,8 @@ begin
 
   -- b) criou a senha, não usa o app há 48 h e ainda não fez o 1º pedido (Sertãozinho, 27/11)
   for r in
-    select distinct on (f.id) f.name, f.evolution_instance_id as evo, au.email
+    select distinct on (f.id) f.name, f.evolution_instance_id as evo,
+           coalesce(nullif(initcap(split_part(trim(p.full_name), ' ', 1)), ''), au.email) as quem
     from public.franchises f
     join public.profiles p on p.role = 'franchisee' and f.evolution_instance_id = any(p.managed_franchise_ids)
     join auth.users au on au.id = p.id
@@ -72,7 +73,7 @@ begin
       and not exists (select 1 from public.purchase_orders po where po.franchise_id = f.evolution_instance_id)
   loop
     perform public.avisar_equipe_jornada('Unidade nova parada',
-      format('%s: %s criou a senha, mas não abre o app há mais de 2 dias e ainda não fez o 1º pedido.', r.name, r.email),
+      format('%s: %s criou a senha, mas não abre o app há mais de 2 dias e ainda não fez o 1º pedido.', r.name, r.quem),
       '/Unidade?id=' || r.evo);
     n := n + 1;
   end loop;
