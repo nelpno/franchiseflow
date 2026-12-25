@@ -62,7 +62,8 @@ export default function NotificationBell({ size = 20 }) {
   };
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    // No celular o painel se mede pelo cabeçalho (o sino não fica na ponta: preso a ele, cortava 35 px à esquerda).
+    <div className="md:relative" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -79,7 +80,7 @@ export default function NotificationBell({ size = 20 }) {
       </button>
 
       {isOpen && (
-        <div role="dialog" aria-label="Notificações" className="absolute right-0 top-full mt-2 w-[min(22rem,calc(100vw-1.5rem))] max-h-[70vh] bg-white rounded-2xl shadow-xl border border-ink-shadow/10 overflow-hidden z-50">
+        <div role="dialog" aria-label="Notificações" className="absolute inset-x-3 top-full mt-2 max-h-[70vh] md:left-auto md:right-0 md:w-[22rem] bg-white rounded-2xl shadow-xl border border-ink-shadow/10 overflow-hidden z-50">
           <div className="flex items-center justify-between px-4 py-3 border-b border-ink-shadow/5">
             <h3 className="font-semibold text-sm text-ink">Notificações</h3>
             {unreadCount > 0 && (

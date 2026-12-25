@@ -51,6 +51,7 @@ export default function ClientesEsperando({ evoId }) {
         titulo={tituloEspera(espera.length)}
         detalhe="O robô passou para você e ainda não foi respondido."
         acao={aberta ? "Fechar" : "Ver"}
+        aberta={aberta}
         onClick={() => { if (!aberta) registrarEvento("esperando_aberto", { detalhe: String(espera.length) }); setAberta(!aberta); }}
       />
       {aberta && (

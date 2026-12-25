@@ -39,10 +39,11 @@ export default function InicioAgora({
       <h2 className={`${H3_CARTAO} px-4 pb-1 pt-4 sm:px-5`}>Agora</h2>
       <div className="divide-y divide-surface-line">
         <MensalidadeFaixa subscription={subscription} />
+        {/* Um aviso de venda por vez: cliente esperando > mais vendidos zerados > tempo sem pedido (Nelson, 24/12/2026).
+            Quem espera vem primeiro: respondido em 24 h compra 47%, sem resposta 21%. */}
+        <ClientesEsperando evoId={evoId} />
         <OpenOrderStrip purchaseOrders={purchaseOrders} />
         <AReceberFaixa aReceber={aReceber} />
-        {/* Um aviso de venda por vez: cliente esperando > mais vendidos zerados > tempo sem pedido (Nelson, 24/12/2026) */}
-        <ClientesEsperando evoId={evoId} />
         {(agora?.carregando || estoqueCarregando) && <div className="p-4"><Skeleton className="h-10 rounded-xl" /></div>}
         {agora?.erro && (
           <div className="p-3">
