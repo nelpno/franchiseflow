@@ -48,6 +48,7 @@ import {
   proximaDaPauta,
   respostaEmPartes,
   saiSozinho,
+  resumoDaLinha,
   sinalDaLinha,
   textoEnviei,
 } from "./csMural.js";
@@ -530,6 +531,13 @@ test("mensagem pronta: recado interno e tarefa sem unidade não viram mensagem (
   assert.ok(com("Marcar uma hora na sexta.").includes("Queria te pedir para marcar uma hora na sexta."));
   assert.ok(!com("Por favor mandar a foto.").includes("pedir para"));
   assert.equal(mensagemDeAgora({ ...COM_PEDIDO, franchise_id: null, description: "" }), null);
+});
+
+test("resumoDaLinha: a resposta da unidade vale mais que o assunto (24/12)", () => {
+  assert.equal(resumoDaLinha(COM_PEDIDO), "Reclamações: ter alguém na hora da retirada");
+  const nota = "Bia respondeu no WhatsApp 22/12 08:53: «Olá @54481710481428 ! Tudo bem»";
+  assert.equal(resumoDaLinha({ ...COM_PEDIDO, last_event: { event_type: "resposta", note: nota, created_at: "2026-12-22T11:53:00Z" } }), "“Olá ! Tudo bem”");
+  assert.equal(resumoDaLinha({ ...COM_PEDIDO, last_event: { event_type: "note", note: "Orientação do Nelson: pode fechar", created_at: "2026-12-22T11:53:00Z" } }), "pode fechar");
 });
 
 test("mensagemDeAgora: quem já respondeu não recebe abertura automática", () => {

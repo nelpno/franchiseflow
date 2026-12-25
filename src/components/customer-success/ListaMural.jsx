@@ -3,7 +3,7 @@
 import { useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { nomeCurto } from "@/lib/networkOverview";
-import { assuntosAbertos, chaveDaLinha, linhaCurta, raiaDoCartao, sinalDaLinha } from "@/lib/csMural";
+import { chaveDaLinha, resumoDaLinha, sinalDaLinha } from "@/lib/csMural";
 
 const TOM = {
   ok: "bg-ok-soft text-ok-ink",
@@ -15,8 +15,7 @@ const TOM = {
 function Linha({ card, selecionada, onEscolher, feita = false }) {
   const chave = chaveDaLinha(card);
   const sinal = feita ? { texto: "Feita", tom: "ok" } : sinalDaLinha(card);
-  const abertos = assuntosAbertos(card).map((a) => a.titulo).filter(Boolean);
-  const resumo = raiaDoCartao(card) === "resolvidos" ? linhaCurta(card) || card.title : abertos.join(" · ");
+  const resumo = resumoDaLinha(card);
   return (
     <li>
       <button

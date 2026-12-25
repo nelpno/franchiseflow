@@ -693,6 +693,15 @@ export function respostaEmPartes(nota) {
   return m ? { quem: m[1].trim(), quando: `${m[2]} ${m[3]}`, texto: m[4].replace(/@\d{6,}\s*/g, "").trim() } : null;
 }
 
+/** 2ª linha da unidade na lista: o que chegou de novo (resposta dela ou do Nelson); sem novidade, os assuntos. */
+export function resumoDaLinha(card) {
+  if (raiaDoCartao(card) === "resolvidos") return linhaCurta(card) || card?.title || "";
+  const orientacao = linhaOrientacao(card);
+  const resposta = respostaEmPartes(linhaResposta(card))?.texto;
+  if (orientacao || resposta) return orientacao || `“${resposta}”`;
+  return assuntosAbertos(card).map((a) => a.titulo).filter(Boolean).join(" · ");
+}
+
 /** Uma linha do histórico: "22/12 · Celso · Mensagem · Respondeu e vai fazer" + o texto. */
 export function linhaConversa(e) {
   const tipo = e?.event_type;
