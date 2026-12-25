@@ -113,7 +113,8 @@ export default function NotificationBell({ size = 20 }) {
                     <p className={`text-sm ${!n.read ? 'font-semibold text-ink' : 'text-ink-2'}`}>
                       {n.title}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{n.message}</p>
+                    {/* inteiro: em duas linhas, o "o que fazer" do fim nunca aparecia (25/12/2026) */}
+                    <p className="mt-0.5 break-words text-sm text-ink-2">{n.message}</p>
                     {/* ink-3 solido: ink-2 com opacidade fica ~2:1 de contraste, abaixo do AA. */}
                     <p className="mt-1 text-xs text-ink-3">
                       {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: ptBR })}

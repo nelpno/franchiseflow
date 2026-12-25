@@ -101,7 +101,8 @@ export function classifySubscription(sub, { hoje = new Date() } = {}) {
   // Tem cliente no ASAAS mas ninguem criou a assinatura ainda.
   if (!sub.asaas_subscription_id) {
     const situacao = sub.asaas_customer_id ? SITUACAO.AGUARDANDO : SITUACAO.SEM_COBRANCA;
-    return { situacao, diasAtraso: null, vencimento, valor };
+    // o banco nasce com 150 nessa coluna: sem assinatura criada não há valor nem vencimento para mostrar
+    return { situacao, ...vazio };
   }
 
   if (PAGOS.has(status)) {
