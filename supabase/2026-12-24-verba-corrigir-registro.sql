@@ -1,5 +1,5 @@
 -- Verba do anúncio: a franqueada corrige o próprio registro enquanto a Maxi não confirmou (24/12/2026).
--- Antes: a tela deixava editar, mas o banco recusava mudar o valor ("Sem permissão", caso Ubatuba R$ 400,09) e
+-- Antes: a tela deixava editar, mas o banco recusava mudar o valor ("Sem permissão") e
 -- recusado era beco sem saída (não reenviava, e o índice único do mês impedia registrar de novo).
 -- Agora: em conferência ou recusado = muda valor e comprovante; recusado volta para conferência.
 -- Segue só da franqueadora: confirmar, recusar, marcar campanha, unidade, mês e tipo. Confirmado não muda valor.

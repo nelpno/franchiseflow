@@ -303,7 +303,7 @@ async function syncCustomerDocument(franchiseId: string) {
     .eq("franchise_id", franchiseId)
     .single();
   if (!sub?.asaas_customer_id) {
-    throw new Error("NO_CUSTOMER: esta franquia ainda não tem cliente no ASAAS — use Criar em Mensalidades");
+    throw new Error("NO_CUSTOMER: esta franquia ainda não tem cliente no ASAAS — use Cadastrar no ASAAS em Mensalidades");
   }
 
   const antes = await asaasRequest(`/v3/customers/${sub.asaas_customer_id}`);

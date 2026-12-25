@@ -64,7 +64,8 @@ select
   round((extract(epoch from ((select min(s.created_at) from public.sales s where s.franchise_id = c.evo) - c.criada_em)) / 86400)::numeric, 1) as dias_ate_venda,
   round((extract(epoch from ((select min(m.created_at) from public.conversation_messages m where m.franchise_id = c.evo and m.direction = 'out') - c.criada_em)) / 86400)::numeric, 1) as dias_ate_robo,
   round((extract(epoch from ((select min(coalesce(po.ordered_at, po.created_at)) from public.purchase_orders po where po.franchise_id = c.evo) - c.criada_em)) / 86400)::numeric, 1) as dias_ate_pedido,
-  -- datas das confirmações dela: mostram onde cada unidade para
+  -- datas das confirmações dela: só até 24/12/2026. Desde então o app marca cada tarefa pelo dado (robô conectado,
+  -- pedido feito, primeira venda), então unidade nova vem vazia aqui: use dias_ate_robo, dias_ate_pedido e dias_ate_venda
   case when jsonb_typeof(oc.items -> 'p_whatsapp_ok') = 'string' then ((oc.items ->> 'p_whatsapp_ok')::timestamptz at time zone 'America/Sao_Paulo')::date end as conf_whatsapp,
   case when jsonb_typeof(oc.items -> 'p_espaco_ok') = 'string' then ((oc.items ->> 'p_espaco_ok')::timestamptz at time zone 'America/Sao_Paulo')::date end as conf_espaco,
   case when jsonb_typeof(oc.items -> 'p_pedido_ok') = 'string' then ((oc.items ->> 'p_pedido_ok')::timestamptz at time zone 'America/Sao_Paulo')::date end as conf_pedido,
