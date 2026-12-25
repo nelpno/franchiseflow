@@ -51,7 +51,10 @@ SQL `supabase/2026-12-25-sentinela-clara.sql` (cron jobid 5, 8h10). Origem: Nels
 - **Sem mensalidade criada**: só quem já vende ou passou de 60 dias. Sem assinatura, a tela não mostra valor (a coluna nasce com 150 no banco).
 - **Parou de vender** saiu: está em Hoje e no Mural. **Rotina que falhou**: só se a última tentativa falhou.
 - O mesmo texto não volta ao admin em 7 dias; conferência que quebra vira um aviso só e não derruba as outras.
-- Conferir sem gravar: `select * from sentinela_vendas_repetidas(now() - interval '90 days')`. O envio à unidade tem chave: `aviso_venda_repetida` (nasce desligada; desligada, o admin recebe os números e a unidade nada). Ligar só com OK do Nelson, e aí `select sentinela_avisar_unidades(now() - interval '25 days')` uma vez para as antigas.
+- Teste da SQL sem banco (PGlite): `cd .tmp/cs-nonna-menu/sentinela-teste && npm ci && node sent.mjs <caminho do .sql>` (na pasta principal do dashboard, fora do git).
+- Conferir sem gravar: `select * from sentinela_vendas_repetidas(now() - interval '90 days')`. O envio à unidade tem chave: `aviso_venda_repetida`, **ligada em 25/12/2026** (OK do Nelson); os 5 casos de dezembro foram ao sino à 1h36 (6 pessoas). Os 6 de set a nov ficam como estão: não rodar `sentinela_avisar_unidades` com data anterior a 01/12. Desligar: `set_feature_flag('aviso_venda_repetida', null, false, '<motivo>')`; o admin volta a receber os números e a unidade nada.
+- Venda à mão que nasceu de encomenda: ao excluir, `encomendas.sale_id` fica vazio e a aba volta a oferecer "Lançar venda"; por isso o aviso termina com "não lance de novo".
+- ⏳ ~01/01/2027: `select * from sentinela_vendas_repetidas('2026-12-01 03:00+00')` deve encolher (as unidades excluindo) e `select read, count(*) from notifications where title = 'Venda lançada duas vezes?' group by 1` mostra se leram. Se ninguém mexer, o sino não basta: vai para o Mural do Celso.
 
 ### Sentinela até 24/12/2026 (movido do CLAUDE.md em 14/11/2026, texto na íntegra)
 - **Sentinela avisa só os admins** (`notify_admins`); o franqueado não vê o alerta. Duplicata: verificação 7 (manual × robô, data ±1 dia, frete embutido; manual sem telefone escapa) e 7b (robô 2×), desde 04/11/2026 (`supabase/2026-11-04-sentinela-duplicata-robo.sql`). Apagar a do robô e relançar à mão não deixa par para ela ver.

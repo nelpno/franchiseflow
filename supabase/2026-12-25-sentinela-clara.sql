@@ -136,6 +136,7 @@ declare
   v_nums int[];
   v_lista text;
   v_msg text;
+  v_encomenda int;
   k int;
   n integer := 0;
 begin
@@ -153,6 +154,13 @@ begin
       when r.a_mao is null then 'Se for uma venda só, exclua uma delas.'
       when array_length(v_nums, 1) = 2 then format('Se for uma venda só, exclua a #%s. A #%s é a do robô, que conta para o seu anúncio.', r.a_mao[1], r.do_robo[1])
       else format('Se for uma venda só, fique com a #%s, a do robô, e exclua as outras.', r.do_robo[1]) end;
+
+    -- venda que nasceu de encomenda: excluída, a aba Encomendas volta a oferecer "Lançar venda"
+    select min(s.sale_number) into v_encomenda from encomendas e join sales s on s.id = e.sale_id
+      where s.franchise_id = r.franchise_id and s.sale_number = any (r.a_mao);
+    if v_encomenda is not null then
+      v_msg := v_msg || format(' A #%s veio de uma encomenda: depois de excluir, não lance de novo.', v_encomenda);
+    end if;
 
     -- quem cuida de duas ou mais unidades precisa saber em qual abrir
     insert into notifications (user_id, title, message, type, icon, link)
