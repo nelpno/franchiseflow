@@ -66,7 +66,7 @@ language sql stable security definer set search_path to 'public' as $function$
     select a.franchise_id, a.id as a_id, b.id as b_id, a.sale_number as a_num, b.sale_number as b_num,
            (b.source = 'manual') as b_mao, coalesce(a.contact_id, b.contact_id) as contato,
            coalesce(nullif(trim(a.customer_name), ''), nullif(trim(b.customer_name), '')) as cliente,
-           a.value as valor,
+           a.value as valor, a.sale_date as a_dia,
            a.value - coalesce(a.discount_amount, 0) + coalesce(a.delivery_fee, 0) as a_total,
            b.value - coalesce(b.discount_amount, 0) + coalesce(b.delivery_fee, 0) as b_total,
            a.sale_date = b.sale_date as mesmo_dia,
@@ -95,24 +95,34 @@ language sql stable security definer set search_path to 'public' as $function$
             and abs(coalesce(b.delivery_fee, 0) - coalesce(a.delivery_fee, 0)) < 0.01)
       )
   ), com_itens as (
-    select p.*,
-           (select string_agg(x.k || '=' || x.q, ';' order by x.k)
-              from (select coalesce(si.inventory_item_id::text, si.product_name) as k, sum(si.quantity)::numeric(12, 2) as q
-                      from sale_items si where si.sale_id = p.a_id group by 1) x)
-           =
-           (select string_agg(x.k || '=' || x.q, ';' order by x.k)
-              from (select coalesce(si.inventory_item_id::text, si.product_name) as k, sum(si.quantity)::numeric(12, 2) as q
-                      from sale_items si where si.sale_id = p.b_id group by 1) x) as iguais
+    select p.*, i.a_itens, coalesce(i.a_itens = i.b_itens, false) as iguais
     from par p
+    cross join lateral (
+      select
+        (select string_agg(x.k || '=' || x.q, ';' order by x.k)
+           from (select coalesce(si.inventory_item_id::text, si.product_name) as k, sum(si.quantity)::numeric(12, 2) as q
+                   from sale_items si where si.sale_id = p.a_id group by 1) x) as a_itens,
+        (select string_agg(x.k || '=' || x.q, ';' order by x.k)
+           from (select coalesce(si.inventory_item_id::text, si.product_name) as k, sum(si.quantity)::numeric(12, 2) as q
+                   from sale_items si where si.sale_id = p.b_id group by 1) x) as b_itens
+    ) i
+  ), valem as (
+    select c.*, coalesce(c.contato::text, c.a_id::text) as quem
+    from com_itens c
+    where c.iguais or (c.mesmo_dia and c.mesma_entrega and abs(c.a_total - c.b_total) < 0.01)
+  ), passo as (
+    -- cada compra repetida é um aviso: outros produtos, ou os mesmos em outra semana, não se misturam
+    select v.*, case when v.a_dia - lag(v.a_dia) over w > 2 then 1 else 0 end as pulou
+    from valem v window w as (partition by v.franchise_id, v.quem, v.a_itens order by v.a_dia, v.a_num)
+  ), grupo as (
+    select t.*, sum(t.pulou) over (partition by t.franchise_id, t.quem, t.a_itens order by t.a_dia, t.a_num) as vez from passo t
   )
   select c.franchise_id, c.contato, min(c.cliente), max(c.valor), max(c.a_total),
          (select array_agg(distinct n order by n) from unnest(array_agg(c.a_num) || array_agg(c.b_num) filter (where not c.b_mao)) n),
          array_agg(distinct c.b_num order by c.b_num) filter (where c.b_mao),
-         bool_and(coalesce(c.iguais, false))
-  from com_itens c
-  where coalesce(c.iguais, false)
-     or (c.mesmo_dia and c.mesma_entrega and abs(c.a_total - c.b_total) < 0.01)
-  group by c.franchise_id, c.contato, case when c.contato is null then c.a_id end;
+         bool_and(c.iguais)
+  from grupo c
+  group by c.franchise_id, c.contato, c.quem, c.a_itens, c.vez;
 $function$;
 
 -- Avisa a UNIDADE no sino dela. O link abre Vendas já com as compras desse cliente na tela.

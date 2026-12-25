@@ -43,7 +43,17 @@
 
 - **"Avisar entrega" (Pedidos, 27/09/2026):** grava `estimated_delivery` + `delivery_notice_status='fila'` e chama o webhook `aviso-entrega-pedidos` → n8n `wnvvJUkLMHn30Xzp` manda 1 mensagem por unidade pelo admin_nelson com pausa aleatória de 25-70 s (anti-bloqueio). Telefone vem de `personal_phone_for_summary` no banco, nunca da tela; grava enviado/falhou. Texto só em `montarAvisoEntrega` (`mensagemFranqueado.js`); intervalo no nó "Pausa aleatória".
 
-### Sentinela (movido do CLAUDE.md em 14/11/2026, texto na íntegra)
+### Avisos da manhã (Sentinela) desde 25/12/2026
+SQL `supabase/2026-12-25-sentinela-clara.sql` (cron jobid 5, 8h10). Origem: Nelson, "fica mostrando uns erros que eu não entendo; vê se estão corretos". Cada aviso foi conferido no banco:
+- O sino cortava o texto em duas linhas e o "o que fazer" nunca aparecia: agora sai inteiro (`NotificationBell`). Os antigos com título `Sentinela:` ficam escondidos (`avisosSino.js`).
+- **Venda repetida vai à UNIDADE**, não ao admin: em 90 dias eram 11 casos e nenhum corrigido. `sentinela_vendas_repetidas(p_desde)` só lê; `sentinela_avisar_unidades(p_desde)` grava no sino de quem cuida da unidade, com o link `/Vendas?cliente=<id do contato>` (telefone nunca na URL). Vale mesmos produtos, ou mesma entrega no mesmo dia com o mesmo total. Cada compra repetida é um aviso; não volta em 30 dias.
+- **Verba lançada duas vezes** só se a descrição ou o fornecedor falar da verba (contrato de influenciadora de mesmo valor era alarme falso).
+- **Sem mensalidade criada**: só quem já vende ou passou de 60 dias. Sem assinatura, a tela não mostra valor (a coluna nasce com 150 no banco).
+- **Parou de vender** saiu: está em Hoje e no Mural. **Rotina que falhou**: só se a última tentativa falhou.
+- O mesmo texto não volta ao admin em 7 dias; conferência que quebra vira um aviso só e não derruba as outras.
+- Conferir sem gravar: `select * from sentinela_vendas_repetidas(now() - interval '90 days')`. Depois de publicar, `select sentinela_avisar_unidades(now() - interval '25 days')` uma vez, com OK do Nelson.
+
+### Sentinela até 24/12/2026 (movido do CLAUDE.md em 14/11/2026, texto na íntegra)
 - **Sentinela avisa só os admins** (`notify_admins`); o franqueado não vê o alerta. Duplicata: verificação 7 (manual × robô, data ±1 dia, frete embutido; manual sem telefone escapa) e 7b (robô 2×), desde 04/11/2026 (`supabase/2026-11-04-sentinela-duplicata-robo.sql`). Apagar a do robô e relançar à mão não deixa par para ela ver.
   - Marketing duplicado (02/11/2026): franqueada que manda a verba pelo app e ainda lança à mão ("ADS Facebook") dobra a despesa, e a automática sai com data do dia 1º do mês SEGUINTE. `sentinela_marketing_duplicado()` casa manual × `marketing_payment` de mesmo valor no mesmo mês, até 3 dias do envio da verba ou com data até 5 dias da automática (`supabase/2026-11-02-sentinela-marketing-duplicado-cruza-mes.sql`). Uberaba corrigida e avisada no grupo; 0 casos restantes na rede.
 

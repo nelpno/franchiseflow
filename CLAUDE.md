@@ -3,6 +3,7 @@
 > Stack, paleta, ícones, fontes, scripts e regras gerais de deploy/n8n/RLS estão no CLAUDE.md raiz. Aqui só o que é do dashboard, uma linha por regra.
 > O porquê, os casos e as provas estão em `docs/claude/` (tabela "Onde está o detalhe"). Texto inteiro de antes das faxinas: `claude-md-antes-faxina-2026-11-27.md` ("§ Faxina 27/11") e `claude-md-antes-faxina-2026-12-09.md` ("§ Faxina 09/12"). Detalhe novo vai para o shard, não para cá.
 
+> **25/12/2026, 2ª rodada (ramo `feat/app-rodada-2`):** clientes esperando resposta, campeões que acabaram, IA no "O que falar" (chave `cs_leitura_ia`), avisos da manhã refeitos. Publicar = 4 SQL `supabase/2026-12-25-*.sql`, front, Edges `cs-assessor` e `assistente-franqueada`, depois a chave. → customer-success § 25/12, cs-admin § Avisos da manhã
 > **24/12/2026, 23h27: revisão completa no ar (`4cbde3b`)**: CS, Ficha com gestão, Nonna, Ajuda, menu, onboarding, reposição sem o Natal e Entrega. Estado, provas e como voltar (ramo local `volta/antes-24dez`): `Maxi Massas/docs/2026-12-24-revisao-app-da-franqueada.md`.
 
 ## Comandos
@@ -13,7 +14,7 @@ npm run lint:undef   # antes de deployar: o `npm run lint` tem no-undef DESLIGAD
 npm run icons:check  # ícone fora do subset aparece como PALAVRA na tela; qualquer string entre aspas ou crases com nome de ícone ("task"), até em comentário, reprova ou entra no subset
 node src/lib/financialCalcs.test.mjs   # dinheiro (DRE, taxa repassada × absorvida)
 node src/lib/franchiseUtils.test.mjs   # multi-unidade
-npm run test:unit   # para no 1º que falha. Todos um a um: for f in $(grep -o 'node [^ &"]*' package.json | awk '{print $2}'); do node "$f" >/dev/null 2>&1 || echo "FALHA $f"; done
+npm run test:unit   # para no 1º que falha. Todos um a um: for f in $(grep -o 'node [^ &"]*\.test\.mjs' package.json | awk '{print $2}' | sort -u); do node "$f" >/dev/null 2>&1 || echo "FALHA $f"; done
 node .tmp/deploy.mjs                   # force update do serviço no Portainer (depois do push)
 npx supabase functions deploy <nome> --project-ref sulgicnqqopyhulglakd [--no-verify-jwt] --yes   # SUPABASE_ACCESS_TOKEN = SUPABASE_MANAGEMENT_TOKEN do .env; asaas-billing: conferir antes com npx deno check index.ts
 ```
@@ -58,7 +59,7 @@ npx supabase functions deploy <nome> --project-ref sulgicnqqopyhulglakd [--no-ve
 - **Onboarding:** papel nunca do metadado; `approved` só por `set_onboarding_status`; item por `set_onboarding_item`.
 - **Pacote/mensalidade:** R$ 250 para quem entra (`asaas-billing`, `AsaasSetupPanel`) e as assinaturas da rede no ASAAS já em 250 desde 08/12/2026 (estado e pendências na raiz `CLAUDE.md`). Valor vazio cai em 250 em todo lugar desde 09/12/2026 (`SubscriptionPaymentSheet`, `SubscriptionPaywall`, `FinancialObligationsCard` e o gatilho `generate_expense_from_subscription_payment`); Ajuda e manual não citam valor.
 - **Marketing:** verba mínima R$ 200 fixa para todas, inclusive unidade nova (rever em 2027). `marketing_payments.kind` = `mensal` (1/mês, o que a tela "pagou o mês?" lê) ou `complemento`. Nos últimos 5 dias do mês o mês-alvo já é o seguinte (`mesAlvoMarketing`): texto que cobra verba diz o mês. Comprovante (`MarketingPaymentSection`): `accept` por MIME, foto vira JPEG de até 1600 px, escolha/recusa/falha em `app_eventos` (`comprovante_*`). ⏳ Bug: editar verba PENDENTE com outro valor dá "Sem permissão". → marketing-verba
-- **Régua da rede:** tudo em `src/lib/networkOverview.js`; mensagem à franqueada só por `mensagemFranqueado.js`. Sentinela avisa só os admins (`notify_admins`). → cs-admin
+- **Régua da rede:** tudo em `src/lib/networkOverview.js`; mensagem à franqueada só por `mensagemFranqueado.js`. Avisos da manhã (`sentinela_diaria`): rede e dinheiro ao admin, venda repetida ao sino da unidade; aviso diz o que fazer e não repete em 7 dias. → cs-admin
 - **Quem chamar hoje:** regra só na RPC `get_daily_customer_actions`; a ordem dos motivos mora em dois lugares (`ordem_tipo` na RPC e `ACTION_ORDER` em `customerActions.js`, o teste trava); anti-disparo no front (textos variam, 3 min entre "Chamar"). ⏳ Prova: `contact_actions` `sent` da mesma unidade com ≥ 3 min entre si. → telas-franqueado
 - **Chamar Uber** (`chamar_uber`): Edge `uber-link`, conta e preço da franqueada; no PC "chame pelo celular".
 - **Multi-unidade:** toda tela resolve por `resolveActiveFranchise(franchises, user, selectedFranchise)` (2+ unidades = `null` + `<FranchisePicker>`), nunca `managed_franchise_ids[0]`/`configs[0]`; listagem sem filtro de franquia vaza. Unidade na tela = `nomeDaUnidade()`, nunca `city`.
