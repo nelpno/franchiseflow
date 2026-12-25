@@ -26,6 +26,15 @@ const json = (body: unknown, status = 200) =>
 const PRECISOS = new Set(["ROOFTOP", "RANGE_INTERPOLATED"]);
 const RAIO_KM = 40; // entrega mais longe que isso da unidade = provável rua homônima noutra cidade
 
+// O ponto do endereço fica guardado 30 dias (24/12/2026): a tela refaz o link cada vez que a venda é aberta
+// (2,5 vezes por venda) e cada busca é paga. Só lat/lng: os termos do Google não deixam guardar o endereço dele.
+const VALE_MS = 30 * 24 * 3600e3;
+async function chaveDoPonto(franquia: string, busca: string) {
+  const texto = `${franquia}|${busca.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim()}`;
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto)));
+  return "uber:" + [...b].slice(0, 12).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 function distanciaKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const rad = (g: number) => (g * Math.PI) / 180;
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
@@ -79,6 +88,14 @@ Deno.serve(async (req) => {
   const cidade = (cfg?.city || "").replace(/\s*[-/,]\s*[A-Z]{2}\s*$/i, "").trim();
   const busca = [sale.customer_address, sale.customer_neighborhood, cidade, uf]
     .map((s) => (s || "").trim()).filter(Boolean).join(", ");
+  const chave = await chaveDoPonto(sale.franchise_id, busca);
+  // guardado: lat/lng e, em metros, 1 = o Google achou a porta, 0 = aproximado. Sem tabela ou com erro = busca como sempre
+  let guardado: { lat: number; lng: number; metros: number | null } | null = null;
+  try {
+    const { data: g } = await admin.from("cardapio_geo_cache").select("lat, lng, metros, criado_em").eq("chave", chave).maybeSingle();
+    if (g?.lat != null && g?.lng != null && Date.now() - Date.parse(g.criado_em) < VALE_MS) guardado = g;
+  } catch { /* busca no Google */ }
+
   const d = 0.25; // ~25 km em volta da unidade (só viés: o Google pode responder fora)
   const params = new URLSearchParams({
     address: busca,
@@ -88,8 +105,9 @@ Deno.serve(async (req) => {
     bounds: `${geo.lat - d},${geo.lng - d}|${geo.lat + d},${geo.lng + d}`,
     key: GOOGLE_MAPS_KEY,
   });
-  let r;
-  try {
+  // deno-lint-ignore no-explicit-any
+  let r: any = null;
+  if (!guardado) try {
     const resp = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${params}`);
     const corpo = await resp.json();
     if (corpo?.status !== "OK") {
@@ -102,17 +120,23 @@ Deno.serve(async (req) => {
     console.error("geocode fetch", String(e));
     return json({ error: "mapa indisponível" }, 503);
   }
-  if (!r?.geometry?.location) return json({ error: "não achei o endereço do cliente no mapa" }, 422);
+  if (!guardado && !r?.geometry?.location) return json({ error: "não achei o endereço do cliente no mapa" }, 422);
 
-  const destino = { lat: r.geometry.location.lat, lng: r.geometry.location.lng };
-  const exato = PRECISOS.has(r.geometry.location_type) && !r.partial_match &&
+  const destino = guardado ? { lat: guardado.lat, lng: guardado.lng } : { lat: r.geometry.location.lat, lng: r.geometry.location.lng };
+  const naPorta = guardado ? guardado.metros === 1 : PRECISOS.has(r.geometry.location_type) && !r.partial_match;
+  if (!guardado) {
+    try {
+      await admin.from("cardapio_geo_cache").upsert({ chave, ...destino, metros: naPorta ? 1 : 0, criado_em: new Date().toISOString() });
+    } catch { /* segue sem guardar */ }
+  }
+  const exato = naPorta &&
     distanciaKm(geo, destino) <= RAIO_KM && PRECISOS.has(geo.precisao || "ROOFTOP");
 
   // O app da Uber ignora o formatted_address: escreve o número que ELE conhece no pino
   // (Tatuapé 15/10: Google ROOFTOP no 415, Uber mostrou "423 - Água Rasa"), e antes de
   // confirmar só aparece o nickname. Por isso o nickname leva rua e número do cliente.
   const comp = (tipo: string) =>
-    (r.address_components || []).find((c: { types: string[] }) => c.types?.includes(tipo))?.short_name || "";
+    (r?.address_components || []).find((c: { types: string[] }) => c.types?.includes(tipo))?.short_name || "";
   const ruaNumero = comp("route") && comp("street_number")
     ? `${comp("route")}, ${comp("street_number")}`
     : sale.customer_address.trim();
@@ -127,12 +151,12 @@ Deno.serve(async (req) => {
     "dropoff[latitude]": String(destino.lat),
     "dropoff[longitude]": String(destino.lng),
     "dropoff[nickname]": apelido,
-    "dropoff[formatted_address]": r.formatted_address || busca,
+    "dropoff[formatted_address]": r?.formatted_address || busca,
   });
 
   return json({
     url: `https://m.uber.com/ul/?${q}`,
     precisao: exato ? "exato" : "aproximado",
-    endereco_google: r.formatted_address || "",
+    endereco_google: r?.formatted_address || "",
   });
 });
