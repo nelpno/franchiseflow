@@ -4,7 +4,7 @@
 process.env.TZ = "UTC";
 
 import assert from "node:assert";
-import { edicaoDaVerba, faixaMensalidade, resumoEquipeDigital, mesAtualBRT, mesBRT, FAIXA_DIAS_ANTES, VERBA_MINIMA } from "./pagamentos.js";
+import { edicaoDaVerba, faixaMensalidade, resumoEquipeDigital, mesAtualBRT, mesBRT, FAIXA_DIAS_ANTES, VERBA_MINIMA, verbaMinima } from "./pagamentos.js";
 
 const sub = (over = {}) => ({
   asaas_customer_id: "cus_1",
@@ -73,6 +73,15 @@ for (const l of r) assert.ok(!/margem|amanh|loja|reserv|separ|invent|ticket|líq
 
 // ── verba do anúncio: o que gravar ao corrigir o registro ──
 assert.equal(VERBA_MINIMA, 200);
+const antiga = { created_at: "2026-12-01T02:59:00+00:00" }; // 30/11 às 23h59 em Brasília
+const nova = { created_at: "2026-12-01T03:00:00+00:00" };
+assert.equal(verbaMinima(nova, "2027-01"), 250, "entrou em dezembro: 250 a partir de janeiro");
+assert.equal(verbaMinima(nova, "2026-12"), 200, "dezembro ainda é 200");
+assert.equal(verbaMinima(antiga, "2027-01"), 200, "a rede segue em 200");
+assert.equal(verbaMinima({ age_days: 25 }, "2027-01", new Date("2026-12-26T15:00:00Z")), 250, "visão da rede: 01/12");
+assert.equal(verbaMinima({ age_days: 26 }, "2027-01", new Date("2026-12-26T15:00:00Z")), 200, "visão da rede: 30/11");
+for (const u of [null, undefined, {}, { age_days: null }]) assert.equal(verbaMinima(u, "2027-01"), 200, "sem data: 200");
+assert.equal(verbaMinima(nova, null), 200);
 const emConferencia = { amount: "500.00", status: "pending", proof_url: null };
 assert.deepEqual(edicaoDaVerba(emConferencia, { valor: 500, comprovante: "u" }), { proof_url: "u" }, "só o comprovante: não manda valor nem status");
 assert.deepEqual(edicaoDaVerba(emConferencia, { valor: 500 }), {}, "nada mudou");

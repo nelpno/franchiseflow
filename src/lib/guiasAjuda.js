@@ -536,7 +536,7 @@ export const GUIAS = [
       { titulo: "Não apareceu o código Pix?", texto: "Toque em Ver como pagar e em Atualizar cobrança para gerar de novo. Se ainda não aparecer, use o boleto ou fale com a Maxi.", botao: "Atualizar cobrança", imagem: "/tutoriais/pagamentos-5.webp" },
       { titulo: "Confirme", texto: "No Pix, o app confirma sozinho em poucos minutos. Para conferir na hora, toque aqui.", botao: "Já paguei, verificar agora", imagem: "/tutoriais/pagamentos-6.webp" },
     ],
-    nota: "Se atrasar: no 1º e no 2º dia depois do vencimento aparece uma faixa vermelha, mas o app segue normal. A partir do 3º dia o app mostra só a tela de pagamento; ainda dá para pagar, trocar de unidade e lançar venda. A verba do anúncio é à parte (sem fundo de marketing): mínimo de R$ 200, no Pix CNPJ 00.494.317/0001-21. O que o anúncio e o robô trouxeram no mês fica em Marketing, no quadro Resumo do mês.",
+    nota: "Se atrasar: no 1º e no 2º dia depois do vencimento aparece uma faixa vermelha, mas o app segue normal. A partir do 3º dia o app mostra só a tela de pagamento; ainda dá para pagar, trocar de unidade e lançar venda. A verba do anúncio é à parte (sem fundo de marketing): o mínimo da sua unidade aparece no quadro Verba do anúncio, e o Pix é no CNPJ 00.494.317/0001-21. O que o anúncio e o robô trouxeram no mês fica em Marketing, no quadro Resumo do mês.",
     whatsapp: "Este guia mostra onde pagar a mensalidade da Equipe Digital Maxi, por Pix ou boleto, e o que acontece se atrasar.",
   },
   {
@@ -554,7 +554,7 @@ export const GUIAS = [
     passos: [
       { titulo: "Abra Marketing", texto: "Toque em Mais e em Marketing e desça até o quadro Verba do anúncio. O mesmo quadro também fica em Pagamentos.", botao: "Verba do anúncio", imagem: "/tutoriais/verba-marketing-1.webp" },
       { titulo: "Confira o mês", texto: "O mês fica logo abaixo do título. Nos últimos 5 dias do mês, ele já abre no mês seguinte; troque se precisar.", imagem: "/tutoriais/verba-marketing-2.webp" },
-      { titulo: "Faça o Pix", texto: "Toque na chave Pix (CNPJ 00.494.317/0001-21) para copiar e faça o Pix no app do seu banco. O mínimo é R$ 200 por mês.", botao: "Copiar", imagem: "/tutoriais/verba-marketing-3.webp" },
+      { titulo: "Faça o Pix", texto: "Toque na chave Pix (CNPJ 00.494.317/0001-21) para copiar e faça o Pix no app do seu banco. O mínimo da sua unidade aparece nesse quadro.", botao: "Copiar", imagem: "/tutoriais/verba-marketing-3.webp" },
       { titulo: "Informe o valor", texto: "Digite o valor do Pix. Mandou o mesmo do mês passado? Toque em Usar o valor de… e ele entra pronto.", botao: "Valor do Pix", campo: true, imagem: "/tutoriais/verba-marketing-4.webp" },
       { titulo: "Anexe o comprovante", texto: "Escolha o comprovante do Pix: foto da tela do banco ou PDF.", botao: "Anexar", imagem: "/tutoriais/verba-marketing-5.webp" },
       { titulo: "Registre", texto: "O registro fica Em conferência até a Maxi conferir. Errou o valor ou o comprovante? Enquanto estiver Em conferência ou Recusada, dá para corrigir ali mesmo. Confirmada quer dizer que o pagamento foi conferido; a campanha é colocada no ar pela Maxi depois. Quer pôr mais verba no mesmo mês? Faça outro Pix e toque em Mandar mais verba.", botao: "Registrar pagamento", imagem: "/tutoriais/verba-marketing-6.webp" },

@@ -388,7 +388,7 @@ t("HelpTip: 17 campos, com texto e exemplo", () => {
   assert.match(HELP_TIPS.bairrosTaxaPropria.texto, /Teste rápido/);
   assert.match(HELP_TIPS.freteBairroSemCalculado.texto, /suporte/);
   for (const h of Object.values(HELP_TIPS)) assert.ok(h.titulo && h.texto && h.exemplo);
-  assert.match(HELP_TIPS.verbaMarketing.texto, /R\$ 200/);
+  assert.match(HELP_TIPS.verbaMarketing.texto, /mínimo da sua unidade/); // varia: R$ 200 ou R$ 250 (verbaMinima)
   assert.match(HELP_TIPS.verbaMarketing.texto, /14%/);
   assert.match(HELP_TIPS.verbaMarketing.exemplo, /R\$ 172/);
 });

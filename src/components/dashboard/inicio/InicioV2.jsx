@@ -154,7 +154,7 @@ export default function InicioV2({
   const falhouMarketing = falhas.includes("marketing");
   if (modoReduzido) {
     // Unidade que ainda não vendeu: igual à Início de sempre, só as obrigações.
-    return <FinancialObligationsCard marketingPayment={marketingPayment} ocultarMarketing={falhouMarketing || ocultarVerba} mesAlvo={mesAlvoMarketing()} />;
+    return <FinancialObligationsCard franchise={franchise} marketingPayment={marketingPayment} ocultarMarketing={falhouMarketing || ocultarVerba} mesAlvo={mesAlvoMarketing()} />;
   }
 
   const resumosOk = !falhas.includes("resumos");
@@ -230,6 +230,7 @@ export default function InicioV2({
         <Bloco id="agora">
         <InicioAgora
           evoId={evoId}
+          franchise={franchise}
           avisoEstoque={estoque.aviso}
           estoqueCarregando={estoque.carregando}
           esperandoConhecido={esperando.lista !== undefined}
@@ -252,6 +253,7 @@ export default function InicioV2({
         <Bloco id="atalhos"><InicioAtalhos /></Bloco>
         <Bloco id="obrigacoes">
         <FinancialObligationsCard
+          franchise={franchise}
           marketingPayment={marketingPayment}
           ocultarMensalidade={mensalidadeNoAgora}
           ocultarMarketing={falhouMarketing || marketingNoAgora}

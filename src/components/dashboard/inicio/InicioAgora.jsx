@@ -30,7 +30,7 @@ function AReceberFaixa({ aReceber }) {
 }
 
 export default function InicioAgora({
-  evoId, avisoEstoque, estoqueCarregando = false, esperandoConhecido = true, temEspera = false,
+  evoId, franchise, avisoEstoque, estoqueCarregando = false, esperandoConhecido = true, temEspera = false,
   subscription, purchaseOrders, aReceber, agora, marketingPayment, botActive, botConfigured, botSilentDays,
   hasRecentSales, onOpenPaymentSheet, onTentarDeNovo,
 }) {
@@ -52,6 +52,7 @@ export default function InicioAgora({
         )}
         {agora?.mostrarPrioridade && !estoqueCarregando && (
           <PriorityAction
+            franchise={franchise}
             avisoEstoque={avisoEstoque}
             marketingPayment={marketingPayment}
             botActive={botActive}

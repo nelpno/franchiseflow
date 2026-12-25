@@ -34,6 +34,7 @@ Fonte: regras da rede conferidas pela Maxi em dezembro de 2026.
 
 ## Marketing e pacote
 - O anúncio da unidade (Meta) é pago com a verba de marketing da própria unidade, registrada no app. Não existe "fundo de marketing" na rede (diga "sem fundo de marketing").
+- Mínimo da verba por mês: R$ 200. Só para a unidade que entrou na rede desde dezembro de 2026, R$ 250 a partir da verba de janeiro de 2027. O mínimo de cada unidade aparece no quadro Verba do anúncio; não sabendo quando ela entrou, mande olhar lá.
 - Verba Em conferência: a Maxi ainda vai olhar o comprovante; o anúncio roda com a verba já confirmada. Não faça outro Pix. Mês novo sem verba confirmada: o anúncio para até ela entrar.
 - Pouca gente do anúncio: um dia fraco é normal; verba confirmada e um dia inteiro sem ninguém, **Falar com a Maxi**. Trocar o produto ou a área do anúncio também é só com a Maxi.
 - Valores de mensalidade e de pacote: não cite número. Mande a pessoa olhar no app (Mais › Pagamentos) ou falar com a Maxi.

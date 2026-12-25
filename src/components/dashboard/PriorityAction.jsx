@@ -8,6 +8,8 @@ import { nomesResumidos } from "@/lib/campeoes";
 import { nomeCurtoProduto } from "@/lib/customerActions";
 import { textoCorte } from "@/lib/cicloPedido";
 import { registrarEvento } from "@/lib/telemetria";
+import { formatBRLInteger } from "@/lib/formatters";
+import { verbaMinima } from "@/lib/pagamentos";
 
 // Exibição contada uma vez por aviso, por abertura do app. Sem nome de produto: só o tipo e quantos.
 const jaVistos = new Set();
@@ -99,16 +101,17 @@ const SCENARIOS = [
       const m = marketingDoMesAlvo(marketingPayment);
       return !m || m.status === "rejected";
     },
-    render: ({ marketingPayment }) => {
+    render: ({ marketingPayment, franchise }) => {
       const m = marketingDoMesAlvo(marketingPayment);
-      const mes = format(mesAlvoMarketing(), "MMMM", { locale: ptBR });
+      const alvo = mesAlvoMarketing();
+      const mes = format(alvo, "MMMM", { locale: ptBR });
       const recusada = m?.status === "rejected";
       return {
         icon: "campaign",
         title: recusada ? `Verba do anúncio de ${mes} recusada` : `Verba do anúncio de ${mes}`,
         subtitle: recusada
           ? m.rejection_reason || "Confira o comprovante e reenvie."
-          : `Vale para ${mes} inteiro, mínimo de R$ 200`,
+          : `Vale para ${mes} inteiro, mínimo de ${formatBRLInteger(verbaMinima(franchise, format(alvo, "yyyy-MM")))}`,
         cta: recusada ? "Corrigir" : "Registrar",
         navigateTo: "/Marketing?ir=verba",
         tom: "maxi",
@@ -139,8 +142,8 @@ export function cenarioPrioritario(ctx) {
 // `semTudoEmDia` (S18, Início nova): quando o "Agora" já mostra outra pendência, o "Tudo em
 // dia!" sem cenário contradiz a tela — aí o cartão não aparece. Sem a prop, nada muda.
 // `solto`: fora da lista do "Agora" (Início antiga).
-export default function PriorityAction({ avisoEstoque, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription, onOpenPaymentSheet, semTudoEmDia = false, solto = false }) {
-  const ctx = { avisoEstoque, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription };
+export default function PriorityAction({ franchise, avisoEstoque, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription, onOpenPaymentSheet, semTudoEmDia = false, solto = false }) {
+  const ctx = { franchise, avisoEstoque, marketingPayment, botActive, botConfigured, botSilentDays, hasRecentSales, subscription };
   const activeScenario = cenarioPrioritario(ctx);
 
   const deEstoque = DE_ESTOQUE.includes(activeScenario?.key);

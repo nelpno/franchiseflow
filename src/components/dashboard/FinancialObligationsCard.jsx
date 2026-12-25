@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatBRL, formatBRLInteger } from "@/lib/formatters";
 import { getMarketingTargetMonth } from "@/lib/franchiseUtils";
-import { VERBA_MINIMA } from "@/lib/pagamentos";
+import { verbaMinima } from "@/lib/pagamentos";
 import { useSubscriptionStatus, useVirarFaturaPaga } from "@/hooks/useSubscriptionStatus";
 import SubscriptionPaymentSheet from "@/components/shared/SubscriptionPaymentSheet";
 import AvisoLinha from "@/components/shared/AvisoLinha";
@@ -16,7 +16,7 @@ const mesPorExtenso = (data) => format(data, "MMMM", { locale: ptBR });
 // vencimento, ação prioritária quando vencida) e passa `ocultarMensalidade` para não repetir; e
 // `ocultarMarketing` quando a leitura do marketing falhou (o vazio viraria "registre a verba").
 // 24/12/2026: linhas iguais às do "Agora" (AvisoLinha); a verba leva direto ao quadro dela.
-export default function FinancialObligationsCard({ marketingPayment, ocultarMensalidade = false, ocultarMarketing = false, mesAlvo = null, className = "" }) {
+export default function FinancialObligationsCard({ franchise, marketingPayment, ocultarMensalidade = false, ocultarMarketing = false, mesAlvo = null, className = "" }) {
   const { subscription, isLoading, checkPaymentNow, isChecking } = useSubscriptionStatus();
   const [sheetOpen, setSheetOpen] = useState(false);
   useVirarFaturaPaga(subscription, checkPaymentNow);
@@ -59,7 +59,7 @@ export default function FinancialObligationsCard({ marketingPayment, ocultarMens
           tom={recusada ? "urgente" : "maxi"}
           icone={recusada ? "error" : "campaign"}
           titulo={recusada ? `Verba do anúncio de ${mesDaVerba} recusada` : `Verba do anúncio de ${mesDaVerba}`}
-          detalhe={recusada ? verba.rejection_reason || "Confira o comprovante e reenvie." : `Vale para ${mesDaVerba} inteiro, mínimo de ${formatBRLInteger(VERBA_MINIMA)}`}
+          detalhe={recusada ? verba.rejection_reason || "Confira o comprovante e reenvie." : `Vale para ${mesDaVerba} inteiro, mínimo de ${formatBRLInteger(verbaMinima(franchise, format(alvo, "yyyy-MM")))}`}
           acao={recusada ? "Corrigir" : "Registrar"}
           to="/Marketing?ir=verba"
         />

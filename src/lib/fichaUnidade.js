@@ -17,6 +17,7 @@ import { dataCurta, haDias } from "./adminFormat.js";
 import { DIAS_SEM_VENDA_NOVA, linhaDaFicha, mensalidadeVencida, rotuloMesVerba, semVerba, sinaisUnidade } from "./networkOverview.js";
 import { DIAS_ROBO_DESLIGADO, PALAVRAS_PROIBIDAS, mensagemDaFicha, mensagemPelosPontos, temPalavraProibida } from "./mensagemFranqueado.js";
 import { pontosDaGestao } from "./gestaoUnidade.js";
+import { TEXTO_VERBA_MINIMA } from "./pagamentos.js";
 import { conduzidaPeloNelson } from "./csMural.js";
 
 export { PALAVRAS_PROIBIDAS, temPalavraProibida };
@@ -215,7 +216,7 @@ export function diagnosticar(unit) {
 const ROTEIROS = {
   sem_venda: [
     "Está tudo bem? Aconteceu alguma coisa?",
-    "Quer voltar a anunciar? A verba mínima é R$ 200 por mês.",
+    `Quer voltar a anunciar? A verba mínima é ${TEXTO_VERBA_MINIMA} por mês.`,
     "Tem produto em estoque ou precisa fazer pedido?",
   ],
   robo_parado: [
@@ -236,7 +237,7 @@ const ROTEIROS = {
   ],
   sem_verba: [
     "Está tudo bem? Percebi que a verba {mes} ainda não entrou.",
-    "Consigo te ajudar a fazer o PIX agora? O mínimo é R$ 200.",
+    `Consigo te ajudar a fazer o PIX agora? O mínimo é ${TEXTO_VERBA_MINIMA}.`,
     "Quer que eu explique de novo como funciona a verba de anúncio?",
   ],
   mensalidade: [

@@ -6,6 +6,7 @@
 // Puro, sem alias "@/": node src/lib/networkOverview.test.mjs
 import { formatPct } from "./formatters.js";
 import { dataCurta, haDias, nomeMes } from "./adminFormat.js";
+import { TEXTO_VERBA_MINIMA } from "./pagamentos.js";
 
 // ---------- limites (a única cópia) ----------
 
@@ -317,7 +318,7 @@ export const FILTROS = {
     chip: "Sem verba do mês",
     // `meses` (opcional) = a overview ou uma linha dela: nomeia o mês do calendário.
     titulo: (n, meses) => textoSemVerba(n, meses),
-    oQueFazer: "Sem verba o anúncio para. Lembre com carinho: o mínimo é R$ 200 e a campanha sobe assim que o pagamento é confirmado.",
+    oQueFazer: `Sem verba o anúncio para. Lembre com carinho: o mínimo é ${TEXTO_VERBA_MINIMA} e a campanha sobe assim que o pagamento é confirmado.`,
     match: semVerba,
     ordem: (a, b) => (num(b.rev_90d) || 0) - (num(a.rev_90d) || 0),
   },

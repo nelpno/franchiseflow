@@ -8,8 +8,23 @@ import { formatBRL, formatBRLInteger } from "./formatters.js";
 // Depois do vencimento quem avisa é a faixa vermelha da carência (S5.3).
 export const FAIXA_DIAS_ANTES = 3;
 
-// Verba do anúncio: mínimo fixo por mês, igual para toda unidade (rever em 2027).
+// Verba do anúncio, mínimo por mês: R$ 200 na rede; R$ 250 para quem entrou desde dezembro de 2026 (a mesma virada do pacote),
+// valendo da verba de janeiro de 2027 em diante (Nelson, 25/12/2026). O banco repete a regra em cs_unit_motives.
 export const VERBA_MINIMA = 200;
+export const VERBA_MINIMA_NOVA = 250;
+export const TEXTO_VERBA_MINIMA = "R$ 200 (R$ 250 para quem entrou desde dezembro)";
+const ENTROU_DESDE = "2026-12-01";
+const VALE_DO_MES = "2027-01";
+
+/** `unidade` = linha de franchises (created_at) ou da visão da rede (age_days); `mes` = 'YYYY-MM' da verba. */
+export function verbaMinima(unidade, mes, hoje = new Date()) {
+  const porIdade = !unidade?.created_at && Number.isFinite(unidade?.age_days);
+  if (!unidade?.created_at && !porIdade) return VERBA_MINIMA;
+  const dia = dataCivilBRT(porIdade ? hoje : new Date(unidade.created_at)); // data de Brasília, em partes
+  if (porIdade) dia.setDate(dia.getDate() - unidade.age_days);
+  const entrou = [dia.getFullYear(), dia.getMonth() + 1, dia.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  return entrou >= ENTROU_DESDE && String(mes || "") >= VALE_DO_MES ? VERBA_MINIMA_NOVA : VERBA_MINIMA;
+}
 // Chave Pix da Maxi Massas (verba do anúncio e pedidos à fábrica).
 export const CNPJ_PIX_MAXI = "00.494.317/0001-21";
 

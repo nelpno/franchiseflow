@@ -686,7 +686,7 @@ Nos caminhos dos guias, "›" quer dizer "toque em". Exemplo: "Mais › Pagament
    - Imagem: tela Marketing. Contorno no quadro **Verba do anúncio**.
 2. Confira o mês, logo abaixo do título. Nos últimos 5 dias do mês, ele já abre no mês seguinte; troque se precisar.
    - Imagem: seletor do mês. Contorno no mês.
-3. Toque na chave Pix (CNPJ 00.494.317/0001-21) para copiar e faça o Pix no app do seu banco. O mínimo é R$ 200.
+3. Toque na chave Pix (CNPJ 00.494.317/0001-21) para copiar e faça o Pix no app do seu banco. O mínimo da sua unidade aparece nesse quadro.
    - Imagem: caixa da chave Pix. Contorno na caixa.
 4. Digite em **Valor do Pix** quanto você mandou. Foi o mesmo do mês passado? Toque em **Usar o valor de…**.
    - Imagem: campo do valor. Contorno no campo.

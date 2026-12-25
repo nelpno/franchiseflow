@@ -525,6 +525,7 @@ export function mensagemDoCartao(card) {
         dias: card?.days_since_last_sale,
         // mês da verba: o Mural não traz; o do calendário em SP serve (nos últimos 5 dias o alvo é o seguinte, raro aqui)
         mes: card?.marketing_month || mesEmSP(),
+        minimo: Number(/mínimo R\$ (\d+)/.exec(card?.motive_evidence || "")?.[1]) || undefined, // vem do banco, por unidade
       });
   const outras = extrasDaPauta(card).map(fraseDoAssunto).filter(Boolean);
   return [base, ...outras.map((t) => `Outra coisa: ${t}`)].join("\n\n");

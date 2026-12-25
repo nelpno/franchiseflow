@@ -30,7 +30,7 @@ import {
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
 import { formatBRL, formatBRLInteger } from "@/lib/formatters";
-import { edicaoDaVerba, VERBA_MINIMA } from "@/lib/pagamentos";
+import { edicaoDaVerba, verbaMinima } from "@/lib/pagamentos";
 import { registrarEvento } from "@/lib/telemetria";
 import ChavePixVerba from "@/components/marketing/ChavePixVerba";
 import { BTN_CONTORNO_MARCA, BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
@@ -219,7 +219,8 @@ export default function MarketingPaymentSection({ onPronto }) {
   const totalMes = [currentPayment, ...extras]
     .filter((p) => p && p.status !== "rejected")
     .reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
-  const minAmount = extraMode ? 1 : VERBA_MINIMA;
+  const minimoDoMes = verbaMinima(ctxFranchise, selectedMonth);
+  const minAmount = extraMode ? 1 : minimoDoMes;
   const mesNome = nomeDoMes(parseISO(`${selectedMonth}-15`));
   // Em 43% dos meses a unidade manda o mesmo valor do mês anterior (dez/2026): um toque preenche.
   const chaveMesAnterior = format(addMonths(parseISO(`${selectedMonth}-15`), -1), "yyyy-MM");
@@ -446,7 +447,7 @@ export default function MarketingPaymentSection({ onPronto }) {
           <p className="min-w-0 flex-1 text-sm leading-snug text-ink-2">
             {extraMode
               ? "Mais verba para o mesmo mês."
-              : <>{selectedMonth >= getDefaultMonth() && "Roda o mês inteiro. "}Mínimo de {formatBRLInteger(VERBA_MINIMA)}.</>}
+              : <>{selectedMonth >= getDefaultMonth() && "Roda o mês inteiro. "}Mínimo de {formatBRLInteger(minimoDoMes)}.</>}
           </p>
         ))}
       </div>

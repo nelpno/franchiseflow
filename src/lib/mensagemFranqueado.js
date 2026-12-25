@@ -11,7 +11,7 @@ import { PALAVRAS_PROIBIDAS } from "./customerActions.js";
 import { dataCurta, nomeMes, primeiroNome } from "./adminFormat.js";
 import { linhaDaFicha, nomeCurto, sinaisUnidade } from "./networkOverview.js";
 import { formatBRL } from "./formatters.js";
-import { CNPJ_PIX_MAXI } from "./pagamentos.js";
+import { CNPJ_PIX_MAXI, VERBA_MINIMA, verbaMinima } from "./pagamentos.js";
 
 export { CNPJ_PIX_MAXI, PALAVRAS_PROIBIDAS };
 
@@ -37,9 +37,9 @@ const TEXTOS = {
       ? `Vi que a unidade ${c.unidade} ainda não registrou venda no painel. Está tudo bem por aí? Posso te ligar hoje para vermos isso juntos?`
       : `Vi que a unidade ${c.unidade} está sem venda há ${c.dias} ${c.dias === 1 ? "dia" : "dias"}. Está tudo bem por aí? Posso te ligar hoje para vermos isso juntos?`,
   sem_verba: (c) =>
-    `Passando para lembrar da verba de anúncio de ${nomeMes(c.mes) || "este mês"} da unidade ${c.unidade}. O mínimo é R$ 200 e, assim que o pagamento é confirmado, a campanha sobe. Qualquer dúvida, é só me chamar.`,
+    `Passando para lembrar da verba de anúncio de ${nomeMes(c.mes) || "este mês"} da unidade ${c.unidade}. O mínimo é R$ ${c.minimo} e, assim que o pagamento é confirmado, a campanha sobe. Qualquer dúvida, é só me chamar.`,
   verba_adiantar: (c) =>
-    `A verba de anúncio de ${nomeMes(c.mes) || "o próximo mês"} da unidade ${c.unidade} já pode ser paga. O mínimo é R$ 200 e a campanha sobe assim que o pagamento é confirmado. Qualquer dúvida, é só me chamar.`,
+    `A verba de anúncio de ${nomeMes(c.mes) || "o próximo mês"} da unidade ${c.unidade} já pode ser paga. O mínimo é R$ ${c.minimo} e a campanha sobe assim que o pagamento é confirmado. Qualquer dúvida, é só me chamar.`,
   pedir_comprovante: (c) =>
     `Pode me mandar a foto do comprovante da verba de ${nomeMes(c.mes) || "anúncio"} da unidade ${c.unidade}? Obrigado!`,
   mensalidade: (c) =>
@@ -81,7 +81,7 @@ export const MOTIVOS_MENSAGEM = Object.keys(TEXTOS).filter((k) => k !== "default
  *     mes: 'YYYY-MM', dias: número, vencimento: 'YYYY-MM-DD',
  *     link: URL de pagamento (só o motivo "mensalidade" usa; sem ela, pergunta antes de mandar) })
  */
-export function montarMensagemFranqueado({ motivo, nome, franchiseName, mes, dias, vencimento, link, pedidoEm } = {}) {
+export function montarMensagemFranqueado({ motivo, nome, franchiseName, mes, dias, vencimento, link, pedidoEm, minimo } = {}) {
   const chave = ALIAS[motivo] || motivo;
   const primeiro = primeiroNome(nome);
   const ctx = {
@@ -91,6 +91,7 @@ export function montarMensagemFranqueado({ motivo, nome, franchiseName, mes, dia
     vencimento: vencimento ? dataCurta(vencimento) : "",
     link: link || null,
     pedidoEm: pedidoEm || null,
+    minimo: minimo || VERBA_MINIMA,
   };
   const corpo = (TEXTOS[chave] || TEXTOS.default)(ctx);
   return `${primeiro ? `Oi, ${primeiro}!` : "Oi!"} ${corpo}`;
@@ -109,7 +110,7 @@ export function mensagemParaUnidade(row, { motivoReserva = null, motivoForcado =
   const dadosPorMotivo = {
     sem_venda: { dias: row.days_since_last_sale },
     robo_parado: { dias: row.days_since_last_bot },
-    sem_verba: { mes: row.marketing_month },
+    sem_verba: { mes: row.marketing_month, minimo: verbaMinima(row, row.marketing_month) },
     mensalidade: { vencimento: row.subscription_due_date },
     stopped_buying: { dias: row.days_since_last_po },
     key_stock_zero: { pedidoEm },

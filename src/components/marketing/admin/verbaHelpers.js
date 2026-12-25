@@ -8,6 +8,7 @@
 import { JANELA_VENDA_DIAS, semVerba, semVenda, semVendaDias, semVendaNaJanela, caiu, deltaVendas, novaNaTrilha, mesesVerba } from "../../../lib/networkOverview.js";
 import { nomeMes, diasDesde, haDias, formatPct } from "../../../lib/adminFormat.js";
 import { montarMensagemFranqueado } from "../../../lib/mensagemFranqueado.js";
+import { verbaMinima } from "../../../lib/pagamentos.js";
 
 const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
 
@@ -205,6 +206,7 @@ export function montarListasVerba({
 export function montarMensagemVerba(mes, row = null) {
   return montarMensagemFranqueado({
     motivo: "sem_verba",
+    minimo: verbaMinima(row, mes),
     mes,
     nome: row?.owner_name,
     franchiseName: row?.franchise_name,
@@ -228,6 +230,7 @@ export function montarMensagemComprovante(mes, row = null) {
 export function montarMensagemAdiantar(mesAlvo, row = null) {
   return montarMensagemFranqueado({
     motivo: "verba_adiantar",
+    minimo: verbaMinima(row, mesAlvo),
     mes: mesAlvo,
     nome: row?.owner_name,
     franchiseName: row?.franchise_name,
