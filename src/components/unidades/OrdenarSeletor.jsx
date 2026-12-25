@@ -16,7 +16,7 @@ export default function OrdenarSeletor({ ordem, direcao, onEscolher, onInverter 
           id="ordenar-unidades"
           value={ordem || ""}
           onChange={(e) => onEscolher(e.target.value || null)}
-          className="w-full min-w-0 flex-1 truncate border-0 bg-transparent text-sm font-medium text-ink focus:outline-none focus:ring-0"
+          className="h-full w-full min-w-0 flex-1 truncate border-0 bg-transparent text-sm font-medium text-ink focus:outline-none focus:ring-0"
         >
           <option value="">Padrão</option>
           {ORDEM_OPCOES_LISTA.map((k) => (
