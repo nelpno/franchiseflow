@@ -290,8 +290,23 @@ begin
   exception when others then falhas := falhas || ('6 ' || sqlstate); end;
 
   -- 7) venda lançada duas vezes: quem resolve é a unidade, então o aviso vai para ela
+  -- (chave aviso_venda_repetida). Desligada: só o admin vê, com os números, e a unidade não recebe nada.
   begin
-    perform public.sentinela_avisar_unidades(now() - interval '24 hours');
+    if public.feature_flag_enabled('aviso_venda_repetida', null) then
+      perform public.sentinela_avisar_unidades(now() - interval '24 hours');
+    else
+      select count(*), string_agg(sentinela_nome(f.name) || ' ' ||
+               (select string_agg('#' || x, ' e ' order by x) from unnest(coalesce(r.do_robo, '{}'::int[]) || coalesce(r.a_mao, '{}'::int[])) x)
+               || ' (' || sentinela_reais(r.valor) || ')', ', ' order by f.name)
+        into n, detalhe
+      from public.sentinela_vendas_repetidas(now() - interval '24 hours') r
+      join franchises f on f.evolution_instance_id = r.franchise_id;
+      if n > 0 then
+        titulos := titulos || 'Venda que parece lançada duas vezes'::text;
+        achados := achados || format('%s. A unidade ainda não foi avisada.', detalhe);
+        links   := links   || '/Unidades'::text;
+      end if;
+    end if;
   exception when others then falhas := falhas || ('7 ' || sqlstate); end;
 
   -- 8) entrega do robô sem endereço (nem na venda nem no cadastro do cliente), 24 h
