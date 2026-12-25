@@ -1,9 +1,7 @@
-import React, { useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { Sale, SaleItem } from "@/entities/all";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -29,7 +27,7 @@ import SaleReceipt from "./SaleReceipt";
 import ChamarUber from "./ChamarUber";
 import ExportButtons from "@/components/shared/ExportButtons";
 import { LISTA, ROTULO } from "@/components/shared/adminUi";
-import { PAYMENT_METHODS, pagamentoDaVenda } from "@/lib/franchiseUtils";
+import { pagamentoDaVenda } from "@/lib/franchiseUtils";
 import { generateReceiptImage, generateReceiptPdf, isMobileDevice, preloadReceiptPdf, shareImage, printReceipt } from "@/lib/shareUtils";
 import { getSaleNetValue } from "@/lib/financialCalcs";
 import { formatBRL as formatCurrency } from "@/lib/formatters";
@@ -37,8 +35,9 @@ import { linhasDesconto } from "@/lib/cupom";
 import { formatPhone, getWhatsAppLink } from "@/lib/whatsappUtils";
 import { SALES_EXPORT_COLUMNS, buildSalesExportRows, produtosPorVenda } from "@/lib/salesExport";
 import { nomeArquivo } from "@/lib/exportSheet";
-import { fireCapiOnConfirm, fireCapiBatch } from "@/lib/capiManual";
-import { patchRecebimento } from "@/lib/recebimento";
+import { fireCapiOnConfirm } from "@/lib/capiManual";
+import { patchRecebimento, hojeBRT } from "@/lib/recebimento";
+import { resumoDaVendaNova } from "@/lib/vitorias";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
@@ -83,17 +82,7 @@ const CONFIRMATION_FILTERS = [
   { value: "confirmed", label: "Confirmadas" },
 ];
 
-const SOURCE_CONFIG = {
-  manual: { label: "Manual", icon: "edit", className: "bg-ink-2/10 text-ink-2" },
-  bot: { label: "Bot", icon: "smart_toy", className: "bg-brand-gold-ink/10 text-brand-gold-ink" },
-};
-
 const ACAO_DA_VENDA = "h-10 gap-1.5 rounded-xl border-surface-line bg-white px-3 text-sm font-medium text-ink-2 shadow-none";
-
-function getPaymentIcon(method) {
-  const pm = PAYMENT_METHODS.find((p) => p.value === method);
-  return pm?.icon || "payments";
-}
 
 
 function formatDateSafe(dateString) {
@@ -104,17 +93,6 @@ function formatDateSafe(dateString) {
     return format(date, "dd/MM/yyyy", { locale: ptBR });
   } catch {
     return "—";
-  }
-}
-
-function formatTimeSafe(dateString) {
-  if (!dateString) return "";
-  try {
-    const date = parseISO(dateString);
-    if (isNaN(date.getTime())) return "";
-    return format(date, "HH:mm");
-  } catch {
-    return "";
   }
 }
 
@@ -137,8 +115,7 @@ export default function TabLancar({
   initialSearch = null,
 }) {
   // S12 (28/09/2026): lista nova ("A receber" com "Recebi", WhatsApp na linha, dias,
-  // paginação de 50) só com a chave ui_v2. Desligada = a tela de sempre.
-  const uiV2 = useFeatureFlag(FEATURE_KEYS.UI_V2);
+  // paginação de 50).
   const uberLigado = useFeatureFlag(FEATURE_KEYS.CHAMAR_UBER);
   const temUber = (sale) => uberLigado && sale.delivery_method === "delivery" && !!sale.customer_address?.trim();
   const [showFormDialog, setShowFormDialog] = useState(autoOpenForm);
@@ -191,8 +168,6 @@ export default function TabLancar({
       avisos.clear();
     };
   }, [franchiseId]);
-  const [isConfirmingAll, setIsConfirmingAll] = useState(false);
-  const [showConfirmAllDialog, setShowConfirmAllDialog] = useState(false);
   // S12.5: lista desenhada de 50 em 50 (os totais saem da lista filtrada INTEIRA).
   const [visiveis, setVisiveis] = useState(PAGINA_VENDAS);
   // S12.4: aviso de descartar mudanças ao fechar a EDIÇÃO (o SaleForm conta se mudou algo).
@@ -202,14 +177,13 @@ export default function TabLancar({
   const formEnviandoRef = useRef(false);
   const [confirmDescartar, setConfirmDescartar] = useState(false);
 
-  // S12.5: "Vendas hoje" da Início abre a lista já em Hoje (?periodo=hoje). Aplica 1 vez,
-  // quando a chave ligada é confirmada (ela chega depois do 1º render).
+  // S12.5: "Vendas hoje" da Início abre a lista já em Hoje (?periodo=hoje). Aplica 1 vez.
   const periodoInicialAplicadoRef = useRef(false);
   useEffect(() => {
-    if (!uiV2 || periodoInicialAplicadoRef.current) return;
+    if (periodoInicialAplicadoRef.current) return;
     periodoInicialAplicadoRef.current = true;
     if (initialPeriod === "today") setPeriod("today");
-  }, [uiV2, initialPeriod]);
+  }, [initialPeriod]);
 
   // "Ver compras" do cartão do cliente: abre em "Todas", sem filtro de recebido, buscando o cliente.
   useEffect(() => {
@@ -253,17 +227,16 @@ export default function TabLancar({
     [vendasDoPeriodo, confirmationFilter]
   );
 
-  // S12.5 (chave ligada): lista por dia, 50 por vez; cabeçalho do dia com o total do dia inteiro.
+  // S12.5: lista por dia, 50 por vez; cabeçalho do dia com o total do dia inteiro.
   const gruposDoDia = useMemo(() => {
-    if (!uiV2) return [];
     const hoje = new Date();
     return agruparPorDia(filteredSales, format(hoje, "yyyy-MM-dd"), format(subDays(hoje, 1), "yyyy-MM-dd"));
-  }, [uiV2, filteredSales]);
+  }, [filteredSales]);
   const gruposNaTela = useMemo(() => gruposVisiveis(gruposDoDia, visiveis), [gruposDoDia, visiveis]);
   const vendasNaTela = gruposNaTela.reduce((n, g) => n + g.vendas.length, 0);
 
-  // S12.1 (chave ligada): caixa "A receber" com todas as vendas carregadas que faltam receber.
-  const aReceber = useMemo(() => (uiV2 ? vendasAReceber(sales) : []), [uiV2, sales]);
+  // S12.1: caixa "A receber" com todas as vendas carregadas que faltam receber.
+  const aReceber = useMemo(() => vendasAReceber(sales), [sales]);
   const aReceberTotal = useMemo(() => resumoVendas(aReceber).total, [aReceber]);
 
   // A venda a receber aparece na caixa do alto E na lista do dia: abre só onde a pessoa tocou.
@@ -370,7 +343,7 @@ export default function TabLancar({
     return alterarRecebimento(sale, !sale.payment_confirmed);
   };
 
-  // S12.6: "Recebi" ganha "Desfazer" no aviso (chave ligada) — o toque errado volta na hora,
+  // S12.6: "Recebi" ganha "Desfazer" no aviso — o toque errado volta na hora,
   // sem ter de achar a venda (e o mês dela) para "Voltar para a receber". O anúncio já recebeu
   // a compra no "Recebi"; desfazer não a retira (igual ao "Voltar para a receber").
   // `restaurarData`: no "Desfazer", a data que a venda tinha antes do "Recebi" (reserva paga na
@@ -389,7 +362,7 @@ export default function TabLancar({
       await Sale.update(sale.id, patch);
       const movidaDe = newValue && patch.sale_date ? sale.sale_date : null;
       const msgRecebido = movidaDe ? "Recebido! A venda passou para hoje." : "Recebido!";
-      if (uiV2 && newValue && geracao === telaGeracaoRef.current) {
+      if (newValue && geracao === telaGeracaoRef.current) {
         const id = toast.success(msgRecebido, {
           action: {
             label: "Desfazer",
@@ -404,9 +377,8 @@ export default function TabLancar({
           },
         });
         desfazerToastsRef.current.add(id);
-      } else if (uiV2 && newValue) toast.success(msgRecebido);
-      else if (uiV2) toast.success("Voltou para a receber.");
-      else toast.success(newValue ? (movidaDe ? "Pagamento confirmado! A venda passou para hoje." : "Pagamento confirmado!") : "Confirmação removida.");
+      } else if (newValue) toast.success(msgRecebido);
+      else toast.success("Voltou para a receber.");
       // Dispara CAPI Purchase apenas na flip false -> true
       if (newValue) fireCapiOnConfirm(sale.id);
       onRefresh();
@@ -420,63 +392,6 @@ export default function TabLancar({
         next.delete(sale.id);
         return next;
       });
-    }
-  };
-
-  // Confirm all visible pending sales (batched in groups of 10)
-  const handleConfirmAllVisible = async () => {
-    // S12.6 (P3): o lote divide a trava por venda com o "Recebi" individual e invalida o
-    // "Desfazer" de avisos anteriores dessas vendas.
-    const pendingSales = filteredSales.filter((s) => !s.payment_confirmed && !togglingRef.current.has(s.id));
-    if (pendingSales.length === 0) {
-      setShowConfirmAllDialog(false);
-      if (filteredSales.some((s) => !s.payment_confirmed)) toast.info("Essas vendas já estão sendo marcadas. Aguarde um instante.");
-      return;
-    }
-    pendingSales.forEach((s) => {
-      togglingRef.current.add(s.id);
-      recebimentoSeqRef.current.set(s.id, (recebimentoSeqRef.current.get(s.id) || 0) + 1);
-    });
-
-    setIsConfirmingAll(true);
-    setShowConfirmAllDialog(false);
-    const agora = new Date();
-    let succeeded = 0;
-    let failed = 0;
-    try {
-      const BATCH_SIZE = 10;
-      const succeededIds = [];
-      for (let i = 0; i < pendingSales.length; i += BATCH_SIZE) {
-        const batch = pendingSales.slice(i, i + BATCH_SIZE);
-        const results = await Promise.allSettled(
-          batch.map((s) =>
-            Sale.update(s.id, patchRecebimento(true, agora, s))
-          )
-        );
-        results.forEach((r, idx) => {
-          if (r.status === "fulfilled") {
-            succeeded += 1;
-            succeededIds.push(batch[idx].id);
-          } else {
-            failed += 1;
-          }
-        });
-      }
-      if (failed > 0) {
-        toast.error(`${failed} venda(s) não foram confirmadas.`);
-      }
-      if (succeeded > 0) {
-        toast.success(`${succeeded} venda(s) confirmada(s)!`);
-      }
-      // Dispara CAPI em batch (throttle 5x para nao floodar Meta)
-      if (succeededIds.length > 0) fireCapiBatch(succeededIds);
-      onRefresh();
-    } catch (err) {
-      console.error("Erro ao confirmar vendas em lote:", err);
-      toast.error("Erro ao confirmar vendas.");
-    } finally {
-      pendingSales.forEach((s) => togglingRef.current.delete(s.id));
-      setIsConfirmingAll(false);
     }
   };
 
@@ -501,7 +416,7 @@ export default function TabLancar({
       toast.info("Aguarde: a venda está sendo salva.");
       return;
     }
-    if (uiV2 && editingSale && formDirtyRef.current) {
+    if (editingSale && formDirtyRef.current) {
       setConfirmDescartar(true);
       return;
     }
@@ -540,6 +455,7 @@ export default function TabLancar({
     setPendingReceiptId(null);
     toast.success("Venda registrada!", {
       id: `venda-salva-${nova.id}`,
+      description: resumoDaVendaNova({ sales, nova, hoje: hojeBRT(), brl: formatCurrency }) || undefined,
       action: {
         label: "Comprovante",
         onClick: () => handleShareSaleRef.current?.(nova),
@@ -680,16 +596,6 @@ export default function TabLancar({
     }
     // Venda sem cliente: título legível na lista, em vez de um traço solto (Onda 5).
     return sale.customer_name || "Sem cliente";
-  };
-
-  const getSourceBadge = (source) => {
-    const config = SOURCE_CONFIG[source] || SOURCE_CONFIG.manual;
-    return (
-      <Badge className={`${config.className} rounded-full px-2 py-0.5 text-[11px] font-bold gap-1`}>
-        <MaterialIcon icon={config.icon} size={12} />
-        {config.label}
-      </Badge>
-    );
   };
 
   // Contagem e valor de cada filtro (Todas · A receber · Recebidas): período + busca INTEIROS, nunca só a
@@ -852,15 +758,15 @@ export default function TabLancar({
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-ink">{getContactName(sale)}</p>
           {/* sem "..." aqui: se não couber, desce para a linha de baixo (forma de pagamento e entrega se leem inteiras) */}
-          <p className="text-xs text-ink-2">{detalhes}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+          <p className="text-sm text-ink-2">{detalhes}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm">
             <span className={sale.payment_confirmed ? "text-ok-ink" : "font-semibold text-warn-ink"}>{rotuloRecebimento(sale)}</span>
             {sale.source === "bot" && (
               <span className="rounded-full bg-brand-gold-soft px-1.5 font-semibold text-brand-gold-ink">robô</span>
             )}
           </p>
           {sale.observacoes?.trim() && !aberta && (
-            <p className="mt-1 line-clamp-1 w-fit max-w-full break-words rounded-md bg-warn-soft/50 px-2 py-0.5 text-xs text-warn-ink">
+            <p className="mt-1 line-clamp-1 w-fit max-w-full break-words rounded-md bg-warn-soft/50 px-2 py-0.5 text-sm text-warn-ink">
               {sale.observacoes.trim()}
             </p>
           )}
@@ -895,16 +801,20 @@ export default function TabLancar({
             onClick={(e) => e.stopPropagation()}
             aria-label={`WhatsApp de ${getContactName(sale)}`}
             title="Abrir o WhatsApp do cliente"
-            className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ok-soft text-ok-ink transition-colors active:bg-ok/20 md:hover:bg-ok/20"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ok-soft text-ok-ink transition-colors active:bg-ok/20 md:hover:bg-ok/20"
           >
             <MaterialIcon icon="chat" size={20} />
           </a>
         )}
-        <MaterialIcon
-          icon={aberta ? "expand_less" : "expand_more"}
-          size={20}
-          className="hidden shrink-0 text-ink-3 sm:inline-block"
-        />
+        {/* botão de verdade: abre também pelo teclado e pelo leitor de tela (o clique sobe para a linha) */}
+        <button
+          type="button"
+          aria-expanded={aberta}
+          aria-label={`${aberta ? "Fechar" : "Abrir"} a venda de ${getContactName(sale)}`}
+          className="-mx-2 hidden h-11 w-10 shrink-0 items-center justify-center rounded-lg text-ink-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:flex"
+        >
+          <MaterialIcon icon={aberta ? "expand_less" : "expand_more"} size={20} />
+        </button>
       </div>
     );
   };
@@ -913,118 +823,11 @@ export default function TabLancar({
       const isExpanded = expandedSaleId === sale.id && abertaNaCaixa === naCaixa;
       const saleItemsList = expandedItems[sale.id] || [];
 
-      const Fora = uiV2 ? "div" : Card;
-      const Dentro = uiV2 ? React.Fragment : CardContent;
       return (
-        <Fora
+        <div
           key={sale.id}
-          className={uiV2 ? "" : `bg-white rounded-2xl shadow-sm border border-ink-shadow/5 overflow-hidden border-l-[3px] ${
-            sale.payment_confirmed
-              ? "border-l-ok"
-              : "border-l-[#f59e0b]"
-          }`}
         >
-          <Dentro {...(uiV2 ? {} : { className: "p-0" })}>
-            {/* Main row — lista nova (S12) numa função própria; desligada = a linha de sempre */}
-            {uiV2 ? renderLinhaV2(sale, naCaixa) : (
-              <div
-                className="flex items-center gap-3 p-4 cursor-pointer hover:bg-surface/50 transition-colors"
-                onClick={() => handleToggleExpand(sale.id)}
-              >
-                {/* Payment icon */}
-                <div className="p-2 bg-surface-line/50 rounded-xl shrink-0">
-                  <MaterialIcon
-                    icon={getPaymentIcon(sale.payment_method)}
-                    size={20}
-                    className="text-ink-2"
-                  />
-                </div>
-
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-ink truncate">
-                      {getContactName(sale)}
-                    </span>
-                    {sale.sale_number ? (
-                      <span className="font-mono text-xs text-ink-2/60 shrink-0 tabular-nums">
-                        #{sale.sale_number}
-                      </span>
-                    ) : null}
-                    {getSourceBadge(sale.source)}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-2 mt-0.5">
-                    <span>{formatDateSafe(sale.sale_date || sale.created_at)}{formatTimeSafe(sale.created_at) && ` às ${formatTimeSafe(sale.created_at)}`}</span>
-                    <span className="text-ink-shadow/20">|</span>
-                    <span className="truncate">{pagamentoDaVenda(sale).rotulo}</span>
-                    {sale.delivery_method === "delivery" && (
-                      <span className="flex items-center gap-0.5 text-brand/70">
-                        <MaterialIcon icon="delivery_dining" size={12} />
-                        Entrega
-                      </span>
-                    )}
-                  </div>
-                  {!isExpanded && sale.observacoes?.trim() && (
-                    <div className="flex items-start gap-1 mt-1 w-fit max-w-full text-xs text-[#92400e] bg-[#fef3c7]/50 rounded-md px-2 py-1">
-                      <MaterialIcon icon="sticky_note_2" size={13} className="shrink-0 mt-px text-[#b45309]" />
-                      <span className="line-clamp-2 break-words">{sale.observacoes.trim()}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Values */}
-                <div className="text-right shrink-0">
-                  <p className="font-bold text-ink font-mono-numbers">
-                    {formatCurrency(getSaleNetValue(sale))}
-                  </p>
-                  {(sale.delivery_fee > 0 || sale.discount_amount > 0) && (
-                    <p className="text-xs text-ink-2 font-mono-numbers">
-                      {formatCurrency(sale.value)}
-                      {sale.discount_amount > 0 && ` − ${formatCurrency(sale.discount_amount)} desc`}
-                      {sale.delivery_fee > 0 && ` + ${formatCurrency(sale.delivery_fee)} frete`}
-                    </p>
-                  )}
-                  {sale.discount_amount > 0 && (sale.desconto_origem || Number(sale.credito_usado) > 0) &&
-                    linhasDesconto(sale).map((l) => (
-                      <span key={l.rotulo} className={`mt-0.5 mr-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${sale.desconto_origem === "cupom" || l.credito ? "bg-ok-soft text-ok-ink" : "bg-surface-2 text-ink-2"}`}
-                        data-desconto-origem={l.credito ? "credito" : sale.desconto_origem}>
-                        {l.rotulo} −{formatCurrency(l.valor)}
-                      </span>
-                    ))}
-                </div>
-
-                {/* Confirmation toggle chip */}
-                <button
-                  onClick={(e) => handleToggleConfirmation(e, sale)}
-                  disabled={togglingIds.has(sale.id)}
-                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium shrink-0 min-h-[40px] transition-colors ${
-                    sale.payment_confirmed
-                      ? "bg-ok/10 text-ok-ink border-ok/20"
-                      : "bg-[#fef3c7]/50 text-[#92400e] border-[#f59e0b]/30 hover:bg-ok/5 hover:text-ok-ink hover:border-ok/20"
-                  }`}
-                  title={sale.payment_confirmed ? "Pagamento recebido" : "Marcar como recebido"}
-                >
-                  {togglingIds.has(sale.id) ? (
-                    <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
-                  ) : (
-                    <MaterialIcon
-                      icon={sale.payment_confirmed ? "check_circle" : "radio_button_unchecked"}
-                      size={16}
-                    />
-                  )}
-                  <span className="sr-only sm:not-sr-only">
-                    {sale.payment_confirmed ? "Recebido" : "Pendente"}
-                  </span>
-                </button>
-
-                {/* Expand icon */}
-                <MaterialIcon
-                  icon={isExpanded ? "expand_less" : "expand_more"}
-                  size={20}
-                  className="text-ink-2 shrink-0"
-                />
-              </div>
-            )}
+            {renderLinhaV2(sale, naCaixa)}
 
             {/* Expanded detail */}
             {isExpanded && (
@@ -1063,7 +866,15 @@ export default function TabLancar({
                     <div>
                       <p className={ROTULO}>Produtos</p>
                       {/* quantidade na frente, como se separa o pedido */}
-                      <ul className="mt-1.5 space-y-1.5">
+                      {/* tocar no produto abre a edição: 21 toques sem resposta de 9 pessoas em 14 dias (dez/2026) */}
+                      <ul
+                        className="-mx-2 mt-1.5 cursor-pointer space-y-1.5 rounded-lg px-2 py-1 transition-colors active:bg-surface-2 md:hover:bg-surface-2"
+                        title="Editar a venda"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!window.getSelection()?.toString()) handleEditSale(sale);
+                        }}
+                      >
                         {saleItemsList.map((si) => (
                           <li key={si.id} className="flex items-baseline gap-2 text-sm">
                             <span className="w-7 shrink-0 font-bold font-mono-numbers text-ink">{si.quantity}×</span>
@@ -1076,7 +887,7 @@ export default function TabLancar({
                       </ul>
                     </div>
                   ) : (
-                    <p className="text-xs text-ink-2">
+                    <p className="text-sm text-ink-2">
                       {expandedItems[sale.id] ? "Sem detalhamento de produtos" : "Carregando produtos…"}
                     </p>
                   )}
@@ -1135,168 +946,31 @@ export default function TabLancar({
                     </div>
                   )}
 
-                  {/* Profit margin (sai na lista nova: S12.5) */}
-                  {!uiV2 && saleItemsList.length > 0 && (() => {
-                    const custoTotal = saleItemsList.reduce(
-                      (sum, si) => sum + (parseFloat(si.cost_price) || 0) * (si.quantity || 1),
-                      0
-                    );
-                    const totalRecebido = getSaleNetValue(sale);
-                    const taxaCartao = sale.fee_passed_to_customer ? 0 : (parseFloat(sale.card_fee_amount) || 0);
-                    const lucro = totalRecebido - custoTotal - taxaCartao;
-                    const margem = totalRecebido > 0 ? (lucro / totalRecebido) * 100 : 0;
-                    const isPositive = lucro >= 0;
-
-                    return custoTotal > 0 ? (
-                      <div className="space-y-1 border-t border-surface-line pt-3 text-sm">
-                        <div className="flex justify-between">
-                          <span className="text-ink-2">Custo dos produtos</span>
-                          <span className="font-mono-numbers text-ink-2">
-                            {formatCurrency(custoTotal)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-ink-2">Lucro da venda</span>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`font-bold font-mono-numbers ${
-                                isPositive ? "text-ok-ink" : "text-err"
-                              }`}
-                            >
-                              {formatCurrency(lucro)}
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold inline-flex items-center ${
-                                !isPositive
-                                  ? "bg-err/10 text-err"
-                                  : margem < 25
-                                  ? "bg-[#f59e0b]/10 text-[#b45309]"
-                                  : "bg-ok/10 text-ok-ink"
-                              }`}
-                            >
-                              {!isPositive ? "\u2193" : margem < 25 ? "!" : "\u2191"} {Math.abs(margem).toFixed(0)}%
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null;
-                  })()}
                 </div>
 
-                {/* Actions — lista nova: botões com texto e Excluir longe de Editar (S12.5) */}
-                {uiV2 && <div className="md:col-span-2">{renderAcoesV2(sale)}</div>}
-                {!uiV2 && (
-                <div className="flex flex-wrap gap-1.5 sm:gap-2 pt-1">
-                  {temUber(sale) && <ChamarUber saleId={sale.id} endereco={`${sale.customer_address}|${sale.customer_neighborhood || ""}`} />}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleShareSale(sale);
-                    }}
-                    disabled={sharingSaleId === sale.id}
-                    className="gap-1.5 h-10 min-w-[44px] text-ink-2"
-                  >
-                    {sharingSaleId === sale.id ? (
-                      <>
-                        <MaterialIcon icon="progress_activity" size={14} className="animate-spin" />
-                        <span className="sr-only sm:not-sr-only">Gerando...</span>
-                      </>
-                    ) : (
-                      <>
-                        <MaterialIcon icon="share" size={14} />
-                        <span className="sr-only sm:not-sr-only">Compartilhar</span>
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePrintSale(sale);
-                    }}
-                    disabled={printingSaleId === sale.id}
-                    className="gap-1.5 h-10 min-w-[44px] text-ink-2"
-                  >
-                    {printingSaleId === sale.id ? (
-                      <>
-                        <MaterialIcon icon="progress_activity" size={14} className="animate-spin" />
-                        <span className="sr-only sm:not-sr-only">Imprimindo...</span>
-                      </>
-                    ) : (
-                      <>
-                        <MaterialIcon icon="print" size={14} />
-                        <span className="sr-only sm:not-sr-only">Imprimir</span>
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handlePdfSale(sale);
-                    }}
-                    disabled={pdfSaleId === sale.id}
-                    className="gap-1.5 h-10 min-w-[44px] text-ink-2"
-                  >
-                    <MaterialIcon
-                      icon={pdfSaleId === sale.id ? "progress_activity" : "download"}
-                      size={14}
-                      className={pdfSaleId === sale.id ? "animate-spin" : ""}
-                    />
-                    <span className="sr-only sm:not-sr-only">{pdfSaleId === sale.id ? "Gerando..." : "PDF"}</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEditSale(sale);
-                    }}
-                    className="gap-1.5 h-10 min-w-[44px] text-ink-2"
-                  >
-                    <MaterialIcon icon="edit" size={14} />
-                    <span className="sr-only sm:not-sr-only">Editar</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeletingSale(sale);
-                    }}
-                    className="gap-1.5 h-10 min-w-[44px] text-brand border-brand/30 hover:bg-brand/5"
-                  >
-                    <MaterialIcon icon="delete" size={14} />
-                    <span className="sr-only sm:not-sr-only">Excluir</span>
-                  </Button>
-                </div>
-                )}
+                {/* Ações: botões com texto e Excluir longe de Editar (S12.5) */}
+                <div className="md:col-span-2">{renderAcoesV2(sale)}</div>
               </div>
             )}
-          </Dentro>
-        </Fora>
+        </div>
       );
   };
 
   return (
     <div className="space-y-4">
-      {/* Barra da lista. No celular: período, busca + baixar, recebimento (a Nova Venda fica ao lado do
-          título e no "+" da barra de baixo). No computador: Nova Venda, período e busca na mesma linha. */}
+      {/* Barra da lista. No celular: período, busca + baixar, recebimento (a Nova venda fica ao lado do
+          título e no "+" da barra de baixo). No computador: Nova venda, período e busca na mesma linha. */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <Button
           onClick={handleNewSale}
           className="hidden shrink-0 gap-1.5 rounded-xl bg-brand px-4 font-semibold text-white hover:bg-brand-dark md:inline-flex md:h-11"
         >
           <MaterialIcon icon="add_circle" size={18} />
-          Nova Venda
+          Nova venda
         </Button>
 
         {/* Período: os quatro cabem na largura do celular (360 px); abaixo disso, rola sem barra visível. */}
-        <div role="group" aria-label="Período" className="flex h-12 items-stretch gap-0.5 overflow-x-auto rounded-xl border border-surface-line bg-white p-[3px] [scrollbar-width:none] md:h-11 md:shrink-0">
+        <div role="group" aria-label="Período" className="flex h-12 items-stretch gap-0.5 overflow-x-auto rounded-xl border border-surface-line bg-white p-[3px] [scrollbar-width:none] md:shrink-0">
           {PERIOD_FILTERS.map((pf) => {
             const isActive = period === pf.value;
             const tom = isActive ? "bg-brand-soft font-semibold text-brand-dark" : "text-ink-2 md:hover:bg-surface";
@@ -1314,7 +988,7 @@ export default function TabLancar({
                       setMonthOffset((o) => Math.max(MONTH_OFFSET_MIN, o - 1));
                     }}
                     disabled={prevDisabled}
-                    className="flex w-8 items-center justify-center rounded-l-[9px] transition-opacity active:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30 md:hover:bg-black/10"
+                    className="flex w-10 items-center justify-center rounded-l-[9px] transition-opacity active:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30 md:hover:bg-black/10"
                   >
                     <MaterialIcon icon="chevron_left" size={18} />
                   </button>
@@ -1323,9 +997,10 @@ export default function TabLancar({
                     aria-label={`Filtrar por ${monthLabel}`}
                     aria-pressed={isActive}
                     onClick={() => setPeriod("month")}
-                    className="min-w-[64px] whitespace-nowrap text-center text-xs font-semibold font-mono-numbers md:min-w-[80px] md:text-sm"
+                    className="min-w-[52px] whitespace-nowrap text-center text-sm font-semibold font-mono-numbers md:min-w-[80px]"
                   >
-                    {monthLabel}
+                    <span className="md:hidden">{monthLabel.replace("/20", "/")}</span>
+                    <span className="hidden md:inline">{monthLabel}</span>
                   </button>
                   <button
                     type="button"
@@ -1335,7 +1010,7 @@ export default function TabLancar({
                       setMonthOffset((o) => Math.min(0, o + 1));
                     }}
                     disabled={nextDisabled}
-                    className="flex w-8 items-center justify-center rounded-r-[9px] transition-opacity active:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30 md:hover:bg-black/10"
+                    className="flex w-10 items-center justify-center rounded-r-[9px] transition-opacity active:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30 md:hover:bg-black/10"
                   >
                     <MaterialIcon icon="chevron_right" size={18} />
                   </button>
@@ -1349,7 +1024,7 @@ export default function TabLancar({
                 aria-pressed={isActive}
                 aria-label={pf.label}
                 onClick={() => setPeriod(pf.value)}
-                className={`flex-1 whitespace-nowrap rounded-[9px] px-1 text-xs font-medium transition-colors sm:text-sm lg:flex-none lg:px-3 ${tom}`}
+                className={`flex-1 whitespace-nowrap rounded-[9px] px-1 text-sm font-medium transition-colors lg:flex-none lg:px-3 ${tom}`}
               >
                 {pf.curto ? <><span className="md:hidden">{pf.curto}</span><span className="hidden md:inline">{pf.label}</span></> : pf.label}
               </button>
@@ -1386,7 +1061,7 @@ export default function TabLancar({
           {CONFIRMATION_FILTERS.map((cf) => {
             const ativo = confirmationFilter === cf.value;
             const { n, total } = statsDoFiltro[cf.value];
-            const rotulo = uiV2 ? ({ all: "Todas", pending: "A receber", confirmed: "Recebidas" }[cf.value] || cf.label) : cf.label;
+            const rotulo = { all: "Todas", pending: "A receber", confirmed: "Recebidas" }[cf.value] || cf.label;
             const tomDoN = cf.value === "pending" && n > 0 ? "font-bold text-warn-ink" : ativo ? "" : "text-ink-3";
             return (
               <button
@@ -1396,10 +1071,10 @@ export default function TabLancar({
                 onClick={() => setConfirmationFilter(cf.value)}
                 className={`min-w-0 rounded-xl px-1 py-2 text-center transition-colors ${ativo ? "bg-brand-soft text-brand-dark" : "text-ink-2 active:bg-surface md:hover:bg-surface"}`}
               >
-                <span className="block whitespace-nowrap text-xs font-medium">
+                <span className="block whitespace-nowrap text-sm font-medium">
                   {rotulo} <span className={`font-mono-numbers ${tomDoN}`}>{n}</span>
                 </span>
-                <span className={`mt-0.5 block whitespace-nowrap font-mono-numbers text-[13px] font-bold sm:text-sm ${ativo ? "" : "text-ink"}`}>
+                <span className={`mt-0.5 block whitespace-nowrap font-mono-numbers text-sm font-bold sm:text-sm ${ativo ? "" : "text-ink"}`}>
                   {formatCurrency(total)}
                 </span>
               </button>
@@ -1407,40 +1082,13 @@ export default function TabLancar({
           })}
         </div>
 
-        {/* Confirm all visible button — S12.2 (28/09/2026): sai com a chave ui_v2. A venda já nasce
-            recebida e a caixa "A receber" tem o "Recebi" por venda; das 4 unidades que usavam, Embu
-            ("tanto faz") e Vila dos Remédios ("não faz falta") responderam. Sem a chave, fica. */}
-        {!uiV2 && periodStats.pendingCount > 0 && confirmationFilter !== "confirmed" && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowConfirmAllDialog(true)}
-            disabled={isConfirmingAll}
-            className="gap-1.5 text-ok-ink border-ok/30 hover:bg-ok/5"
-          >
-            {isConfirmingAll ? (
-              <>
-                <MaterialIcon icon="progress_activity" size={14} className="animate-spin" />
-                Confirmando...
-              </>
-            ) : (
-              <>
-                <MaterialIcon icon="done_all" size={14} />
-                <span className="hidden sm:inline">Confirmar todas</span>
-                <span className="sm:hidden">Todas</span>
-                <span className="font-mono-numbers">({periodStats.pendingCount})</span>
-              </>
-            )}
-          </Button>
-        )}
-
         <div className="ml-auto hidden md:block">
           <ExportButtons {...propsDoExport} />
         </div>
       </div>
 
-      {/* S12.1 (chave ligada): o que falta receber, com "Recebi" direto na linha */}
-      {uiV2 && aReceber.length > 0 && confirmationFilter !== "pending" && (
+      {/* S12.1: o que falta receber, com "Recebi" direto na linha */}
+      {aReceber.length > 0 && confirmationFilter !== "pending" && (
         <div className="overflow-hidden rounded-2xl border border-brand-gold-line bg-white">
           <div className="border-b border-brand-gold-line bg-brand-gold-soft px-4 py-3">
             <div className="flex items-baseline justify-between gap-3">
@@ -1450,7 +1098,7 @@ export default function TabLancar({
               <span className="font-bold text-ink font-mono-numbers">{formatCurrency(aReceberTotal)}</span>
             </div>
             {/* S12.6: a caixa soma TODOS os meses carregados (Vendas carrega 6 meses); os três botões acima, só o período */}
-            <p className="mt-0.5 text-xs text-ink-2">
+            <p className="mt-0.5 text-sm text-ink-2">
               Dos últimos 6 meses. Toque em Recebi quando o dinheiro entrar: confere o seu caixa e ensina o anúncio a achar clientes parecidos.
             </p>
           </div>
@@ -1467,7 +1115,7 @@ export default function TabLancar({
               >
                 <div className="flex-1 min-w-0">
                   <p className="line-clamp-2 break-words font-medium leading-snug text-ink">{getContactName(s)}</p>
-                  <p className="text-xs text-ink-2">
+                  <p className="text-sm text-ink-2">
                     {s.sale_number ? <span className="hidden sm:inline">#{s.sale_number} · </span> : null}
                     {diaMes(s.sale_date) || formatDateSafe(s.created_at)} · {pagamentoDaVenda(s).rotulo}
                   </p>
@@ -1522,51 +1170,45 @@ export default function TabLancar({
             {soPeriodoVazio ? "Nenhuma venda neste período" : "Nenhuma venda registrada"}
           </h3>
           <p className="text-sm text-ink-2 max-w-sm">
-            {soPeriodoVazio ? "Troque o período acima ou lance uma nova venda." : "Comece lançando sua primeira venda!"}
+            {soPeriodoVazio ? "Troque o período acima ou registre uma venda." : "A venda do robô entra aqui sozinha. A de balcão, ligação ou WhatsApp você registra em Nova venda: baixa o estoque e soma no seu mês."}
           </p>
           <Button
             onClick={handleNewSale}
             className="mt-4 bg-brand hover:bg-brand-dark text-white gap-1.5"
           >
             <MaterialIcon icon="add_circle" size={18} />
-            Nova Venda
+            Nova venda
           </Button>
         </div>
       ) : (
-        uiV2 ? (
-          <div className="space-y-4">
-            {gruposNaTela.map((g) => (
-              <section key={g.dia || "sem-data"}>
-                <h3 className="flex items-baseline justify-between gap-3 px-1 pb-2 text-sm text-ink-2">
-                  <span>
-                    <span className="font-bold text-ink">{g.rotulo}</span> · <span className="font-mono-numbers">{g.quantidade}</span> venda{g.quantidade !== 1 ? "s" : ""}
-                  </span>
-                  <span className="font-semibold font-mono-numbers">{formatCurrency(g.total)}</span>
-                </h3>
-                <div className={`${LISTA} divide-y divide-surface-line`}>{g.vendas.map((s) => renderSaleCard(s))}</div>
-              </section>
-            ))}
-            {filteredSales.length > vendasNaTela && (
-              <div className="flex flex-col items-center gap-2 pt-1">
-                <p className="text-xs text-ink-2">
-                  Mostrando <span className="font-mono-numbers">{vendasNaTela}</span> de{" "}
-                  <span className="font-mono-numbers">{filteredSales.length}</span> vendas
-                </p>
-                <Button
-                  variant="outline"
-                  onClick={() => setVisiveis((v) => v + PAGINA_VENDAS)}
-                  className="h-11 px-5"
-                >
-                  Ver mais {Math.min(PAGINA_VENDAS, filteredSales.length - vendasNaTela)}
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredSales.map((s) => renderSaleCard(s))}
-          </div>
-        )
+        <div className="space-y-4">
+          {gruposNaTela.map((g) => (
+            <section key={g.dia || "sem-data"}>
+              <h3 className="flex items-baseline justify-between gap-3 px-1 pb-2 text-sm text-ink-2">
+                <span>
+                  <span className="font-bold text-ink">{g.rotulo}</span> · <span className="font-mono-numbers">{g.quantidade}</span> venda{g.quantidade !== 1 ? "s" : ""}
+                </span>
+                <span className="font-semibold font-mono-numbers">{formatCurrency(g.total)}</span>
+              </h3>
+              <div className={`${LISTA} divide-y divide-surface-line`}>{g.vendas.map((s) => renderSaleCard(s))}</div>
+            </section>
+          ))}
+          {filteredSales.length > vendasNaTela && (
+            <div className="flex flex-col items-center gap-2 pt-1">
+              <p className="text-sm text-ink-2">
+                Mostrando <span className="font-mono-numbers">{vendasNaTela}</span> de{" "}
+                <span className="font-mono-numbers">{filteredSales.length}</span> vendas
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => setVisiveis((v) => v + PAGINA_VENDAS)}
+                className="h-11 px-5"
+              >
+                Ver mais {Math.min(PAGINA_VENDAS, filteredSales.length - vendasNaTela)}
+              </Button>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Sale Form Dialog */}
@@ -1589,7 +1231,7 @@ export default function TabLancar({
         >
           <DialogHeader>
             <DialogTitle className="font-plus-jakarta">
-              {editingSale ? "Editar Venda" : "Nova Venda"}
+              {editingSale ? "Editar venda" : "Nova venda"}
             </DialogTitle>
           </DialogHeader>
           <SaleForm
@@ -1640,39 +1282,6 @@ export default function TabLancar({
           />
         </div>
       )}
-
-      {/* Confirm all dialog */}
-      <Dialog open={showConfirmAllDialog} onOpenChange={setShowConfirmAllDialog}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="font-plus-jakarta">Confirmar recebimento?</DialogTitle>
-            <DialogDescription className="text-ink-2">
-              Marcar{" "}
-              <strong>{periodStats.pendingCount} venda{periodStats.pendingCount !== 1 ? "s" : ""}</strong>{" "}
-              como recebida{periodStats.pendingCount !== 1 ? "s" : ""}?
-              <br />
-              <span className="font-mono-numbers">
-                Total: <strong>{formatCurrency(periodStats.pendingTotal)}</strong>
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              onClick={() => setShowConfirmAllDialog(false)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleConfirmAllVisible}
-              className="bg-ok hover:bg-[#15803d] text-white gap-1.5"
-            >
-              <MaterialIcon icon="done_all" size={16} />
-              Confirmar todas
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Delete confirmation dialog */}
       <Dialog open={!!deletingSale} onOpenChange={() => setDeletingSale(null)}>

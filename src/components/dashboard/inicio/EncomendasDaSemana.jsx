@@ -33,7 +33,7 @@ export default function EncomendasDaSemana({ evoId, className = "" }) {
               <Link to="/Vendas?aba=encomendas" className="flex min-h-14 items-center gap-3 px-4 py-2.5 touch-manipulation transition-colors active:bg-surface md:hover:bg-surface sm:px-5">
                 <span className="min-w-0 flex-1">
                   <span className="block break-words text-sm font-semibold leading-snug text-ink">{e.cliente_nome}</span>
-                  <span className="block text-xs text-ink-2">
+                  <span className="block text-sm text-ink-2">
                     <span className={dias < 0 ? "font-semibold text-err" : dias === 0 ? "font-semibold text-ink" : ""}>{rotuloPrazo(dias)}</span> · {n} unidade{n !== 1 ? "s" : ""}
                   </span>
                 </span>

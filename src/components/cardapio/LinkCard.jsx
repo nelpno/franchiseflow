@@ -1,4 +1,4 @@
-// Cartão do link da página "Cardápio digital": ligar, divulgar e saber para onde o pedido vai (ESPEC do cardápio § 4.2 e § 4.8).
+// Cartão do link da página "Cardápio digital": ligar, divulgar e saber para onde o pedido vai (ESPEC do cardápio  4.2 e  4.8).
 // 24/12/2026: copiar o link é o que mais se faz aqui (270 vezes em 30 dias), então é o único botão cheio; ver o cardápio
 // (191) e o QR (25) vão lado a lado. O link também copia ao toque.
 // 10f (rede aberta): ligar só com o checklist do banco em dia (ChecklistCard); o link nasce sozinho do nome da unidade.
@@ -150,7 +150,7 @@ export default function LinkCard({ painel, emDia, ligando, onLigar, onRecusado, 
           </div>
           {links && (
             <button type="button" onClick={copiarLink} aria-label={`Copiar o link ${links.semProtocolo}`}
-              className="-my-1 block max-w-full py-1 text-left text-[13px] font-medium leading-snug text-ink-2 [overflow-wrap:anywhere] active:text-brand-dark md:hover:underline">
+              className="-my-1 block max-w-full py-1 text-left text-sm font-medium leading-snug text-ink-2 [overflow-wrap:anywhere] active:text-brand-dark md:hover:underline">
               <LinkEmDuasLinhas texto={links.semProtocolo} />
             </button>
           )}
@@ -204,7 +204,7 @@ export default function LinkCard({ painel, emDia, ligando, onLigar, onRecusado, 
           <MaterialIcon icon="menu_book" size={22} className="w-10 shrink-0 text-center text-ink-2" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold leading-snug text-ink">Modo de preparo</span>
-            <span className="block text-xs leading-snug text-ink-2">Com o seu WhatsApp, para mandar ou imprimir</span>
+            <span className="block text-sm leading-snug text-ink-2">Com o seu WhatsApp, para mandar ou imprimir</span>
           </span>
           <MaterialIcon icon="open_in_new" size={18} className="shrink-0 text-ink-3" aria-hidden="true" />
         </a>

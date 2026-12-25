@@ -109,7 +109,7 @@ export default function CreditoClienteDialog({ contact, saldo = 0, onOpenChange,
             <p className="font-plus-jakarta text-2xl font-bold text-ok-ink font-mono-numbers" data-credito-saldo>
               {formatCurrency(saldo)}
             </p>
-            <p className="text-xs text-ink-2">
+            <p className="text-sm text-ink-2">
               {saldo > 0 ? "Para usar: na próxima venda deste cliente, abra Desconto e toque em \"Usar\"." : "Sem crédito para usar."}
             </p>
           </div>
@@ -160,17 +160,17 @@ export default function CreditoClienteDialog({ contact, saldo = 0, onOpenChange,
                       <p className="font-medium text-ink">
                         <span className="font-mono-numbers">{formatCurrency(e.valor)}</span> · {rotuloMotivoCredito(e.motivo)}
                       </p>
-                      <p className="truncate text-xs text-ink-3">
+                      <p className="truncate text-sm text-ink-3">
                         {e.created_at ? format(new Date(e.created_at), "dd/MM/yyyy") : ""}
                         {e.observacao ? ` · ${e.observacao}` : ""}
                       </p>
                     </div>
                     {confirmarApagar === e.id ? (
                       <div className="flex shrink-0 items-center gap-1">
-                        <Button type="button" size="sm" variant="outline" className="h-9 rounded-xl text-xs" onClick={() => setConfirmarApagar(null)}>
+                        <Button type="button" size="sm" variant="outline" className="h-9 rounded-xl text-sm" onClick={() => setConfirmarApagar(null)}>
                           Não
                         </Button>
-                        <Button type="button" size="sm" disabled={!!apagandoId} className="h-9 rounded-xl bg-err text-xs text-white hover:bg-brand"
+                        <Button type="button" size="sm" disabled={!!apagandoId} className="h-9 rounded-xl bg-err text-sm text-white hover:bg-brand"
                           onClick={() => apagar(e.id)}>
                           {apagandoId === e.id ? "Apagando..." : "Apagar"}
                         </Button>
@@ -185,7 +185,7 @@ export default function CreditoClienteDialog({ contact, saldo = 0, onOpenChange,
                 ))}
               </ul>
             )}
-            <p className="text-xs text-ink-3">Digitou errado? Apague o lançamento e lance de novo. Crédito já usado numa venda só sai tirando da venda.</p>
+            <p className="text-sm text-ink-3">Digitou errado? Apague o lançamento e lance de novo. Crédito já usado numa venda só sai tirando da venda.</p>
           </div>
         </div>
       </DialogContent>

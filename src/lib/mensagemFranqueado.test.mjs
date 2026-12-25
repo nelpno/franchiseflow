@@ -1,12 +1,14 @@
 // node src/lib/mensagemFranqueado.test.mjs
 import assert from "node:assert/strict";
 import {
-  MOTIVOS_MENSAGEM, PALAVRAS_PROIBIDAS, mensagemDaFicha, mensagemParaUnidade, montarMensagemFranqueado,
+  MOTIVOS_MENSAGEM, PALAVRAS_PROIBIDAS, mensagemDaFicha, mensagemParaUnidade, montarMensagemFranqueado, mensagemPelosPontos,
   temPalavraProibida, montarAvisoEntrega, quandoEntrega, montarPedidoPix, CONFERENCIA_AVISO, CNPJ_PIX_MAXI,
 } from "./mensagemFranqueado.js";
 import { isValidCpfCnpj } from "./documentUtils.js";
 import { checar } from "file:///C:/Users/nelpn/.claude/skills/whatsapp-zuck/guard.mjs";
 import { montarMensagemUnidade } from "./fichaUnidade.js";
+// Aviso de entrega e Pix são recibo (linha por valor, data entre parênteses): as regras de forma do balão de conversa não valem aqui.
+const checarRecibo = (m) => checar(m).filter((x) => !String(x).startsWith("cara de IA:"));
 import { montarMensagemVerba } from "../components/marketing/admin/verbaHelpers.js";
 
 let passed = 0;
@@ -137,11 +139,23 @@ test("aviso de entrega: acréscimo soma, frete zero vira Valor, sem nome", () =>
   assert.ok(m.includes("Valor: R$\u00a0150,50") && !m.includes("Frete"), m);
 });
 
+test("sem alerta: a mensagem sai do número (campeão zerado, depois o que subiu); sem nenhum dos dois, null", () => {
+  const estoque = { chave: "estoque", produtos: ["Lasanha Bolonhesa", "Nhoque 1kg", "Rondelli"] };
+  const bom = { chave: "bom", bom: true, produto: "Lasanha Bolonhesa", antes: 3, agora: 12 };
+  const dois = mensagemPelosPontos([bom, estoque], { nome: "Ana Souza" });
+  assert.ok(dois.startsWith("Oi, Ana! ") && dois.includes("Lasanha Bolonhesa e Nhoque 1kg estão zerados") && !dois.includes("Rondelli"), dois);
+  assert.match(mensagemPelosPontos([{ ...estoque, produtos: ["Rondelli"] }]), /^Oi! Vi no app que Rondelli está zerado/);
+  assert.match(mensagemPelosPontos([bom], { nome: "Ana" }), /subiu de 3 para 12/);
+  assert.equal(mensagemPelosPontos([{ chave: "posicao" }]), null);
+  assert.equal(mensagemPelosPontos(null), null);
+  for (const m of [dois, mensagemPelosPontos([bom])]) assert.ok(!EMOJI.test(m) && !TRAVESSAO.test(m) && !temPalavraProibida(m), m);
+});
+
 test("aviso de entrega (L3): pede a conferência no fim, sem o fecho antigo", () => {
   const m = montarAvisoEntrega({ nome: "Ana", pedidos: [{ total: 1000, frete: 250 }], data: "2026-10-06", hoje: "2026-10-05" });
   assert.ok(m.endsWith(CONFERENCIA_AVISO), m);
   assert.ok(!m.includes("Qualquer dúvida"), m);
-  assert.deepEqual(checar(m), []);
+  assert.deepEqual(checarRecibo(m), []);
 });
 
 test("pix: um pedido com frete", () => {
@@ -150,7 +164,7 @@ test("pix: um pedido com frete", () => {
   assert.ok(m.includes("Produtos: R$ 2.564,20") && m.includes("Frete: R$ 256,42") && m.includes("Total do Pix: R$ 2.820,62"), m);
   assert.ok(m.includes(`CNPJ ${CNPJ_PIX_MAXI}`) && m.includes("me manda o comprovante aqui") && !m.includes("app"), m);
   assert.ok(!EMOJI.test(m) && !TRAVESSAO.test(m) && !temPalavraProibida(m) && !m.includes("**"));
-  assert.deepEqual(checar(m), []);
+  assert.deepEqual(checarRecibo(m), []);
   assert.ok(m.length <= 600, `longo: ${m.length}`);
 });
 

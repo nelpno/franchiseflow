@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CARTAO, LINK_ACAO, ROTULO } from "@/components/shared/adminUi";
-import { getCsProgresso } from "@/entities/csProgresso";
-import { linhaDaSemana, linhaDesfechos, numerosDaSemana, trechosDaSemana } from "@/lib/csProgresso";
+import { getCsImpacto, getCsProgresso } from "@/entities/csProgresso";
+import { linhaDaSemana, linhaDesfechos, linhasDoImpacto, numerosDaSemana, trechoDoImpacto, trechosDaSemana } from "@/lib/csProgresso";
 import { useAuth } from "@/lib/AuthContext";
 import { registrarEvento } from "@/lib/telemetria";
 
@@ -33,6 +33,16 @@ export default function ResumoSemanaCS() {
   const { ini, fim, iniAnt, fimAnt } = trechosDaSemana();
   const atual = useSemana(ini, fim, dono);
   const anterior = useSemana(iniAnt, fimAnt, dono && aberto);
+
+  const janela = trechoDoImpacto();
+  const impacto = useQuery({
+    queryKey: ["cs-impacto", janela.ini, janela.fim],
+    queryFn: ({ signal }) => getCsImpacto(janela.ini, janela.fim, { signal }),
+    enabled: dono && aberto,
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  });
+  const efeito = linhasDoImpacto(impacto.data);
 
   if (!dono) return null;
   if (atual.isLoading) return <Skeleton className="h-14 rounded-2xl motion-reduce:animate-none" />;
@@ -79,6 +89,11 @@ export default function ResumoSemanaCS() {
           <p className="text-sm text-ink-2">
             <span className="font-semibold text-ink">Cartões fechados:</span> {linhaDesfechos(atual.data?.desfechos)}
           </p>
+          {efeito.length > 0 && (
+            <p className="text-sm text-ink-2">
+              <span className="font-semibold text-ink">Efeito em 60 dias:</span> {efeito.map((e) => e.texto).join(" ")}
+            </p>
+          )}
         </div>
       )}
     </div>

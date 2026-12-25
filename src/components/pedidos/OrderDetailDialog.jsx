@@ -164,6 +164,9 @@ export default function OrderDetailDialog({
       return newQty !== undefined && parseFloat(newQty) !== parseFloat(item.quantity);
     });
 
+  // Mesma conta do salvarEdicoes: sem mudança o "Salvar" não aparece (salvar vazio não fazia nada).
+  const mudou = changedItemsPayload().length > 0 || Object.keys(patchFrete()).length > 0 || (editedDeliveryDate || null) !== (order.estimated_delivery || null);
+
   const notifyFranchisee = async (newStatus) => {
     if (!franchiseUUID) return;
     const messages = {
@@ -297,15 +300,13 @@ export default function OrderDetailDialog({
         <DialogContent className="sm:max-w-2xl w-[95vw] max-h-[90dvh] overflow-hidden flex flex-col">
           <DialogHeader className="flex-shrink-0">
             <DialogTitle className="flex items-center gap-2 font-plus-jakarta">
-              <MaterialIcon icon="receipt_long" size={20} className="text-brand" />
-              Detalhes do pedido
+              Pedido de {franchiseName}
             </DialogTitle>
           </DialogHeader>
 
           <div className="flex flex-col min-h-0 flex-1">
             <div className="flex-1 overflow-y-auto min-h-0 space-y-5 pr-1">
               <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-medium text-ink">{franchiseName}</span>
                 {/* order.franchise_id é o evolution_instance_id (a chave operacional das
                     telas, não um UUID) — achado carga.md: Pedidos não linkava pra Ficha.
                     state.from/label (decisão 7): a Ficha volta "← Voltar para Pedidos" em vez
@@ -316,27 +317,27 @@ export default function OrderDetailDialog({
                     label: "Pedidos",
                   });
                   return (
-                    <Link to={to} state={state} className="text-xs font-semibold text-brand-dark hover:underline">
+                    <Link to={to} state={state} className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline">
                       Ver ficha da unidade →
                     </Link>
                   );
                 })()}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <Badge className={`${STATUS_COLOR[order.status] || STATUS_COLOR.pendente} rounded-full px-2 py-0.5 text-[10px] font-bold gap-1`}>
+                  <Badge className={`${STATUS_COLOR[order.status] || STATUS_COLOR.pendente} rounded-full px-2.5 py-0.5 text-xs font-semibold gap-1`}>
                     <MaterialIcon icon={STATUS_ICON[order.status] || "schedule"} size={12} />
                     {STATUS_LABEL[order.status] || order.status}
                   </Badge>
                   {isAtrasado(order) && (
-                    <Badge className="bg-err/10 text-err rounded-full px-2 py-0.5 text-[10px] font-bold gap-1">
+                    <Badge className="bg-err-soft text-err rounded-full px-2.5 py-0.5 text-xs font-semibold gap-1">
                       <MaterialIcon icon="warning" size={12} />
-                      ATRASADO
+                      Atrasado
                     </Badge>
                   )}
                 </div>
               </div>
 
               <div className="bg-surface rounded-xl p-3 space-y-2">
-                <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                   <span className="flex items-center gap-1.5 text-ink-2">
                     <MaterialIcon icon="shopping_cart" size={14} className="text-warn-ink" />
                     <span className="font-medium">Pedido:</span>
@@ -372,7 +373,7 @@ export default function OrderDetailDialog({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-widest text-ink-3 font-plus-jakarta">Itens do pedido</h4>
+                  <h4 className="font-plus-jakarta text-base font-bold text-ink">Itens</h4>
                   <div className="space-y-2">
                     {items.map((item) => {
                       const qtyPedida = editedQuantities[item.id] ?? item.quantity ?? 0;
@@ -400,7 +401,7 @@ export default function OrderDetailDialog({
                                   setEditedQuantities((prev) => ({ ...prev, [item.id]: isNaN(parsed) || parsed < 0 ? 0 : parsed * caixa }));
                                 }}
                                 aria-label={caixa > 1 ? `Caixas de ${item.product_name}` : `Quantidade de ${item.product_name}`}
-                                className="w-16 text-center h-8 bg-surface-line border-none rounded-xl focus:ring-2 focus:ring-brand/20"
+                                className="h-11 w-16 rounded-xl border-none bg-surface-line text-center text-base focus:ring-2 focus:ring-brand/20 sm:text-sm"
                               />
                             ) : (
                               <span className="text-sm text-ink-2 w-16 text-center">{qtdTexto(item.product_name, qty)}</span>
@@ -436,8 +437,9 @@ export default function OrderDetailDialog({
               {isEditable && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold uppercase tracking-widest text-ink-3 font-plus-jakarta">Frete (R$)</Label>
+                    <Label htmlFor="detalhe-frete" className="text-sm font-semibold text-ink-2">Frete (R$)</Label>
                     <Input
+                      id="detalhe-frete"
                       type="number"
                       inputMode="decimal"
                       min="0"
@@ -449,8 +451,9 @@ export default function OrderDetailDialog({
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs font-bold uppercase tracking-widest text-ink-3 font-plus-jakarta">Previsão de entrega</Label>
+                    <Label htmlFor="detalhe-previsao" className="text-sm font-semibold text-ink-2">Previsão de entrega</Label>
                     <Input
+                      id="detalhe-previsao"
                       type="date"
                       value={editedDeliveryDate}
                       onChange={(e) => setEditedDeliveryDate(e.target.value)}
@@ -462,22 +465,22 @@ export default function OrderDetailDialog({
 
               {order.notes && (
                 <div className="p-3 bg-surface rounded-xl">
-                  <p className="text-xs text-ink-2"><span className="font-medium">Obs:</span> {order.notes}</p>
+                  <p className="text-sm text-ink-2"><span className="font-semibold">Observação:</span> {order.notes}</p>
                 </div>
               )}
             </div>
 
-            <DialogFooter className="flex-shrink-0 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:justify-between border-t border-ink-4/20 pt-3 mt-3">
+            <DialogFooter className="mt-3 flex flex-shrink-0 flex-col-reverse gap-2 border-t border-surface-line pt-3 sm:flex-row sm:flex-wrap sm:justify-between">
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handlePrintSheet}
                   disabled={loadingItems || items.length === 0}
-                  className="min-h-10 text-brand-gold border-brand-gold/30 rounded-xl hover:bg-brand-gold/5 gap-1"
+                  className="min-h-11 rounded-xl border-surface-line text-ink-2 hover:bg-surface gap-1"
                 >
                   <MaterialIcon icon="print" size={16} />
-                  Ficha de separação
+                  Ficha
                 </Button>
                 {isEditable && (
                   <Button
@@ -504,21 +507,21 @@ export default function OrderDetailDialog({
                   </Button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {isEditable && (
+              <div className="flex gap-2">
+                {isEditable && mudou && (
                   <Button variant="outline" size="sm" onClick={handleSaveEdits} disabled={saving} className="min-h-10 border-ink-4 text-ink-2 rounded-xl hover:bg-surface gap-1">
                     <MaterialIcon icon="save" size={16} />
                     Salvar
                   </Button>
                 )}
                 {order.status === "pendente" && (
-                  <Button size="sm" onClick={() => handleStatusChange("confirmado")} disabled={saving} className="min-h-10 bg-brand hover:bg-brand-dark text-white font-bold rounded-xl gap-1">
+                  <Button size="sm" onClick={() => handleStatusChange("confirmado")} disabled={saving} className="min-h-11 flex-1 bg-brand hover:bg-brand-dark text-white font-bold rounded-xl gap-1 sm:flex-none">
                     <MaterialIcon icon="check_circle" size={16} />
                     Confirmar pedido
                   </Button>
                 )}
                 {order.status === "confirmado" && (
-                  <Button size="sm" onClick={() => handleStatusChange("entregue")} disabled={saving} className="min-h-10 bg-ok-ink hover:bg-ok-ink/90 text-white font-bold rounded-xl gap-1">
+                  <Button size="sm" onClick={() => handleStatusChange("entregue")} disabled={saving} className="min-h-11 flex-1 sm:flex-none bg-ok-ink hover:bg-ok-ink/90 text-white font-bold rounded-xl gap-1">
                     <MaterialIcon icon="inventory" size={16} />
                     Marcar como entregue
                   </Button>

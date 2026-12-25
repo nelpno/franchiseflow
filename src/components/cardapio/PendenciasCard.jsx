@@ -1,4 +1,4 @@
-// "Antes de divulgar": o que atrapalha a venda agora (ESPEC do cardápio § 4.3), uma linha por pendência e a linha inteira
+// "Antes de divulgar": o que atrapalha a venda agora (ESPEC do cardápio  4.3), uma linha por pendência e a linha inteira
 // leva para arrumar. Sem pendência o quadro some (o cartão do link diz "Tudo em dia"). Tudo é calculado em
 // lib/cardapioDigital.pendencias; nada é digitado.
 import { H3_CARTAO, LISTA } from "@/components/shared/adminUi";

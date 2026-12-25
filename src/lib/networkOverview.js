@@ -328,10 +328,18 @@ export const FILTROS = {
     match: subiu,
     ordem: (a, b) => deltaVendas(b) - deltaVendas(a),
   },
+  // `convite_parado` vem de comConvites (lib/acessosUnidade.js): só a tela Unidades sabe dos convites.
+  convite: {
+    chip: "Convite sem resposta",
+    titulo: (n) => `${n} ${n === 1 ? "unidade com convite" : "unidades com convite"} sem resposta`,
+    oQueFazer: "A pessoa recebeu o e-mail e ainda não criou a senha. Mande o convite de novo e avise pelo WhatsApp para olhar o spam.",
+    match: (r) => !!r?.convite_parado,
+    ordem: (a, b) => (num(a.age_days) ?? 0) - (num(b.age_days) ?? 0),
+  },
 };
 
 // Ordem dos chips na tela Unidades.
-export const ORDEM_FILTROS = ["todas", "sem_venda", "robo_parado", "caiu", "sem_verba", "novas", "subiu"];
+export const ORDEM_FILTROS = ["todas", "sem_venda", "robo_parado", "caiu", "sem_verba", "novas", "subiu", "convite"];
 
 export function isFiltroValido(k) {
   return Object.prototype.hasOwnProperty.call(FILTROS, k);
@@ -490,6 +498,14 @@ export function linkFicha(evo, { from, label } = {}) {
 
 // Caminho interno seguro ("/X..." e nunca "//host" nem "/\host").
 const caminhoInterno = (p) => typeof p === "string" && /^\/(?![/\\])/.test(p);
+
+// Tela aberta pela ficha (Pedidos, Robô, Marketing...): o caminho de volta, com a origem da ficha junto.
+// O PageHeader usa isto sozinho quando a tela não diz o próprio `voltar`.
+export function voltaParaFicha(location) {
+  const st = location?.state;
+  if (!caminhoInterno(st?.from) || !/^\/Unidade\?/.test(st.from)) return undefined;
+  return { to: st.from, label: st.label || "a ficha da unidade", state: st.volta ?? undefined };
+}
 
 // Para onde o "← Voltar" da Ficha leva. Ordem: location.state.from → ?voltar= → Unidades.
 //   voltarDaFicha(location) → { to, label, texto: "← Voltar para Hoje" }

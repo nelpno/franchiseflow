@@ -140,7 +140,7 @@ export default function GerarCardapioDialog({ open, onOpenChange, franchiseId, o
     }
   };
   const avisoEscondidos = escondidos.length > 0 && (
-    <div className="text-xs text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2 space-y-1">
+    <div className="text-sm text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2 space-y-1">
       <p>
         {escondidos.length === 1 ? "Ficou de fora porque você escondeu no Cardápio digital." : `${escondidos.length} produtos ficaram de fora porque você escondeu no Cardápio digital.`}
       </p>
@@ -206,18 +206,18 @@ export default function GerarCardapioDialog({ open, onOpenChange, franchiseId, o
             <a href={previa} target="_blank" rel="noopener noreferrer" title="Abrir em tamanho cheio" className="block">
               <img src={previa} alt="Prévia do cardápio" className="w-full max-w-sm mx-auto rounded-lg border border-surface-line/20 shadow-sm cursor-zoom-in" />
             </a>
-            <p className="text-xs text-ink-3 text-center">Toque na imagem para ver em tamanho cheio.</p>
-            <p className="text-xs text-ink-2 text-center">
+            <p className="text-sm text-ink-3 text-center">Toque na imagem para ver em tamanho cheio.</p>
+            <p className="text-sm text-ink-2 text-center">
               {total} produtos. Os que estão escondidos ou em falta há mais de 30 dias ficam de fora.
             </p>
             {avisoEscondidos}
             {comprida && (
-              <p className="text-xs text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2">
+              <p className="text-sm text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2">
                 São muitos produtos: a folha ficou mais comprida que o A4. Na hora de imprimir, escolha "Ajustar à página".
               </p>
             )}
             {!dadosRef.current?.whatsapp && (
-              <p className="text-xs text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2">
+              <p className="text-sm text-brand-gold-ink bg-brand-gold/10 rounded-lg p-2">
                 Sem número para receber pedido: conecte o robô no Meu robô para o número sair no cardápio.
               </p>
             )}

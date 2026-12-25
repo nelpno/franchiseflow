@@ -1,4 +1,4 @@
-// S18.1 — 7º bloco da Início nova (chave ui_v2): atalhos que NÃO repetem a barra de baixo do
+// S18.1 — 7º bloco da Início nova: atalhos que NÃO repetem a barra de baixo do
 // menu novo (Início, Vendas, Nova venda, Estoque, Mais). Levam ao que fica dentro de "Mais" ou
 // mais fundo (Repor = Estoque › Reposição).
 import React from "react";

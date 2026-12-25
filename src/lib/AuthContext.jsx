@@ -1,5 +1,7 @@
 import React, { createContext, useState, useContext, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/api/supabaseClient';
+import { queryClientInstance } from '@/lib/query-client';
+import { guardarPapel } from '@/lib/aquecer';
 
 // Cópias locais de números da rede (Canais de venda, prefixo ff:canais-venda:, entities/canaisVenda.js) saem
 // no logout: o PC pode ser compartilhado. O prefixo fica aqui para não puxar a tela do admin para o login.
@@ -12,6 +14,9 @@ function limparCopiasLocais() {
   } catch {
     /* bloqueado: nada a limpar */
   }
+  // O cache em memória também é da conta que saiu: quem entrasse em seguida, na mesma aba, via por até 1 minuto a
+  // lista de unidades da outra pessoa e caía em "sem unidade".
+  queryClientInstance.clear();
 }
 
 const AuthContext = createContext();
@@ -89,6 +94,9 @@ export const AuthProvider = ({ children }) => {
         managed_franchise_ids: profile?.managed_franchise_ids || [],
       });
       setIsAuthenticated(true);
+      // User.me() (Gestão, Meu robô, Primeiros passos) reaproveita esta leitura em vez de buscar o perfil de novo.
+      queryClientInstance.setQueryData(['perfil', authUser.id], profile);
+      guardarPapel(profile?.role || 'franchisee');
 
       setWelcomeSeenState(computeWelcomeSeen(authUser));
 

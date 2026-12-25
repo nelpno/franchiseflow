@@ -1,4 +1,4 @@
-// S25 (29/09/2026, chave ui_v2): peças do Estoque refeito pelo padrão novo (docs/claude/padrao-visual-admin.md).
+// S25 (29/09/2026): peças do Estoque refeito pelo padrão novo (docs/claude/padrao-visual-admin.md).
 // Lista enxuta (produto, quanto tem, situação só quando importa, quanto vende, quanto pedir) e o
 // resto (custo, venda, markup, mínimo, categoria) ao abrir o produto. A conta da sugestão é a
 // mesma da Reposição e do Novo Pedido (src/lib/stockSuggestion.js › sugestaoDeCompra).
@@ -84,11 +84,11 @@ export function ResumoEstoque({ resumo, sugestaoStatus, onTentarDeNovo, onContar
       {/* 09/12/2026 (Suzano): quantas peças tem, não só quanto valem. Toque = a lista inteira. */}
       <button type="button" onClick={onVerLista} className={`${CARTAO_NUMERO} flex flex-col items-start touch-manipulation transition-colors active:bg-surface md:hover:border-ink-4`}>
         <span className={ROTULO}>No estoque</span>
-        <span className={NUMERO}>
+        <span className={`${NUMERO} flex flex-wrap items-baseline gap-x-1.5`}>
           {fmtQtd(massas)}
-          <span className="ml-1.5 text-base font-semibold text-ink-2">{massas === 1 ? "massa" : "massas"}</span>
+          <span className="text-base font-semibold text-ink-2">{massas === 1 ? "massa" : "massas"}</span>
         </span>
-        <span className="mt-1 text-xs leading-5 text-ink-2 xl:text-sm">{resto.length ? `mais ${resto.join(" e ")}` : "pacotes no estoque"}</span>
+        <span className="mt-1 text-sm leading-5 text-ink-2 xl:text-sm">{resto.length ? `mais ${resto.join(" e ")}` : "pacotes no estoque"}</span>
       </button>
       <div className={CARTAO_NUMERO}>
         <p className={ROTULO}>Valor no custo</p>
@@ -203,12 +203,12 @@ export function ListaEstoqueV2({ grupos, infoDe, onAbrir }) {
 function Dado({ rotulo, valor, apoio, onEditar }) {
   const corpo = (
     <>
-      <span className="flex items-center justify-between gap-1 text-xs font-semibold text-ink-3">
+      <span className="flex items-center justify-between gap-1 text-sm font-semibold text-ink-3">
         {rotulo}
         {onEditar && <MaterialIcon icon="edit" size={14} className="text-ink-3" aria-hidden="true" />}
       </span>
       <span className="mt-0.5 block font-semibold tabular-nums text-ink">{valor}</span>
-      {apoio && <span className="mt-0.5 block text-xs text-ink-3">{apoio}</span>}
+      {apoio && <span className="mt-0.5 block text-sm text-ink-3">{apoio}</span>}
     </>
   );
   if (!onEditar) return <div className="rounded-xl bg-surface-2 px-3 py-2.5">{corpo}</div>;
@@ -262,7 +262,7 @@ export function ItemEstoqueSheet({
               <div>
                 <p className={ROTULO}>Vende</p>
                 <p className="mt-1 text-sm text-ink">{s && s.porSemana > 0 ? `${textoVenda(s).replace("vende ", "")}` : "Sem venda nos últimos 3 meses"}</p>
-                {s && s.porSemana > 0 && <p className="text-xs text-ink-3">média das últimas semanas{contaSemNatal() ? ", sem o Natal" : ""}</p>}
+                {s && s.porSemana > 0 && <p className="text-sm text-ink-3">média das últimas semanas{contaSemNatal() ? ", sem o Natal" : ""}</p>}
               </div>
             </div>
 
@@ -316,7 +316,7 @@ export function ItemEstoqueSheet({
                 Ocultar
               </button>
             </div>
-            <p className="text-xs text-ink-3">Ocultar: o robô deixa de oferecer e o produto sai da reposição. Dá para reativar depois.</p>
+            <p className="text-sm text-ink-3">Ocultar: o robô deixa de oferecer e o produto sai da reposição. Dá para reativar depois.</p>
             <button type="button" onClick={onExcluir} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-err hover:underline">
               <MaterialIcon icon="delete" size={18} aria-hidden="true" />
               Excluir produto

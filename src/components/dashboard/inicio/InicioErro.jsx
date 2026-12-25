@@ -25,7 +25,7 @@ export default function InicioErro({ rotulo, texto, onTentarDeNovo, className = 
         <MaterialIcon icon="cloud_off" size={22} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink">{texto}</p>
-          <p className="text-xs text-ink-3">Confira a internet. Nada foi perdido: é só a leitura que falhou.</p>
+          <p className="text-sm text-ink-3">Confira a internet. Nada foi perdido: é só a leitura que falhou.</p>
         </div>
       </div>
       {onTentarDeNovo && (

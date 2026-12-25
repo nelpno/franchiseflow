@@ -19,7 +19,7 @@ export default function PreviaRespostas({ form, etapa, irPara }) {
     <aside className={LISTA} aria-label="Como o robô responde com estes dados">
       <div className="px-4 pb-3 pt-4">
         <p className={H3_CARTAO}>O robô responde assim</p>
-        <p className="mt-0.5 text-xs leading-relaxed text-ink-3">Muda enquanto você mexe aqui ao lado.</p>
+        <p className="mt-0.5 text-sm leading-relaxed text-ink-3">Muda enquanto você mexe aqui ao lado.</p>
       </div>
       <div className="divide-y divide-surface-line border-y border-surface-line bg-surface">
         {itens.map((it) => {

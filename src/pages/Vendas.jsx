@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { Franchise, Sale, InventoryItem, Contact, FranchiseConfiguration } from "@/entities/all";
+import { Sale, InventoryItem, Contact, FranchiseConfiguration } from "@/entities/all";
 import { normalizarInstagram, instagramValido } from "@/lib/horarioEspecial";
 import { useAuth } from "@/lib/AuthContext";
+import { listarFranquias } from "@/lib/franchisesCache";
 import { getAvailableFranchises, resolveActiveFranchise } from "@/lib/franchiseUtils";
 import { resolveUnitWhatsApp } from "@/lib/receiptUtils";
 import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
@@ -37,7 +38,7 @@ export default function Vendas() {
   const phoneParam = rawPhone ? rawPhone.replace(/\D/g, "").slice(0, 11) : null;
   const rawContactId = searchParams.get("contact_id");
   const contactIdParam = rawContactId && /^[0-9a-f-]{36}$/i.test(rawContactId) ? rawContactId : null;
-  // S12.5: "Vendas hoje" da Início abre a lista em Hoje (só vale com a chave ui_v2; o TabLancar decide).
+  // S12.5: "Vendas hoje" da Início abre a lista em Hoje (o TabLancar aplica).
   const periodoParam = searchParams.get("periodo") === "hoje" ? "today" : null;
   // "Ver compras" do cartão do cliente (Meus Clientes): busca pronta, vem no state (fora da URL).
   const buscaParam = typeof location.state?.verCompras === "string" ? location.state.verCompras.slice(0, 60) : null;
@@ -90,9 +91,8 @@ export default function Vendas() {
       // Vendas, estoque e contatos ficam para a fase 2, já com franchise_id explícito no WHERE:
       // sem ele o PostgREST varria a tabela inteira e deixava a RLS peneirar, e franqueado com
       // 2 unidades baixava as DUAS para descartar uma no client.
-      const franchisesData = await Franchise.list(null, null, {
-        columns: 'id, evolution_instance_id, name, city, owner_name, whatsapp_publico',
-      });
+      // A mesma lista que o menu acabou de buscar (cache de 1 minuto): a tela não espera mais uma ida ao banco.
+      const franchisesData = await listarFranquias();
       if (!mountedRef.current) return;
       setCurrentUser(user);
       setFranchises(franchisesData);

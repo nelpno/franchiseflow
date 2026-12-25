@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { format, subDays } from "date-fns";
 import { User, InventoryItem, SaleItem, Contact } from "@/entities/all";
@@ -18,11 +18,9 @@ import TabReposicao from "@/components/minha-loja/TabReposicao";
 // entrar no bundle de quem nem abre a aba Resultado (Vendas, Estoque não puxam mais esse peso).
 const TabResultado = lazy(() => import("@/components/minha-loja/TabResultado"));
 import { listarFranquias } from "@/lib/franchisesCache";
-import { useFeatureFlag } from "@/hooks/useFeatureFlag";
-import { FEATURE_KEYS } from "@/lib/featureFlags";
 import PageHeader, { AcaoPrincipal } from "@/components/shared/PageHeader";
 
-// S25 (chave ui_v2): um cabeçalho só. "Gestão" no menu = Resultado; "Estoque" no menu = abas
+// S25: um cabeçalho só. "Gestão" no menu = Resultado; "Estoque" no menu = abas
 // Estoque e Reposição. Mesmas rotas de sempre (/Gestao?tab=resultado|estoque|reposicao).
 // Resultado: a ação da tela é registrar gasto e fica ao lado do título (24/12/2026; antes, 4 telas abaixo).
 const CABECALHO_V2 = {
@@ -46,7 +44,6 @@ export default function Gestao() {
   const { selectedFranchise } = useAuth();
   const tabParam = searchParams.get("tab");
   const activeTab = TAB_MAP[tabParam] || "resultado";
-  const uiV2 = useFeatureFlag(FEATURE_KEYS.UI_V2);
 
   const [currentUser, setCurrentUser] = useState(null);
   const [franchises, setFranchises] = useState([]);
@@ -269,67 +266,33 @@ export default function Gestao() {
 
   return (
     <div className="bg-surface">
-      <div className={uiV2 ? "mx-auto max-w-6xl space-y-3 px-4 pb-6 pt-4 sm:px-6 md:space-y-4 md:pt-6 lg:px-8" : "p-4 md:p-8 space-y-6"}>
-        {uiV2 ? (
-          <PageHeader
-            titulo={cabecalhoV2.titulo}
-            subtitulo={cabecalhoV2.subtitulo}
-            acaoNaLinha={activeTab === "resultado"}
-            acao={activeTab === "resultado" && (
-              <AcaoPrincipal icone="add" rotulo="Registrar gasto" onClick={() => setAbrirGasto((n) => n + 1)} sempreComTexto />
-            )}
-          />
-        ) : (
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-brand-gold-ink/10 rounded-xl">
-            <MaterialIcon icon="bar_chart" size={24} className="text-brand-gold-ink" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-ink font-plus-jakarta">Gestão</h1>
-            <p className="text-sm text-ink-2">
-              {nomeDaUnidade(primaryFranchise)}
-            </p>
-          </div>
-        </div>
-        )}
+      <div className="mx-auto max-w-6xl space-y-3 px-4 pb-6 pt-4 sm:px-6 md:space-y-4 md:pt-6 lg:px-8">
+        <PageHeader
+          titulo={cabecalhoV2.titulo}
+          subtitulo={cabecalhoV2.subtitulo}
+          acaoNaLinha={activeTab === "resultado"}
+          acao={activeTab === "resultado" && (
+            <AcaoPrincipal icone="add" rotulo="Registrar gasto" onClick={() => setAbrirGasto((n) => n + 1)} sempreComTexto />
+          )}
+        />
 
         <Tabs value={activeTab} onValueChange={handleTabChange}>
-          {uiV2 ? (
-            abasV2.length > 0 && (
-              <TabsList className="flex h-auto w-full justify-start gap-1 rounded-none border-b border-surface-line bg-transparent p-0">
-                {abasV2.map((tab) => (
-                  <TabsTrigger
-                    key={tab.value}
-                    value={tab.value}
-                    className="-mb-px min-h-11 flex-1 gap-1.5 rounded-none border-b-2 border-transparent px-3 text-sm font-medium text-ink-2 shadow-none data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-ink data-[state=active]:shadow-none sm:flex-none"
-                  >
-                    <MaterialIcon icon={tab.icon} size={18} />
-                    {tab.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            )
-          ) : (
-          <TabsList className="w-full md:w-auto flex">
-            {[
-              { value: "resultado", icon: "analytics", label: "Resultado", shortLabel: "Resultado" },
-              { value: "estoque", icon: "inventory_2", label: "Estoque", shortLabel: "Estoque" },
-              { value: "reposicao", icon: "local_shipping", label: "Reposição", shortLabel: "Reposição" },
-            ].map((tab) => (
-              <TabsTrigger
-                key={tab.value}
-                value={tab.value}
-                className="gap-1 px-2 md:px-4 flex-1 md:flex-none text-xs md:text-sm"
-              >
-                <MaterialIcon icon={tab.icon} size={14} />
-                <span className="hidden md:inline">{tab.label}</span>
-                <span className="md:hidden">{tab.shortLabel}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          {abasV2.length > 0 && (
+            <TabsList className="flex h-auto w-full justify-start gap-1 rounded-none border-b border-surface-line bg-transparent p-0">
+              {abasV2.map((tab) => (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="-mb-px min-h-11 flex-1 gap-1.5 rounded-none border-b-2 border-transparent px-3 text-sm font-medium text-ink-2 shadow-none data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-ink data-[state=active]:shadow-none sm:flex-none"
+                >
+                  <MaterialIcon icon={tab.icon} size={18} />
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
           )}
 
-          <TabsContent value="resultado" className={uiV2 ? "mt-0" : "mt-4"}>
+          <TabsContent value="resultado" className="mt-0">
             <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
               <TabResultado
                 franchiseId={franchiseId}

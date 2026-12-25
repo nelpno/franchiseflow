@@ -50,12 +50,13 @@ const DialogContent = React.forwardRef(({ className, children, hideClose, ...pro
 ))
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
+// Sempre à esquerda, no celular também; pr-9 é o lugar do X (título longo encostava nele a 390 px).
 const DialogHeader = ({
   className,
   ...props
 }) => (
   <div
-    className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)}
+    className={cn("flex flex-col space-y-1.5 pr-9 text-left", className)}
     {...props} />
 )
 DialogHeader.displayName = "DialogHeader"
@@ -73,7 +74,7 @@ DialogFooter.displayName = "DialogFooter"
 const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
+    className={cn("text-lg font-semibold leading-snug tracking-tight", className)}
     {...props} />
 ))
 DialogTitle.displayName = DialogPrimitive.Title.displayName

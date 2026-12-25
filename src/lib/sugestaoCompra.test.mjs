@@ -1,4 +1,4 @@
-// node src/lib/sugestaoCompra.test.mjs — S25: a conta nova da sugestão de compra (chave ui_v2).
+// node src/lib/sugestaoCompra.test.mjs — S25: a conta nova da sugestão de compra.
 // Controle positivo: contra o stockSuggestion.js do main este arquivo FALHA (as funções novas
 // não existem), e os casos "regra antiga" abaixo mostram o defeito que a nova corrige.
 import assert from "node:assert/strict";

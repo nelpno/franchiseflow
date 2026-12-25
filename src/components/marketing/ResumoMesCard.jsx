@@ -102,10 +102,10 @@ export default function ResumoMesCard() {
           <dl className="mt-4 grid grid-cols-2 gap-3">
             {resumo.map((l, i) => (
               <div key={l.chave} className={`rounded-xl bg-surface p-3 ${resumo.length % 2 && i === resumo.length - 1 ? "col-span-2" : ""}`}>
-                <dt className="text-xs font-medium text-ink-2">{l.rotulo}</dt>
+                <dt className="text-sm font-medium text-ink-2">{l.rotulo}</dt>
                 <dd>
                   <span className="mt-1 block font-plus-jakarta text-xl font-extrabold tabular-nums text-ink">{l.numero}</span>
-                  <span className="block text-xs text-ink-2">{l.detalhe}</span>
+                  <span className="block text-sm text-ink-2">{l.detalhe}</span>
                 </dd>
               </div>
             ))}

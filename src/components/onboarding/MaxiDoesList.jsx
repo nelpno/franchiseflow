@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { TOM_MAXI } from "@/components/shared/adminUi";
 
 function formatarData(iso) {
   if (!iso) return "";
@@ -12,51 +13,36 @@ function formatarData(iso) {
 }
 
 /**
- * Bloco "A Maxi faz por você" — todos os itens `maxi` dos 5 passos, juntos (não é
- * por passo). Só leitura pra franqueada; quem marca é a equipe Maxi (Onboarding.jsx,
- * visão admin, bloco separado com checkboxes reais).
+ * Bloco "A Maxi faz por você": os itens `maxi` dos 5 passos, juntos. Só leitura para a franqueada;
+ * quem marca é a equipe Maxi (Onboarding.jsx, visão admin, com caixas de marcar de verdade).
  */
 export default function MaxiDoesList({ passos }) {
   const itens = (passos || []).flatMap((p) => p.maxi || []);
   if (itens.length === 0) return null;
 
   return (
-    <div className="bg-brand-gold-soft border border-brand-gold-line rounded-[22px] p-4 sm:p-5 flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <span className="w-11 h-11 rounded-full bg-brand-gold text-white flex items-center justify-center shrink-0">
-          <MaterialIcon icon="star" filled size={22} />
-        </span>
-        <div className="flex flex-col">
-          <span className="font-plus-jakarta font-extrabold text-[17px] text-ink">A Maxi faz por você</span>
-          <span className="text-sm text-ink-2">Você acompanha aqui. Quem marca é a equipe Maxi.</span>
-        </div>
-      </div>
-      <ul className="flex flex-col divide-y divide-brand-gold-line/60">
+    <section className={TOM_MAXI}>
+      <h2 className="font-plus-jakarta text-lg font-extrabold text-ink">A Maxi faz por você</h2>
+      <ul className="mt-1 divide-y divide-brand-gold-line/60">
         {itens.map((m) => (
-          <li key={m.id} className="min-h-[44px] py-2 flex items-start gap-3">
-            {m.feito ? (
-              <span className="w-[22px] h-[22px] mt-0.5 rounded-full bg-brand-gold-ink text-white flex items-center justify-center shrink-0">
-                <MaterialIcon icon="check" size={14} />
-              </span>
-            ) : (
-              // Relógio em vez de círculo vazio (29/11/2026): o círculo parecia caixa de marcar e a
-              // franqueada tocava nele (Santana), mas quem marca estes itens é a equipe Maxi.
-              <span className="w-[22px] h-[22px] mt-0.5 flex items-center justify-center shrink-0 text-brand-gold-ink" aria-hidden="true">
-                <MaterialIcon icon="schedule" size={18} />
-              </span>
-            )}
-            <div className="flex-1 min-w-0 flex flex-col">
-              <span className="text-[15px] text-ink">{m.nome}</span>
-              {m.sub && <span className="text-xs text-ink-3">{m.sub}</span>}
-            </div>
-            <span
-              className={`text-xs font-semibold shrink-0 ${m.feito ? "text-brand-gold-ink" : "text-ink-3"}`}
-            >
-              {m.feito ? (m.feitoEm ? formatarData(m.feitoEm) : "feito") : "a Maxi faz"}
+          <li key={m.id} className="flex min-h-[44px] items-center gap-3 py-2">
+            {/* Relógio, e não círculo vazio (29/11/2026): o círculo parecia caixa de marcar e a franqueada tocava. */}
+            <MaterialIcon
+              icon={m.feito ? "check_circle" : "schedule"}
+              filled={m.feito}
+              size={22}
+              className={`shrink-0 ${m.feito ? "text-ok" : "text-brand-gold-ink"}`}
+            />
+            <span className="min-w-0 flex-1 text-base leading-snug text-ink">
+              {m.nome}
+              {!m.feito && m.sub && <span className="text-ink-2">, {m.sub}</span>}
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-ink-2">
+              {m.feito ? (m.feitoEm ? `Feito em ${formatarData(m.feitoEm)}` : "Feito") : "Com a Maxi"}
             </span>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

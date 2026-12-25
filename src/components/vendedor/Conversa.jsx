@@ -14,7 +14,7 @@ export default function Conversa({ item, compacta = false, onMudar }) {
     >
       {!compacta && (
         <span className="mb-2 flex items-center gap-3">
-          <span className="min-w-0 flex-1 text-xs font-semibold leading-snug text-ink-2">{item.rotulo}</span>
+          <span className="min-w-0 flex-1 text-sm font-semibold leading-snug text-ink-2">{item.rotulo}</span>
           <span className="flex shrink-0 items-center text-sm font-semibold text-brand-dark">
             Mudar<MaterialIcon icon="chevron_right" size={18} aria-hidden="true" />
           </span>
@@ -24,7 +24,7 @@ export default function Conversa({ item, compacta = false, onMudar }) {
         <span className={`${BALAO} rounded-bl-md border border-surface-line bg-white`}>{item.pergunta}</span>
         <span className={`${BALAO} self-end rounded-br-md bg-ok-soft ring-1 ring-inset ring-ok/20`}>{item.resposta}</span>
       </span>
-      {!compacta && item.tag && <span className="mt-2 block text-right text-xs leading-snug text-ink-3">{item.tag}</span>}
+      {!compacta && item.tag && <span className="mt-2 block text-right text-sm leading-snug text-ink-3">{item.tag}</span>}
     </button>
   );
 }

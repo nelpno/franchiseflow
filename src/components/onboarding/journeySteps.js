@@ -10,10 +10,11 @@
 // (fiscal, cardápio, vendedor, marcos com data) e o que está salvo em `items` por cima
 // deste conteúdo estático. Este arquivo é só dado — zero lógica.
 //
-// Cada tarefa: { id, tipo: 'auto'|'dica'|'material'|'confirmacao', titulo, texto, destinos }.
+// Cada tarefa: { id, tipo: 'auto'|'dica'|'material', titulo, texto, destinos }.
 // destinos: [{ tipo: 'app'|'drive'|'video'|'pdf'|'acao', href?, acao?, rotulo }].
-// tipo 'auto' e 'confirmacao' contam para o progresso do passo; 'dica' e 'material' não
-// (são conteúdo de apoio, sem sinal próprio).
+// Só 'auto' conta para o progresso: quem marca é o dado do sistema, nunca um toque. As 3 confirmações
+// manuais saíram em 24/12/2026: eram tocadas em bloco, dias depois do fato, e seguravam a trilha de quem
+// já vendia. O que elas lembravam virou dica. 'dica' e 'material' são apoio, sem sinal próprio.
 
 import {
   DRIVE_FRANQUEADOS,
@@ -47,11 +48,11 @@ export const JOURNEY_STEPS = [
       {
         id: "fiscal",
         tipo: "auto",
-        titulo: "Confirmar os dados da unidade e de cobrança",
+        titulo: "Conferir os dados da unidade",
         resumo: "CPF ou CNPJ, endereço e e-mail de cobrança.",
         texto:
           "Confira o e-mail de cobrança, o CPF/CNPJ e o endereço completo da unidade. " +
-          "É esse endereço que o robô usa para calcular a distância da entrega — por isso ele precisa estar certo.",
+          "É esse endereço que o robô usa para calcular a distância da entrega, por isso ele precisa estar certo.",
         destinos: [{ tipo: "acao", acao: "fiscal", rotulo: "Conferir meus dados" }],
       },
       {
@@ -78,10 +79,7 @@ export const JOURNEY_STEPS = [
         destinos: [{ tipo: "drive", href: DRIVE_FRANQUEADOS, rotulo: "Abrir Drive de materiais" }],
       },
     ],
-    maxi: [
-      { id: "maxi_contrato", nome: "Contrato assinado" },
-      { id: "maxi_kickoff", nome: "Reunião de início" },
-    ],
+    maxi: [],
   },
 
   {
@@ -134,7 +132,7 @@ export const JOURNEY_STEPS = [
           "- Foto: logo da Maxi Massas\n" +
           "- Nome: Maxi Massas [Sua Cidade]\n" +
           "- Categoria: Restaurante\n" +
-          "- Descrição: Massas artesanais congeladas prontas em minutos!\n" +
+          "- Descrição: Massas artesanais, embaladas e congeladas.\n" +
           "- Endereço e horário de funcionamento",
         destinos: [],
       },
@@ -145,11 +143,11 @@ export const JOURNEY_STEPS = [
         resumo: "Nunca comprou, Novo, Voltou, Fiel e Sumido.",
         texto:
           "Crie 5 etiquetas no WhatsApp Business. São as mesmas marcas que aparecem em Meus Clientes:\n\n" +
-          "⚪ Nunca comprou — conversou, mas ainda não comprou.\n" +
-          "🟢 Novo — comprou 1 vez.\n" +
-          "🔵 Voltou — comprou de novo (2 a 4 vezes).\n" +
-          "🟡 Fiel — 5 compras ou mais.\n" +
-          "🔴 Sumido — mais de 30 dias sem comprar. Hora de chamar!",
+          "⚪ Nunca comprou: conversou, mas ainda não comprou.\n" +
+          "🟢 Novo: comprou 1 vez.\n" +
+          "🔵 Voltou: comprou de novo (2 a 4 vezes).\n" +
+          "🟡 Fiel: 5 compras ou mais.\n" +
+          "🔴 Sumido: mais de 30 dias sem comprar. Hora de chamar!",
         destinos: [],
       },
       {
@@ -223,20 +221,12 @@ export const JOURNEY_STEPS = [
         id: "robo_respondeu",
         tipo: "auto",
         titulo: "Conectar o WhatsApp e testar",
-        resumo: "De outro celular, mande “oi” e peça um produto.",
+        resumo: "Conecte o número da unidade e mande “oi” de outro celular.",
         texto:
           "Envie uma mensagem de outro celular para o número do WhatsApp Business. O robô deve responder automaticamente. " +
           "Verifique se a saudação, cardápio e informações estão corretos.\n\n" +
-          "Se algo estiver errado, ajuste no Meu robô, no app.",
-        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Ajustar no Meu robô" }],
-      },
-      {
-        id: "p_whatsapp_ok",
-        tipo: "confirmacao",
-        titulo: "Meu WhatsApp Business está pronto (perfil e etiquetas)",
-        resumo: "Toque quando o perfil e as etiquetas estiverem prontos.",
-        texto: "Confirme quando o perfil comercial e as 5 etiquetas estiverem prontos no seu WhatsApp Business.",
-        destinos: [],
+          "A conexão fica no topo do Meu robô: toque em conectar e leia o código com o celular da unidade. Se a resposta sair errada, ajuste ali mesmo.",
+        destinos: [{ tipo: "app", href: "/FranchiseSettings?de=primeiros-passos", rotulo: "Conectar o WhatsApp" }],
       },
     ],
     maxi: [
@@ -249,8 +239,6 @@ export const JOURNEY_STEPS = [
       {
         id: "maxi_validacao",
         nome: "Validar o robô com um pedido de teste",
-        sub:
-          "Alguém da equipe Maxi manda mensagem como se fosse cliente e faz um pedido de teste com você.",
       },
     ],
   },
@@ -258,32 +246,22 @@ export const JOURNEY_STEPS = [
   {
     id: "espaco",
     numero: 4,
-    titulo: "Seu espaço e a chegada do pedido",
+    titulo: "Chegada do pedido",
     tarefas: [
       {
         id: "freezer",
         tipo: "dica",
-        titulo: "Freezer na temperatura certa",
-        resumo: "A -18 °C, com termômetro, em lugar ventilado.",
+        titulo: "Freezer ligado e organizado",
+        resumo: "Ligue antes de o pedido chegar e deixe a -18 °C.",
         texto:
-          "Recomendamos um freezer horizontal de 540 litros — é o tamanho ideal para o estoque inicial. Freezer vertical também funciona!\n\n" +
-          "Mantenha sempre em -18°C ou menos. Produto descongelado = produto perdido.\n\n" +
+          "Recomendamos um freezer horizontal de 540 litros: é o tamanho ideal para o estoque inicial. Freezer vertical também funciona.\n\n" +
+          "Ligue antes de o pedido chegar e mantenha sempre em -18 °C ou menos. Produto descongelado é produto perdido.\n\n" +
           "Dicas:\n" +
           "• Deixe espaço entre os produtos para o ar circular\n" +
           "• Posicione o freezer em local ventilado, longe do sol\n" +
-          "• Organize por categoria (Massas | Molhos | Outros) para achar tudo rápido\n" +
+          "• Separe por tipo (massas, molhos, outros) para achar tudo rápido\n" +
+          "• Deixe os mais antigos na frente: o que entrou primeiro sai primeiro\n" +
           "• Tenha um termômetro para conferir a temperatura",
-        destinos: [],
-      },
-      {
-        id: "organizacao_fifo",
-        tipo: "dica",
-        titulo: "Organizar por categoria e usar FIFO",
-        resumo: "Separe por tipo; os mais antigos ficam na frente.",
-        texto:
-          "Organize por categoria: Massas | Molhos | Outros.\n\n" +
-          "No app, o estoque já separa os tipos (Canelone, Rondelli, Nhoque, etc.) em abas — aqui no freezer, basta agrupar por categoria geral.\n\n" +
-          "Use o sistema FIFO: Primeiro que Entra, Primeiro que Sai (produtos mais antigos na frente).",
         destinos: [],
       },
       {
@@ -297,7 +275,7 @@ export const JOURNEY_STEPS = [
           "ficar com muito volume parado. No Drive estão fotos de exemplo e o contato de um fornecedor, se preferir.\n\n" +
           "Adesivo \"Seu pedido chegou!\": imprima o modelo pronto em papel adesivo (9 por folha A4), " +
           "cole na sacola e escreva o nome do cliente no espaço branco.\n\n" +
-          "Dica: coloque um panfleto ou cartão de visita na sacola — gera indicações!",
+          "Dica: coloque um panfleto ou cartão de visita na sacola: gera indicações.",
         destinos: [
           { tipo: "pdf", href: "/materiais/adesivo-seu-pedido-chegou.pdf", rotulo: "Baixar o adesivo" },
           { tipo: "drive", href: DRIVE_SACOLA, rotulo: "Ver exemplos e fornecedor" },
@@ -320,7 +298,7 @@ export const JOURNEY_STEPS = [
           "- Molho: Sugo 250g\n\n" +
           "Dica: experimente cada um para falar com propriedade pros clientes!\n\n" +
           "A melhor forma de vender é conhecer o produto de verdade. Escolha pelo menos 3 sabores diferentes, " +
-          "prepare em casa e prove. Você vai ver como é fácil — pronto em minutos!",
+          "prepare em casa e prove. Você vai ver como é fácil.",
         destinos: [],
       },
       {
@@ -329,47 +307,33 @@ export const JOURNEY_STEPS = [
         titulo: "Conferir o preço de venda",
         resumo: "Já vem com o dobro do custo; ajuste se quiser.",
         texto:
-          "Seus preços de revenda já vêm pré-configurados com margem de 100% sobre o custo (preço de venda = custo x 2). " +
-          "Confira e ajuste se necessário em Gestão → Estoque.\n\n" +
+          "Seus preços de revenda já vêm prontos, com markup de 100% (o dobro do custo). " +
+          "Confira e ajuste no Estoque, se quiser.\n\n" +
           "As quantidades ficam zeradas até o seu pedido chegar, e não precisa digitar nada: quando a Maxi marca o pedido como Entregue, os produtos entram sozinhos no estoque. Até lá, cada produto mostra o que está a caminho.",
         destinos: [{ tipo: "app", href: "/Gestao?tab=estoque&de=primeiros-passos", rotulo: "Abrir Estoque" }],
       },
       {
-        id: "p_espaco_ok",
-        tipo: "confirmacao",
-        titulo: "Meu espaço está pronto",
-        resumo: "Toque quando freezer, organização e sacolas estiverem prontos.",
-        texto: "Confirme quando o freezer, a organização e as sacolas estiverem prontos.",
-        destinos: [],
-      },
-      {
-        id: "freezer_ligado",
-        tipo: "dica",
-        titulo: "Freezer ligado e frio",
-        resumo: "Ligue o freezer antes de o pedido chegar.",
-        texto: "Freezer ligado e a -18 °C antes de o pedido chegar (em até 10 dias depois do fechamento de domingo).",
-        destinos: [],
-      },
-      {
         id: "pedido_entregue",
         tipo: "auto",
-        titulo: "Pedido entregue",
-        resumo: "A equipe Maxi marca na entrega e o estoque entra sozinho.",
+        titulo: "Receber o primeiro pedido",
+        resumo: "Seu estoque entra sozinho no app quando a Maxi marcar a entrega.",
         texto: "A equipe Maxi marca na entrega e os produtos entram no seu estoque.",
-        destinos: [{ tipo: "app", href: "/Gestao?tab=estoque&de=primeiros-passos", rotulo: "Abrir Estoque" }],
+        // Não depende dela: a tela mostra como espera, com o que dá para deixar pronto (NextActionCard).
+        espera: true,
+        destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&de=primeiros-passos", rotulo: "Ver meu pedido" }],
       },
       {
-        id: "p_pedido_ok",
-        tipo: "confirmacao",
-        titulo: "Conferi o pedido",
-        resumo: "Confira quantidades, embalagem e validade.",
+        id: "conferir_pedido",
+        tipo: "dica",
+        titulo: "Quando o pedido chegar, confira",
+        resumo: "Quantidade, embalagem e validade, antes de pagar.",
         texto:
           "Quando o pedido chegar, confira:\n" +
           "- as quantidades;\n" +
           "- se está bem embalado e congelado;\n" +
           "- as datas de validade.\n\n" +
-          "Se algo vier errado, tire foto e avise a equipe Maxi. Você só paga depois de conferir, pelo PIX.",
-        destinos: [{ tipo: "app", href: "/Gestao?tab=reposicao&de=primeiros-passos", rotulo: "Ver meu pedido" }],
+          "Se algo vier errado, tire foto e avise a equipe Maxi. Você só paga depois de conferir, por Pix.",
+        destinos: [],
       },
     ],
     maxi: [],
@@ -378,7 +342,7 @@ export const JOURNEY_STEPS = [
   {
     id: "lancamento",
     numero: 5,
-    titulo: "Lançamento e primeira venda",
+    titulo: "Primeira venda",
     tarefas: [
       {
         id: "meta_business",
@@ -387,10 +351,10 @@ export const JOURNEY_STEPS = [
         resumo: "Quatro vídeos curtos sobre posts e anúncios.",
         texto:
           "No Drive tem uma pasta com vídeos tutoriais do Meta Business Suite. Assista na ordem:\n\n" +
-          "1. Meta Business Suite — visão geral da ferramenta\n" +
-          "2. Menu Lateral — onde fica cada coisa\n" +
-          "3. Planner — como agendar seus posts\n" +
-          "4. Planner Reforço — dicas extras para programar conteúdo\n\n" +
+          "1. Meta Business Suite: visão geral da ferramenta\n" +
+          "2. Menu Lateral: onde fica cada coisa\n" +
+          "3. Planner: como agendar seus posts\n" +
+          "4. Planner Reforço: dicas extras para programar conteúdo\n\n" +
           "Depois de assistir, acesse business.facebook.com e explore:\n" +
           "- Alcance (quantas pessoas viram seus posts)\n" +
           "- Engajamento (curtidas, comentários)\n" +
@@ -404,15 +368,15 @@ export const JOURNEY_STEPS = [
         resumo: "Artes prontas do mês, no app e no Drive.",
         texto:
           "Você tem dois lugares com artes prontas:\n\n" +
-          "📱 Marketing no app — aqui ficam as postagens do mês atual. Abra, baixe e poste!\n\n" +
-          "📁 Drive Artes Redes Sociais — banco completo com todo o acervo:\n" +
-          "- Artes por ano (2023 a 2026) — posts de meses anteriores\n" +
-          "- Postagens Neutras — servem para qualquer época\n" +
-          "- Reels Neutros — vídeos curtos para Instagram\n" +
-          "- Destaques do Instagram — capas para organizar seu perfil\n" +
-          "- Cardápio digital — artes para divulgar o seu link e a capa do destaque Cardápio\n" +
-          "- Stories Feedback — modelos de stories com depoimentos\n" +
-          "- Vídeos Influencer — conteúdo com influenciadores\n\n" +
+          "📱 Marketing no app: aqui ficam as postagens do mês atual. Abra, baixe e poste!\n\n" +
+          "📁 Drive Artes Redes Sociais: banco completo com todo o acervo:\n" +
+          "- Artes por ano (2023 a 2026): posts de meses anteriores\n" +
+          "- Postagens Neutras: servem para qualquer época\n" +
+          "- Reels Neutros: vídeos curtos para Instagram\n" +
+          "- Destaques do Instagram: capas para organizar seu perfil\n" +
+          "- Cardápio digital: artes para divulgar o seu link e a capa do destaque Cardápio\n" +
+          "- Stories Feedback: modelos de stories com depoimentos\n" +
+          "- Vídeos Influencer: conteúdo com influenciadores\n\n" +
           "Rotina: todo mês, abra o Marketing no app, baixe as artes novas e agende no Planner do Meta Business Suite.",
         destinos: [
           { tipo: "app", href: "/Marketing?de=primeiros-passos", rotulo: "Postagens do mês" },
@@ -432,6 +396,12 @@ export const JOURNEY_STEPS = [
           "2. Resolva o que ele pedir (estoque com preço, horários, pagamento, frete) e ligue.\n" +
           "3. Copie o seu link e cole na bio do Instagram e no perfil do Google.\n" +
           "4. Volte ao painel do cardápio e toque em \"Já coloquei\".",
+        // Cardápio já ligado: o que falta é só a bio, e é isso que a trilha pede.
+        varianteSoBio: {
+          titulo: "Pôr o link do cardápio na bio",
+          resumo: "Seu cardápio está no ar. Cole o link no Instagram e toque em “Já coloquei”.",
+          rotulo: "Pegar o meu link",
+        },
         destinos: [
           { tipo: "app", href: "/CardapioDigital?de=primeiros-passos", rotulo: "Abrir o Cardápio digital" },
           { tipo: "drive", href: DRIVE_CARDAPIO_ARTES, rotulo: "Artes do cardápio digital (Drive)" },

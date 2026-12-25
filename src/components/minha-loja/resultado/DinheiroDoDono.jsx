@@ -17,7 +17,7 @@ import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { registrarEvento } from "@/lib/telemetria";
 import { CARTAO, H2, BTN_PRIMARIO, BTN_SECUNDARIO } from "@/components/shared/adminUi";
 
-const CAP = "text-xs text-ink-3";
+const CAP = "text-sm text-ink-3";
 const VAL = "font-plus-jakarta font-bold tabular-nums text-ink";
 
 // --------------------------------------------------------------- formulário
@@ -101,7 +101,7 @@ function FormMovimento({ open, onOpenChange, movimento, franchiseId, currentUser
               );
             })}
           </div>
-          <p className="!mt-2 text-xs text-ink-3">{TIPOS_DONO[tipo].ajuda}</p>
+          <p className="!mt-2 text-sm text-ink-3">{TIPOS_DONO[tipo].ajuda}</p>
 
           <div className={PAR_DE_CAMPOS}>
             <label className={ROTULO_CAMPO}>

@@ -1,55 +1,60 @@
-// Gestão da unidade: 6 meses lado a lado, o que vale conversar e os produtos (24/12/2026). Lê o mesmo
-// relatório que o Assessor usa (get_cs_relatorio_unidade, ~3 s), por isso carrega à parte da Ficha.
+// Gestão da unidade: 6 meses lado a lado, o que vale conversar e os produtos (24/12/2026). Lê só
+// tabelas pequenas (get_gestao_unidade); o ponto do comprovante lê conversas e chega depois.
 import { useMemo, useState } from "react";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import FaturamentoDiaSheet from "@/components/shared/FaturamentoDiaSheet";
 import { useFaturamentoDia } from "@/entities/faturamentoDia";
 import { CARTAO, H2, H3_CARTAO, LINK_ACAO } from "@/components/shared/adminUi";
-import { useRelatorioUnidade } from "@/hooks/useCsMural";
-import { formatBRLInteger } from "@/lib/formatters";
+import { useGestaoUnidade } from "@/hooks/useCsMural";
+import { formatBRLInteger, formatPct } from "@/lib/formatters";
 import { mesesDaGestao, nomeProduto, pontosDaGestao, posicaoFechada } from "@/lib/gestaoUnidade";
 
-const TH = "px-1.5 pb-2 text-right align-bottom text-xs font-semibold leading-tight text-ink-3 first:pl-0 first:text-left last:pr-0";
-const TD = "whitespace-nowrap px-1.5 py-2.5 text-right align-top text-sm tabular-nums text-ink first:pl-0 first:text-left last:pr-0";
+const TH = "px-1 csm:px-1.5 pb-2 text-right align-bottom text-xs font-semibold leading-tight text-ink-3 first:pl-0 first:text-left last:pr-0";
+const TD = "whitespace-nowrap px-1 csm:px-1.5 py-2.5 text-right align-top text-sm tabular-nums text-ink first:pl-0 first:text-left last:pr-0";
 
+const SUB = "block text-xs font-normal text-ink-3";
+
+const LARGO = "hidden csm:inline";
+const ESTREITO = "csm:hidden";
+
+/** R$ 23.568; no celular sem o "R$", que não cabe cinco vezes na linha (a legenda da tabela diz que é em reais). */
+const Reais = ({ v }) => <><span className={LARGO}>R$ </span>{formatBRLInteger(v).replace(/^R\$\s*/, "")}</>;
+
+// Cinco colunas que cabem no celular; o detalhe de cada número vai na linha de baixo dele.
 function MesAMes({ meses }) {
   return (
-    <div className="-mx-1 overflow-x-auto px-1">
-      <table className="w-full min-w-[31rem] border-collapse">
-        <thead>
-          <tr className="border-b border-surface-line">
-            <th className={TH}>Mês</th>
-            <th className={TH}>Vendeu</th>
-            <th className={TH}>Vendas</th>
-            <th className={TH}>Por venda</th>
-            <th className={TH}>Pedido à fábrica</th>
-            <th className={TH}>Verba do anúncio</th>
-            <th className={TH}>Pessoas no WhatsApp</th>
-            <th className={TH}>Delas, compraram</th>
+    <table className="w-full border-collapse">
+      <thead>
+        <tr className="border-b border-surface-line">
+          <th className={TH}>Mês</th>
+          <th className={TH}>Vendeu</th>
+          <th className={TH}>Pedido à fábrica</th>
+          <th className={TH}>Verba do anúncio</th>
+          <th className={TH}>Pessoas <span className={LARGO}>no WhatsApp</span><span className={ESTREITO}>e % que comprou</span></th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-surface-line">
+        {meses.map((m) => (
+          <tr key={m.mes}>
+            <td className={`${TD} font-semibold`}>{m.rotulo}{m.parcial && <span className={SUB}><span className={LARGO}>até </span>hoje</span>}</td>
+            <td className={`${TD} font-semibold`}>
+              <Reais v={m.faturamento} />
+              {m.vendas > 0 && <span className={SUB} title="Vendas do mês e valor médio de cada uma">{m.vendas} <span className={LARGO}>de {formatBRLInteger(m.ticket)}</span><span className={ESTREITO}>{m.vendas === 1 ? "venda" : "vendas"}</span></span>}
+              <span className="ml-auto mt-1 block h-1 w-16 overflow-hidden rounded-full bg-surface" aria-hidden="true">
+                <span className={`block h-full rounded-full ${m.parcial ? "bg-stone-300" : "bg-stone-400"}`} style={{ width: `${m.barra}%` }} />
+              </span>
+            </td>
+            <td className={TD}>{m.compras ? <Reais v={m.compras} /> : "–"}</td>
+            <td className={TD}>
+              {m.verba ? <Reais v={m.verba} /> : "–"}
+              {m.retorno && <span className={SUB} title={m.retorno.dica}>{m.retorno.texto}</span>}
+            </td>
+            <td className={TD}>{m.pessoas || "–"}{m.conversao != null && <span className={SUB}>{m.conversao}%<span className={LARGO}> compraram</span></span>}</td>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-surface-line">
-          {meses.map((m) => (
-            <tr key={m.mes}>
-              <td className={`${TD} font-semibold`}>{m.rotulo}{m.parcial && <span className="block text-xs font-normal text-ink-3">até dia {m.dias}</span>}</td>
-              <td className={`${TD} font-semibold`}>
-                {formatBRLInteger(m.faturamento)}
-                <span className="ml-auto mt-1 block h-1 w-16 overflow-hidden rounded-full bg-surface" aria-hidden="true">
-                  <span className={`block h-full rounded-full ${m.parcial ? "bg-stone-300" : "bg-stone-400"}`} style={{ width: `${m.barra}%` }} />
-                </span>
-              </td>
-              <td className={TD}>{m.vendas}</td>
-              <td className={TD}>{m.ticket == null ? "–" : formatBRLInteger(m.ticket)}</td>
-              <td className={TD}>{m.compras ? formatBRLInteger(m.compras) : "–"}</td>
-              <td className={TD}>{m.verba ? formatBRLInteger(m.verba) : "–"}</td>
-              <td className={TD}>{m.pessoas || "–"}</td>
-              <td className={TD}>{m.conversao == null ? "–" : `${m.conversao}%`}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -70,13 +75,18 @@ function Produtos({ titulo, itens }) {
   );
 }
 
-export default function GestaoUnidade({ evo, nome }) {
+export default function GestaoUnidade({ evo, nome, sinais = null }) {
   const porDia = useFaturamentoDia(evo);
   const [diaAberto, setDiaAberto] = useState(false);
-  const { data: rel, isLoading, isError, refetch } = useRelatorioUnidade(evo);
+  const { data: rel, isLoading, isError, refetch } = useGestaoUnidade(evo);
   const meses = useMemo(() => mesesDaGestao(rel), [rel]);
-  const pontos = useMemo(() => pontosDaGestao(rel), [rel]);
+  const pontos = useMemo(() => pontosDaGestao(rel, { sinais }), [rel, sinais]);
   const posicao = useMemo(() => posicaoFechada(rel), [rel]);
+  // O que a Ficha antiga guardava no "Raio-x" fechado: margem e variedade, em uma linha.
+  const resumoCompra = [
+    sinais?.gross_margin_pct_30d != null && `Margem dos produtos em 30 dias: ${formatPct(sinais.gross_margin_pct_30d)}.`,
+    sinais?.mix_distinct_30d > 0 && `Comprou ${sinais.mix_distinct_30d} produtos diferentes${sinais.mix_distinct_prev > 0 ? ` (antes ${sinais.mix_distinct_prev})` : ""}.`,
+  ].filter(Boolean).join(" ");
   const maisVendidos = (rel?.produtos?.mais_vendidos_30d || []).slice(0, 5).map((p) => ({ nome: nomeProduto(p.produto), valor: `${p.unidades_30d} (antes ${p.unidades_30d_anteriores})` }));
   const cairam = (rel?.produtos?.que_cairam || []).slice(0, 5).map((p) => ({ nome: nomeProduto(p.produto), valor: `${p.unidades_30d} (antes ${p.unidades_30d_anteriores})` }));
 
@@ -114,10 +124,12 @@ export default function GestaoUnidade({ evo, nome }) {
               {porDia.data && <button type="button" onClick={() => setDiaAberto(true)} className={LINK_ACAO}>Ver por dia</button>}
             </div>
             <MesAMes meses={meses} />
+            <p className={`${ESTREITO} text-xs text-ink-3`}>Valores em reais.</p>
+            {resumoCompra && <p className="mt-2 border-t border-surface-line pt-2.5 text-sm text-ink-2">{resumoCompra}</p>}
             {porDia.data && <FaturamentoDiaSheet open={diaAberto} onOpenChange={setDiaAberto} dados={porDia.data} titulo={nome} />}
           </div>
           {(maisVendidos.length > 0 || cairam.length > 0) && (
-            <div className={`${CARTAO} grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2`}>
+            <div className={`${CARTAO} grid grid-cols-1 gap-x-6 gap-y-4 ${maisVendidos.length && cairam.length ? "csm:grid-cols-2" : ""}`}>
               <Produtos titulo="Mais vendidos em 30 dias" itens={maisVendidos} />
               <Produtos titulo="Venderam menos que no mês anterior" itens={cairam} />
             </div>

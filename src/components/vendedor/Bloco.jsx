@@ -27,7 +27,7 @@ export default function Bloco({ id, prefixo = "mr", icone, titulo, resumo, itens
         ))}
         {/* fechado: o erro diz o que falta; o aviso só conta, porque o texto dele é longo e aparece ao abrir */}
         {!mostra && itens.length > 0 && (
-          <span className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug ${erro ? "text-err" : "text-warn-ink"}`}>
+          <span className={`mt-1 line-clamp-2 text-sm font-semibold leading-snug ${erro ? "text-err" : "text-warn-ink"}`}>
             {erro ? itens.find((i) => i.barra).msg : itens.length === 1 ? "1 ponto para conferir" : `${itens.length} pontos para conferir`}
           </span>
         )}

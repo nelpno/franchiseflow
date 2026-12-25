@@ -4,6 +4,7 @@
 // existindo no banco (cancelamento continua possível) mas não aparecem nas 3 seções.
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { FRETE_POR_PEDIDO } from "../../lib/freteFabrica.js";
+import { casaBusca } from "../../lib/busca.js";
 
 export const CAPACIDADE_CAMINHAO_KG = 1500;
 
@@ -82,6 +83,11 @@ export function isAtrasado(order) {
   return dias !== null && dias > LIMIAR_ATRASO_PENDENTE_DIAS;
 }
 
+// "21/12": o ano só atrapalha numa fila de dias (o histórico mostra a data inteira).
+function diaMes(ref) {
+  return new Date(ref).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
 // 2ª linha da unidade na lista: confirmado com `confirmed_at` conta a partir daí (e mostra a
 // data do pedido como apoio); os outros casos (pendente, ou confirmado sem backfill ainda)
 // mantêm "pedido há N dias".
@@ -89,10 +95,10 @@ export function linhaEsperaLabel(order) {
   if (order?.status === "confirmado" && order?.confirmed_at) {
     const dias = diasDesdeConfirmacao(order);
     const rotulo = dias === null ? "confirmado" : dias <= 0 ? "confirmado hoje" : dias === 1 ? "confirmado há 1 dia" : `confirmado há ${dias} dias`;
-    const pedidoEm = order.ordered_at ? ` · pedido em ${new Date(order.ordered_at).toLocaleDateString("pt-BR")}` : "";
+    const pedidoEm = order.ordered_at ? ` · pedido em ${diaMes(order.ordered_at)}` : "";
     return `${rotulo}${pedidoEm}`;
   }
-  const pedidoEm = order?.ordered_at ? ` · ${new Date(order.ordered_at).toLocaleDateString("pt-BR")}` : "";
+  const pedidoEm = order?.ordered_at ? ` · ${diaMes(order.ordered_at)}` : "";
   return `pedido ${haNDiasLabel(order)}${pedidoEm}`;
 }
 
@@ -137,9 +143,19 @@ export function ordenarPorEsperaAsc(orders) {
 }
 
 export function filtrarPorTermo(orders, termo, getFranchiseName) {
-  const t = (termo || "").trim().toLowerCase();
-  if (!t) return orders;
-  return orders.filter((o) => getFranchiseName(o.franchise_id).toLowerCase().includes(t));
+  if (!(termo || "").trim()) return orders;
+  return orders.filter((o) => casaBusca(getFranchiseName(o.franchise_id), termo));
+}
+
+// A unidade avisou na observação que busca na fábrica ("Retirada na fábrica em 28/12"). Só ALERTA na
+// tela (o frete sugerido continua o da regra): quem tira o frete é o dono, com um toque.
+export function ehRetirada(order) {
+  return /\bretira(da|r|mos|rei|m)?\b/i.test(String(order?.notes || ""));
+}
+
+// Pedido sem peso gravado: a soma de kg do lote fica menor que a carga de verdade.
+export function semPeso(order) {
+  return !(parseFloat(order?.total_weight_kg) > 0);
 }
 
 export function isDeletable(order) {
@@ -287,6 +303,7 @@ export function resumoLote(orders, freteDe = (o) => freteSalvo(o) || 0) {
     frete: Math.round(frete * 100) / 100,
     kg,
     caminhoes: kg > 0 ? Math.ceil(kg / CAPACIDADE_CAMINHAO_KG) : 0,
+    semPeso: orders.filter(semPeso).length,
   };
 }
 

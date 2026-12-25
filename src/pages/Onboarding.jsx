@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { useSearchParams, useNavigate, Link } from "react-router-dom";
+import { useSearchParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -11,6 +11,7 @@ import {
   getOnboardingFacts,
 } from "@/entities/all";
 import { Badge } from "@/components/ui/badge";
+import PageHeader from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,16 +21,20 @@ import FiscalDataGate from "@/components/onboarding/FiscalDataGate";
 import NextActionCard from "@/components/onboarding/NextActionCard";
 import JourneyStep from "@/components/onboarding/JourneyStep";
 import MaxiDoesList from "@/components/onboarding/MaxiDoesList";
-import { montarJornada } from "@/lib/onboardingJourney";
+import InstalarAppDica from "@/components/onboarding/InstalarAppDica";
+import { BTN_PRIMARIO, CARTAO, H1, LINK_VOLTAR } from "@/components/shared/adminUi";
+import { montarJornada, proximoGanho } from "@/lib/onboardingJourney";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { useAuth } from "@/lib/AuthContext";
 import FranchisePicker from "@/components/shared/FranchisePicker";
 import { listarFranquias, invalidarFranquias } from "@/lib/franchisesCache";
 import { tarefasFeitas, mensagemPronto, lerFeitas, gravarFeitas } from "@/lib/primeirosPassosAviso";
+import { voltaParaFicha } from "@/lib/networkOverview";
 import { createPageUrl } from "@/utils";
 
 import { registrarEvento } from "@/lib/telemetria";
 import { UNIDADES_NA_REDE } from "@/lib/cicloPedido";
+
 // "Primeiros passos" — trilha de 5 passos (substituiu os 9 blocos do onboarding
 // antigo, 16/09/2026). A lógica de estado vive em src/lib/onboardingJourney.js
 // (montarJornada); este arquivo só carrega os dados, grava as ações da franqueada/
@@ -44,6 +49,8 @@ function formatarData(iso) {
   }
 }
 
+const ERRO_CARGA = "Não deu para carregar os seus primeiros passos. Confira a internet e tente de novo.";
+
 function contarFeitas(jornada) {
   return jornada.passos.reduce((soma, p) => soma + p.feitas, 0);
 }
@@ -57,14 +64,15 @@ function proximoStatus(statusAtual, completo) {
 }
 
 function StatusBadge({ status }) {
-  if (status === "approved") return <Badge className="bg-ok-soft text-ok-ink border border-ok/30">Aprovado</Badge>;
-  if (status === "pending_approval") return <Badge className="bg-brand-gold-soft text-brand-gold-ink border border-brand-gold-line">Aguardando</Badge>;
+  if (status === "approved") return <Badge className="bg-ok-soft text-ok-ink border border-ok/30">Concluída</Badge>;
+  if (status === "pending_approval") return <Badge className="bg-brand-gold-soft text-brand-gold-ink border border-brand-gold-line">Pronta para conferir</Badge>;
   return <Badge className="bg-brand-soft text-brand border border-brand/20">Em andamento</Badge>;
 }
 
 export default function Onboarding() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { selectedFranchise: ctxFranchise, user: usuarioLogado } = useAuth();
   const [currentUser, setCurrentUser] = useState(null);
   const [franchises, setFranchises] = useState([]);
@@ -74,17 +82,15 @@ export default function Onboarding() {
   const [facts, setFacts] = useState(null);
   // false = a leitura dos fatos falhou: a tela mostra, mas não grava progresso (senão regredia o %).
   const [factsOk, setFactsOk] = useState(false);
-  // Confirmações ainda sem resposta do banco: a sincronização automática espera por elas.
-  const [salvandoItens, setSalvandoItens] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [allChecklists, setAllChecklists] = useState([]);
   const [configsByEvoId, setConfigsByEvoId] = useState({});
   const [openStepId, setOpenStepId] = useState(null);
+  const [linhaAberta, setLinhaAberta] = useState(null);
   const [adminNotesDraft, setAdminNotesDraft] = useState("");
   const [confirmingStatusAction, setConfirmingStatusAction] = useState(false);
   const mountedRef = useRef(true);
-  const stepRefs = useRef({});
   const syncedPercentRef = useRef(new Set());
   const syncedToastRef = useRef(new Set());
   // Sobe a cada troca de unidade: resposta de uma leitura/gravação anterior é descartada.
@@ -123,10 +129,12 @@ export default function Onboarding() {
       OnboardingChecklist.filter({ franchise_id: franchise.evolution_instance_id }),
       getOnboardingFacts(franchise.evolution_instance_id),
     ]);
-    const existing = existingResult.status === "fulfilled" ? existingResult.value : [];
+    if (!mountedRef.current || seq !== loadSeqRef.current) return;
+    // Leitura que falhou não é "sem trilha": quem chama mostra o erro com o Tentar de novo.
+    if (existingResult.status === "rejected") throw existingResult.reason;
+    const existing = existingResult.value;
     // A RPC só devolve null sem acesso; para a própria unidade, null = a leitura falhou.
     const factsData = factsResult.status === "fulfilled" ? factsResult.value : null;
-    if (!mountedRef.current || seq !== loadSeqRef.current) return;
     setFacts(factsData);
     setFactsOk(factsData !== null);
     if (factsData === null) {
@@ -153,9 +161,13 @@ export default function Onboarding() {
         FranchiseConfiguration.list("franchise_evolution_instance_id", 200),
       ]);
       const user = userResult.status === "fulfilled" ? userResult.value : null;
-      const allFranchises = franchisesResult.status === "fulfilled" ? franchisesResult.value : [];
-      const configs = configsResult.status === "fulfilled" ? configsResult.value : [];
       if (!user) throw new Error("Não foi possível carregar usuário");
+      // Sem a lista de unidades a tela dizia "nenhuma franquia"; sem as configurações, o que já estava feito
+      // aparecia por fazer e o % gravado caía. Falhou = erro com Tentar de novo.
+      if (franchisesResult.status === "rejected") throw franchisesResult.reason;
+      if (configsResult.status === "rejected") throw configsResult.reason;
+      const allFranchises = franchisesResult.value;
+      const configs = configsResult.value;
       if (!mountedRef.current) return;
       setCurrentUser(user);
 
@@ -199,7 +211,7 @@ export default function Onboarding() {
       }
     } catch (error) {
       console.error("Erro ao carregar primeiros passos:", error);
-      if (mountedRef.current) setLoadError("Erro ao carregar dados.");
+      if (mountedRef.current) setLoadError(ERRO_CARGA);
     } finally {
       if (mountedRef.current) setIsLoading(false);
     }
@@ -229,15 +241,14 @@ export default function Onboarding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctxFranchise?.evolution_instance_id, franchises, currentUser]);
 
-  // Passo aberto por padrão = o atual (1º incompleto); ao completar tudo, o último.
-  // Só reavalia quando TROCA de checklist/unidade — "toque abre/fecha" manda depois.
+  // Tudo começa fechado: o cartão "Agora" já mostra a tarefa do passo atual (24/12/2026; antes o passo
+  // atual vinha aberto e repetia o cartão em três telas de rolagem).
   useEffect(() => {
-    if (!checklist) {
-      setOpenStepId(null);
-      return;
-    }
-    const atual = jornada.passos.find((p) => !p.pronto);
-    setOpenStepId(atual ? atual.id : jornada.passos[jornada.passos.length - 1]?.id ?? null);
+    setOpenStepId(null);
+    setLinhaAberta(null);
+    // Veio do cartão da Início já com a tarefa escolhida (dados da unidade).
+    const alvo = location.state?.abrirTarefa;
+    if (checklist && alvo) abrirTarefa(alvo.passoId, alvo.tarefaId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checklist?.id]);
 
@@ -248,7 +259,7 @@ export default function Onboarding() {
   // reaberta já completa...). Nunca reenvia `items` — só números e status. A assinatura
   // evita repetir a mesma gravação (inclusive se ela falhar).
   useEffect(() => {
-    if (!checklist || isAdmin || !factsOk || salvandoItens > 0) return;
+    if (!checklist || isAdmin || !factsOk) return;
     // Na troca de unidade, jornada (unidade nova) e checklist (antiga) ficam misturados por um instante.
     if (checklist.franchise_id !== selectedFranchise?.evolution_instance_id) return;
     const completedCount = contarFeitas(jornada);
@@ -266,7 +277,7 @@ export default function Onboarding() {
     OnboardingChecklist.update(checklist.id, patch)
       .then((atualizado) => {
         if (!mountedRef.current || !atualizado) return;
-        // Gravou o que pediu: libera a assinatura para uma volta legítima (marca, desmarca, marca).
+        // Gravou o que pediu: libera a assinatura para uma volta legítima (o dado muda e volta).
         if (
           atualizado.completion_percentage === patch.completion_percentage
           && atualizado.completed_count === patch.completed_count
@@ -278,7 +289,7 @@ export default function Onboarding() {
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checklist?.id, checklist?.status, checklist?.completion_percentage, checklist?.completed_count, jornada.porcentagem, jornada.completo, factsOk, salvandoItens, selectedFranchise?.evolution_instance_id]);
+  }, [checklist?.id, checklist?.status, checklist?.completion_percentage, checklist?.completed_count, jornada.porcentagem, jornada.completo, factsOk, selectedFranchise?.evolution_instance_id]);
 
   // "Pronto: X. Próximo: Y" — compara com a última visita (sessionStorage) pra
   // avisar quando algo terminou sozinho enquanto ela estava em outra tela.
@@ -314,7 +325,11 @@ export default function Onboarding() {
       await carregando;
     } catch (error) {
       console.error("Erro ao carregar checklist:", error);
-      if (seq === loadSeqRef.current) toast.error(safeErrorMessage(error, "Erro ao carregar primeiros passos."));
+      if (mountedRef.current && seq === loadSeqRef.current) {
+        // Solta a unidade: o Tentar de novo recarrega a trilha dela do zero.
+        setSelectedFranchise(null);
+        setLoadError(ERRO_CARGA);
+      }
     } finally {
       // Troca rápida (A -> B): quem desliga o carregando é a leitura de B.
       if (mountedRef.current && seq === loadSeqRef.current) setIsLoading(false);
@@ -397,45 +412,6 @@ export default function Onboarding() {
     }
   };
 
-  const handleToggleConfirmacao = async (passoId, tarefaId) => {
-    if (!checklist || isAdmin) return;
-    const valorAnterior = items[tarefaId];
-    const isFeito = Boolean(valorAnterior);
-    // Mexe só nesta chave (ida e volta): outro toque ainda salvando não é desfeito junto.
-    const trocar = (mapa, volta) => {
-      const novo = { ...(mapa || {}) };
-      if (isFeito === volta) novo[tarefaId] = volta ? valorAnterior : new Date().toISOString();
-      else delete novo[tarefaId];
-      return novo;
-    };
-
-    setItems((atual) => trocar(atual, false));
-    setChecklist((prev) => prev && { ...prev, items: trocar(prev.items, false) });
-    const seq = loadSeqRef.current;
-    setSalvandoItens((n) => n + 1);
-
-    let linha = null;
-    try {
-      // Só a chave tocada vai para o banco. Números e status: a sincronização automática
-      // grava depois, a partir do que o banco devolveu (nunca de um clique que pode falhar).
-      linha = await setOnboardingItem(checklist.franchise_id, tarefaId, !isFeito);
-    } catch (error) {
-      if (mountedRef.current && seq === loadSeqRef.current) {
-        setItems((atual) => trocar(atual, true));
-        setChecklist((prev) => prev && { ...prev, items: trocar(prev.items, true) });
-        toast.error(safeErrorMessage(error, "Não foi possível salvar. Tente novamente."));
-      }
-      return;
-    } finally {
-      if (mountedRef.current) setSalvandoItens((n) => n - 1);
-    }
-    if (!mountedRef.current || !linha || seq !== loadSeqRef.current) return;
-    // Ação nova dela: uma sincronização que falhou antes pode (e deve) ser tentada de novo.
-    syncedPercentRef.current.clear();
-    aplicarLinha(linha);
-    setItems(linha.items || {});
-  };
-
   // feitoAtual = o que a tela mostra (inclui a chave legada 4-4/8-1/9-3), não só items[itemId].
   const handleToggleMaxi = async (itemId, feitoAtual) => {
     if (!checklist || !isAdmin) return;
@@ -483,6 +459,16 @@ export default function Onboarding() {
     }
   };
 
+  // Abre o passo e a linha da tarefa, e rola até ela.
+  const abrirTarefa = (passoId, tarefaId) => {
+    setOpenStepId(passoId);
+    setLinhaAberta(tarefaId);
+    setTimeout(() => {
+      document.getElementById(`tarefa-${tarefaId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
+  const alternarLinha = (id) => setLinhaAberta((atual) => (atual === id ? null : id));
+
   const handleDestino = (destino, passoId) => {
     if (!destino) return;
     if (destino.tipo === "app") {
@@ -490,7 +476,7 @@ export default function Onboarding() {
       return;
     }
     if (destino.tipo === "acao") {
-      setOpenStepId(passoId);
+      abrirTarefa(passoId, destino.acao);
       return;
     }
     window.open(destino.href, "_blank", "noopener,noreferrer");
@@ -505,25 +491,27 @@ export default function Onboarding() {
     handleDestino(destino, passoId);
   };
 
-  const handleVerPasso = (passoId) => {
-    setOpenStepId(passoId);
-    requestAnimationFrame(() => {
-      stepRefs.current[passoId]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  };
+  // Quem está pronta para conferir primeiro, depois as em andamento, e as concluídas no fim (a ordem substitui
+  // os atalhos "Em primeiros passos", que repetiam a mesma lista logo acima).
+  const unidadesComTrilha = useMemo(() => {
+    const ordem = { pending_approval: 0, in_progress: 1, approved: 2 };
+    return franchises
+      .map((f) => ({ f, ob: allChecklists.find((c) => c.franchise_id === f.evolution_instance_id) }))
+      .filter(({ ob }) => ob)
+      .sort((a, b) => (ordem[a.ob.status] ?? 1) - (ordem[b.ob.status] ?? 1));
+  }, [franchises, allChecklists]);
 
-  const unidadesEmAndamento = useMemo(
-    () =>
-      franchises.filter((f) => {
-        const ob = allChecklists.find((c) => c.franchise_id === f.evolution_instance_id);
-        return ob && ob.status !== "approved";
-      }),
-    [franchises, allChecklists]
-  );
+  // Na unidade aberta vale a conta feita agora: o % gravado só anda quando a franqueada abre a trilha dela.
+  const porcentagemAtual = factsOk ? jornada.porcentagem : checklist?.completion_percentage || 0;
+  const voltaFicha = voltaParaFicha(location);
+  const passoAgora = jornada.passos.find((p) => p.id === jornada.agora?.passoId);
+  const comecando = !jornada.completo && !jornada.passos.find((p) => p.id === "pedido")?.pronto;
+  const nomeCompleto = String(usuarioLogado?.full_name || "");
+  const primeiroNome = nomeCompleto.includes("@") ? "" : nomeCompleto.trim().split(" ")[0];
 
   if (isLoading) {
     return (
-      <div className="p-4 md:p-8 bg-surface">
+      <div className="bg-surface p-4 cmd:p-8">
         <div className="max-w-3xl mx-auto flex flex-col gap-4">
           <Skeleton className="h-8 w-56" />
           <Skeleton className="h-28 w-full rounded-2xl" />
@@ -551,14 +539,14 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="p-4 md:p-8 bg-surface">
+    <div className="bg-surface p-4 cmd:p-8">
       <div className="max-w-3xl mx-auto">
         {/* Franqueado sem franquia */}
         {!isAdmin && currentUser && franchises.length === 0 && (
           <div className="p-8 text-center">
-            <MaterialIcon icon="store" size={48} className="mx-auto mb-3 text-ink-4" />
-            <h1 className="text-xl font-bold text-ink">Nenhuma franquia associada</h1>
-            <p className="text-ink-2 mt-2">Entre em contato com o administrador.</p>
+            <MaterialIcon icon="store" size={40} className="mx-auto mb-3 text-ink-3" />
+            <h1 className="text-xl font-bold text-ink">Seu acesso ainda não tem unidade</h1>
+            <p className="mt-2 text-base text-ink-2">Chame a equipe Maxi no grupo da sua unidade para ligar o seu acesso.</p>
           </div>
         )}
 
@@ -570,50 +558,17 @@ export default function Onboarding() {
         {/* ADMIN */}
         {isAdmin && (
           <>
-            <div className="mb-6">
-              <h1 className="font-plus-jakarta font-extrabold text-2xl sm:text-3xl text-ink flex items-center gap-2.5">
-                <MaterialIcon icon="rocket_launch" size={28} className="text-brand-gold shrink-0" />
-                Primeiros passos
-              </h1>
-              <p className="text-sm sm:text-base text-ink-2 mt-1">
-                Acompanhe a jornada de cada unidade nova até a primeira venda.
-              </p>
-            </div>
-
-            {!selectedFranchise && unidadesEmAndamento.length > 0 && (
-              <div className="flex items-center gap-2 flex-wrap mb-4">
-                <span className="text-sm font-semibold text-ink-3 mr-1">Em primeiros passos:</span>
-                {unidadesEmAndamento.map((f) => {
-                  const ob = allChecklists.find((c) => c.franchise_id === f.evolution_instance_id);
-                  const prontaParaConferir = ob?.status === "pending_approval";
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => handleSelectFranchise(f.evolution_instance_id)}
-                      className={`h-9 rounded-full px-3.5 flex items-center gap-2 text-sm font-semibold ${
-                        prontaParaConferir
-                          ? "bg-ok-soft border border-ok/30 text-ok-ink"
-                          : "bg-white border border-surface-line text-ink-2"
-                      }`}
-                    >
-                      {prontaParaConferir && <span className="w-2 h-2 rounded-full bg-ok" />}
-                      {f.franchise_name || f.owner_name} · {ob?.completion_percentage ?? 0}%
-                      {prontaParaConferir && " · pronta para conferir"}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            {/* PageHeader já põe a volta para a ficha quando a tela foi aberta por ela. */}
+            <PageHeader titulo="Primeiros passos" subtitulo="A jornada de cada unidade nova, até a primeira venda." className="mb-5" />
 
             {!selectedFranchise && (
               <div className="bg-white rounded-2xl border border-surface-line p-4 mb-6">
                 <label className="text-sm font-medium text-ink-2 mb-2 flex items-center gap-2">
-                  <MaterialIcon icon="person_add" size={16} /> Iniciar primeiros passos para um franqueado
+                  Começar os primeiros passos de uma unidade
                 </label>
                 <Select value="" onValueChange={handleSelectFranchise}>
                   <SelectTrigger className="w-full md:w-96 mt-2">
-                    <SelectValue placeholder="Escolha um franqueado..." />
+                    <SelectValue placeholder="Escolha a unidade" />
                   </SelectTrigger>
                   <SelectContent>
                     {franchises.map((f) => {
@@ -622,7 +577,7 @@ export default function Onboarding() {
                         <SelectItem key={f.id} value={f.evolution_instance_id}>
                           <span className="font-medium">{f.franchise_name || f.owner_name}</span>
                           <span className="text-ink-3 ml-2">{f.city}</span>
-                          {ob && <span className="ml-2 text-xs text-ink-3">{ob.completion_percentage}%</span>}
+                          {ob && <span className="ml-2 text-sm text-ink-3">{ob.completion_percentage}%</span>}
                         </SelectItem>
                       );
                     })}
@@ -633,61 +588,49 @@ export default function Onboarding() {
 
             {!selectedFranchise && (
               <div className="bg-white rounded-2xl border border-surface-line overflow-hidden mb-6">
-                {franchises.filter((f) => allChecklists.find((c) => c.franchise_id === f.evolution_instance_id)).length === 0 ? (
-                  <div className="p-8 text-center text-ink-3">
-                    <MaterialIcon icon="groups" size={40} className="mx-auto mb-2 opacity-40" />
-                    <p>Nenhum franqueado iniciou os primeiros passos ainda.</p>
-                  </div>
+                {unidadesComTrilha.length === 0 ? (
+                  <p className="p-8 text-center text-base text-ink-2">Nenhuma unidade começou os primeiros passos ainda.</p>
                 ) : (
                   <div className="divide-y divide-surface-line">
-                    {franchises
-                      .filter((f) => allChecklists.find((c) => c.franchise_id === f.evolution_instance_id))
-                      .map((f) => {
-                        const ob = allChecklists.find((c) => c.franchise_id === f.evolution_instance_id);
-                        const pct = ob?.completion_percentage || 0;
-                        const status = ob?.status || "in_progress";
-                        return (
-                          <button
-                            key={f.id}
-                            onClick={() => handleSelectFranchise(f.evolution_instance_id)}
-                            className="w-full flex items-center gap-4 px-5 py-4 hover:bg-brand-soft/40 transition-colors text-left"
-                          >
-                            <div className="flex-1 min-w-0">
-                              <div className="font-semibold text-ink text-sm">{f.franchise_name || f.owner_name}</div>
-                              <div className="text-xs text-ink-3">{f.owner_name}{f.city ? ` · ${f.city}` : ""}</div>
-                            </div>
-                            <div className="w-24 sm:w-32">
-                              <div className="bg-surface-2 rounded-full h-2 overflow-hidden">
-                                <div
-                                  className="h-2 rounded-full transition-all"
-                                  style={{ width: `${pct}%`, backgroundColor: pct === 100 ? "#16a34a" : "#d4af37" }}
-                                />
-                              </div>
-                              <div className="text-xs text-ink-3 mt-1 text-right">{pct}%</div>
-                            </div>
-                            <StatusBadge status={status} />
-                          </button>
-                        );
-                      })}
+                    {unidadesComTrilha.map(({ f, ob }) => {
+                      const pct = ob.completion_percentage || 0;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => handleSelectFranchise(f.evolution_instance_id)}
+                          className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left transition-colors hover:bg-surface csm:flex-nowrap csm:px-5"
+                        >
+                          <span className="min-w-0 basis-full csm:flex-1 csm:basis-0">
+                            <span className="block text-base font-semibold leading-snug text-ink">{f.franchise_name || f.owner_name}</span>
+                            <span className="block text-sm text-ink-2">{f.owner_name}{f.city ? ` · ${f.city}` : ""}</span>
+                          </span>
+                          <span className="flex flex-1 items-center gap-2 csm:w-40 csm:flex-none">
+                            <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+                              <span className={`block h-2 rounded-full ${pct === 100 ? "bg-ok" : "bg-brand-gold"}`} style={{ width: `${pct}%` }} />
+                            </span>
+                            <span className="w-10 text-right text-sm tabular-nums text-ink-2">{pct}%</span>
+                          </span>
+                          <StatusBadge status={ob.status || "in_progress"} />
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
             )}
 
-            {selectedFranchise && (
-              <button
-                onClick={handleBackToList}
-                className="mb-4 flex items-center gap-2 text-sm text-ink-2 hover:text-ink transition-colors"
-              >
-                <MaterialIcon icon="arrow_back" size={16} /> Voltar para a lista
+            {selectedFranchise && !voltaFicha && (
+              <button type="button" onClick={handleBackToList} className={`${LINK_VOLTAR} mb-4`}>
+                ← Voltar para a lista
               </button>
             )}
 
             {selectedFranchise && !checklist && (
               <div className="text-center border-2 border-dashed border-brand-gold-line bg-brand-gold-soft rounded-2xl p-8 mb-6">
                 <MaterialIcon icon="rocket_launch" size={48} className="mx-auto mb-3 text-brand-gold" />
-                <h3 className="font-bold text-ink text-lg mb-1">Nenhum checklist iniciado</h3>
-                <p className="text-ink-2 text-sm mb-4">Este franqueado ainda não tem uma trilha de primeiros passos.</p>
+                <h3 className="font-bold text-ink text-lg mb-1">Esta unidade ainda não começou</h3>
+                <p className="text-ink-2 text-base mb-4">Ao começar, a trilha aparece no app dela.</p>
                 <Button onClick={handleStartOnboarding} className="bg-brand hover:bg-brand-dark text-white font-bold rounded-xl px-6 py-3">
                   Iniciar primeiros passos
                 </Button>
@@ -712,7 +655,7 @@ export default function Onboarding() {
                       <Button
                         size="sm"
                         onClick={() => handleSetOnboardingStatus(checklist.status === "approved" ? "in_progress" : "approved")}
-                        className={`min-h-[40px] rounded-lg px-3 text-xs font-semibold ${
+                        className={`min-h-[40px] rounded-lg px-3 text-sm font-semibold ${
                           checklist.status === "approved"
                             ? "bg-white border border-surface-line text-ink-2 hover:bg-surface-2"
                             : "bg-ok hover:bg-ok-ink text-white"
@@ -724,17 +667,17 @@ export default function Onboarding() {
                     )}
                     {confirmingStatusAction && (
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-ink-2">
+                        <span className="text-sm text-ink-2">
                           {checklist.status === "approved" ? "Reabrir?" : "Concluir?"}
                         </span>
                         <Button
                           size="sm"
                           onClick={() => handleSetOnboardingStatus(checklist.status === "approved" ? "in_progress" : "approved")}
-                          className="min-h-[40px] text-xs bg-ok hover:bg-ok-ink text-white"
+                          className="min-h-[40px] text-sm bg-ok hover:bg-ok-ink text-white"
                         >
                           Sim
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setConfirmingStatusAction(false)} className="min-h-[40px] text-xs text-ink-2">
+                        <Button variant="ghost" size="sm" onClick={() => setConfirmingStatusAction(false)} className="min-h-[40px] text-sm text-ink-2">
                           Não
                         </Button>
                       </div>
@@ -746,10 +689,10 @@ export default function Onboarding() {
                   <div className="flex-1 bg-surface-2 rounded-full h-2.5 overflow-hidden">
                     <div
                       className="h-2.5 rounded-full bg-ok transition-all duration-500"
-                      style={{ width: `${checklist.completion_percentage || 0}%` }}
+                      style={{ width: `${porcentagemAtual}%` }}
                     />
                   </div>
-                  <span className="text-sm font-bold text-ink whitespace-nowrap">{checklist.completion_percentage || 0}%</span>
+                  <span className="text-sm font-bold text-ink whitespace-nowrap">{porcentagemAtual}%</span>
                 </div>
 
                 <div className="flex flex-col gap-2.5 mb-5">
@@ -759,8 +702,8 @@ export default function Onboarding() {
                       passo={passo}
                       isOpen={openStepId === passo.id}
                       onToggleOpen={() => setOpenStepId((prev) => (prev === passo.id ? null : passo.id))}
-                      onDestino={() => {}}
-                      onToggleConfirmacao={() => {}}
+                      linhaAberta={linhaAberta}
+                      onAlternarLinha={alternarLinha}
                       readOnly
                     />
                   ))}
@@ -782,7 +725,7 @@ export default function Onboarding() {
                             className="w-5 h-5 accent-brand-gold-ink shrink-0"
                           />
                           <span className="flex-1 text-[15px] text-ink">{m.nome}</span>
-                          {m.feitoEm && <span className="text-xs font-semibold text-brand-gold-ink">{formatarData(m.feitoEm)}</span>}
+                          {m.feitoEm && <span className="text-sm font-semibold text-brand-gold-ink">{formatarData(m.feitoEm)}</span>}
                         </label>
                       ))}
                     </div>
@@ -798,7 +741,7 @@ export default function Onboarding() {
                       onBlur={handleAdminNotesBlur}
                       className="border border-surface-line rounded-xl px-3 py-2.5 text-[15px] bg-surface resize-y focus:outline-none focus:ring-2 focus:ring-brand/30"
                     />
-                    <p className="text-xs text-ink-3">Ao concluir, o menu e o cartão somem para a franqueada. Dá para reabrir.</p>
+                    <p className="text-sm text-ink-2">Ao concluir, o menu e o cartão somem para a franqueada. Dá para reabrir.</p>
                   </div>
                 </div>
               </>
@@ -810,125 +753,105 @@ export default function Onboarding() {
         {!isAdmin && selectedFranchise && !checklist && (
           <div className="text-center py-16 px-4">
             <MaterialIcon icon="rocket_launch" size={48} className="mx-auto mb-3 text-ink-4" />
-            <h3 className="font-bold text-ink text-lg mb-1">Nenhuma trilha ativa</h3>
-            <p className="text-ink-2 text-sm">Fale com a equipe Maxi se precisar retomar seus primeiros passos.</p>
+            <h1 className="mb-1 text-lg font-bold text-ink">Nenhum passo pendente</h1>
+            <p className="mb-5 text-base text-ink-2">Quer rever algum? O passo a passo de tudo está na Ajuda.</p>
+            <Link to={`${createPageUrl("Tutoriais")}`} className={BTN_PRIMARIO}>Abrir a Ajuda</Link>
           </div>
         )}
 
         {!isAdmin && selectedFranchise && checklist && (
           <>
-            {/* Saudação da unidade que está começando (29/11/2026): substitui a antiga tela de
-                boas-vindas, que ficava no meio do caminho entre a senha e a trilha. Some quando
-                o 1º pedido sai (passo "pedido" pronto). */}
-            {!jornada.completo && !jornada.passos.find((p) => p.id === "pedido")?.pronto && (
-              <div className="mb-5 rounded-[22px] bg-ink text-white px-5 py-5 flex flex-col gap-2">
-                <span className="text-[13px] font-extrabold tracking-[0.12em] text-brand-gold">BOAS-VINDAS À MAXI</span>
-                <p className="font-plus-jakarta font-extrabold text-[22px] leading-tight">
-                  {(() => {
-                    const nome = String(usuarioLogado?.full_name || "");
-                    const primeiro = nome.includes("@") ? "" : nome.split(" ")[0];
-                    return primeiro ? `${primeiro}, sua unidade começa aqui.` : "Sua unidade começa aqui.";
-                  })()}
-                </p>
-                <p className="text-[15px] leading-relaxed text-white/85">
+            <header className="mb-4">
+              <h1 className={H1}>Primeiros passos</h1>
+              {comecando && (
+                <p className="mt-1 text-base leading-relaxed text-ink-2">
+                  {primeiroNome ? `${primeiroNome}, boas-vindas! ` : "Boas-vindas! "}
                   A Maxi faz massa artesanal desde 1994, e {UNIDADES_NA_REDE} unidades vendem com este mesmo app.
-                  São 5 passos até a primeira venda, e a equipe Maxi faz cada um com você.
                 </p>
-              </div>
-            )}
-            <div className="flex flex-col gap-2 mb-5">
-              <span className="text-sm font-semibold text-ink-3">
-                {selectedFranchise.franchise_name || selectedFranchise.owner_name}
-              </span>
-              <h1 className="font-plus-jakarta font-extrabold text-2xl sm:text-[28px] text-ink leading-tight">
-                {jornada.completo ? "Primeiros passos completos" : `Passo ${jornada.agora?.passoNumero ?? 5} de 5`}
-              </h1>
+              )}
+              {!jornada.completo && (
+                <p className="mt-3 text-base font-semibold text-ink">
+                  Passo {jornada.agora?.passoNumero ?? 5} de 5: {passoAgora?.titulo}
+                </p>
+              )}
               <div
                 role="img"
                 aria-label={`${jornada.prontos} de 5 passos prontos`}
-                className="grid grid-cols-5 gap-1.5 mt-1"
+                className="mt-2 grid grid-cols-5 gap-1.5"
               >
-                {jornada.passos.map((p) => {
-                  const atual = jornada.agora?.passoId === p.id;
-                  return (
-                    <span
-                      key={p.id}
-                      className={`h-2 rounded-full ${p.pronto ? "bg-ok" : atual ? "bg-brand" : "bg-surface-line"}`}
-                    />
-                  );
-                })}
+                {jornada.passos.map((p) => (
+                  <span
+                    key={p.id}
+                    className={`h-2 rounded-full ${p.pronto ? "bg-ok" : jornada.agora?.passoId === p.id ? "bg-brand" : "bg-surface-line"}`}
+                  />
+                ))}
               </div>
-            </div>
+            </header>
 
             {jornada.avisos?.length > 0 && (
               <div className="bg-warn-soft border border-warn/30 rounded-2xl p-4 flex items-start gap-3 mb-4">
                 <MaterialIcon icon="info" size={20} className="text-warn-ink mt-0.5 shrink-0" />
                 <div className="flex flex-col gap-1">
                   {jornada.avisos.map((aviso, i) => (
-                    <p key={i} className="text-sm text-warn-ink">{aviso}</p>
+                    <p key={i} className="text-base text-warn-ink">{aviso}</p>
                   ))}
                 </div>
               </div>
             )}
 
             {!jornada.completo && (
-              <div className="mb-5">
+              <div className="mb-6">
                 <NextActionCard
                   agora={jornada.agora}
-                  passoTitulo={jornada.passos.find((p) => p.id === jornada.agora?.passoId)?.titulo}
+                  ganho={proximoGanho(jornada)}
                   onAction={handleAgoraAction}
-                  onVerPasso={handleVerPasso}
+                  onVerPasso={abrirTarefa}
                 />
               </div>
             )}
 
-            {jornada.completo && checklist.status !== "approved" && (
-              <div className="mb-5 bg-gradient-to-br from-ok-soft to-brand-gold-soft border-2 border-ok/30 rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center gap-2">
-                <span className="w-16 h-16 rounded-full bg-ok text-white flex items-center justify-center">
-                  <MaterialIcon icon="celebration" size={34} />
+            {(jornada.completo || checklist.status === "approved") && (
+              <section className={`${CARTAO} mb-6 flex flex-col items-center gap-2 text-center`}>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ok text-white">
+                  <MaterialIcon icon="celebration" size={30} />
                 </span>
-                <h3 className="font-plus-jakarta font-extrabold text-xl text-ink">Tudo pronto!</h3>
-                <p className="text-ok-ink text-sm">A equipe Maxi foi avisada e vai conferir tudo com você.</p>
-              </div>
+                <h2 className="font-plus-jakarta text-xl font-extrabold text-ink">Você completou os primeiros passos</h2>
+                <p className="text-base text-ink-2">Daqui em diante, a Início mostra o que fazer a cada dia.</p>
+                <Link to="/" className={`${BTN_PRIMARIO} mt-2 w-full !min-h-[52px] !text-base csm:w-auto csm:px-8`}>
+                  Ir para a Início
+                </Link>
+              </section>
             )}
 
-            {checklist.status === "approved" && (
-              <div className="mb-5 bg-ok-soft border border-ok/30 rounded-[22px] p-6 text-center">
-                <p className="text-ok-ink font-bold text-lg">A equipe Maxi concluiu seus primeiros passos.</p>
-                {checklist.approved_by && <p className="text-ok-ink/80 text-xs mt-1">Aprovado por {checklist.approved_by}</p>}
-              </div>
-            )}
-
-            <h2 className="font-plus-jakarta font-extrabold text-lg text-ink mb-2">Seus 5 passos</h2>
+            <h2 className="mb-2 font-plus-jakarta text-lg font-extrabold text-ink">Os 5 passos</h2>
             <div className="flex flex-col gap-2.5 mb-5">
               {jornada.passos.map((passo) => (
-                <div key={passo.id} ref={(el) => { stepRefs.current[passo.id] = el; }}>
-                  <JourneyStep
-                    passo={passo}
-                    isOpen={openStepId === passo.id}
-                    onToggleOpen={() => setOpenStepId((prev) => (prev === passo.id ? null : passo.id))}
-                    onDestino={(destino) => handleDestino(destino, passo.id)}
-                    onToggleConfirmacao={handleToggleConfirmacao}
-                    fiscalGate={
-                      passo.id === "dados"
-                        ? <FiscalDataGate franchise={selectedFranchise} onReady={handleFiscalReady} />
-                        : null
-                    }
-                  />
-                </div>
+                <JourneyStep
+                  key={passo.id}
+                  passo={passo}
+                  isOpen={openStepId === passo.id}
+                  onToggleOpen={() => setOpenStepId((prev) => (prev === passo.id ? null : passo.id))}
+                  linhaAberta={linhaAberta}
+                  onAlternarLinha={alternarLinha}
+                  onDestino={(destino) => handleDestino(destino, passo.id)}
+                  fiscalGate={
+                    passo.id === "dados"
+                      ? <FiscalDataGate franchise={selectedFranchise} onReady={handleFiscalReady} />
+                      : null
+                  }
+                />
               ))}
             </div>
 
-            <div className="mb-5">
-              <MaxiDoesList passos={jornada.passos} />
-            </div>
+            <MaxiDoesList passos={jornada.passos} />
+            <InstalarAppDica className="mt-4" />
 
             <Link
               to={`${createPageUrl("Tutoriais")}?abrir=primeiros-passos`}
-              className="flex items-center justify-center gap-2 min-h-[44px] text-brand font-semibold text-sm"
+              className="mt-3 flex min-h-[44px] items-center justify-center gap-2 text-base font-semibold text-brand"
             >
               Ver o guia
-              <MaterialIcon icon="arrow_forward" size={16} />
+              <MaterialIcon icon="arrow_forward" size={18} />
             </Link>
           </>
         )}

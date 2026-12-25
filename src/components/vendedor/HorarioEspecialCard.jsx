@@ -64,7 +64,7 @@ export default function HorarioEspecialCard({ value, onChange, hasDelivery, hasP
                     className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-xl py-2 pl-3 text-left transition-colors active:bg-surface md:hover:bg-surface">
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm font-semibold text-ink ${passou ? "line-through opacity-60" : ""}`}>{quando(x)}</span>
-                      <span className="mt-0.5 block text-xs text-ink-2">{passou ? "Já passou: sai da lista quando você salvar" : oque(x, duas)}</span>
+                      <span className="mt-0.5 block text-sm text-ink-2">{passou ? "Já passou: sai da lista quando você salvar" : oque(x, duas)}</span>
                     </span>
                     <MaterialIcon icon="expand_more" size={22} className={`shrink-0 text-ink-3 transition-transform ${mostra ? "rotate-180" : ""}`} aria-hidden="true" />
                   </button>

@@ -8,6 +8,7 @@ import { notaCsPorUnidade } from "@/lib/csMural";
 import { formatBRLInteger, formatPct } from "@/lib/formatters";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { linkFicha, nomeCurto } from "@/lib/networkOverview";
+import { CARTAO, CARTAO_CLICAVEL, CHIP, CHIP_ATIVO, CHIP_INATIVO } from "@/components/shared/adminUi";
 import {
   ORDEM_LISTAS, aplicarLista, cfgDaLista, contarListas, deltaPct, diasAtraso, infoMesSeguinte,
   pendenciasDaLinha, resumoFechamento, rotuloMesVerba, rotulosPeriodo, textoSemVerba,
@@ -22,7 +23,7 @@ import {
 
 // Grade da tabela no desktop; no celular cada linha vira cartão empilhado.
 // Última coluna em largura fixa (não auto): cabeçalho e linhas são grades separadas.
-const GRID = "md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1.2fr)_11.5rem]";
+const GRID = "clg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1.2fr)_11.5rem]";
 
 // Decisão 7: todo link para a Ficha leva state {from, label} — sem isso a Ficha caía no
 // padrão "← Unidades" e quem veio do Financeiro perdia o mês/lista em que estava (achado
@@ -32,6 +33,9 @@ function linkDaLinha(evo, location) {
   return { to, state, label: "Abrir ficha →" };
 }
 
+// "Mais venderam" tem a rede inteira: mostra as primeiras e o resto sob demanda.
+const PRIMEIRAS = 15;
+
 // A RPC ainda não aplicada no banco responde PGRST202 / "Could not find the function".
 function rpcAusente(e) {
   const code = e?.code || "";
@@ -39,25 +43,45 @@ function rpcAusente(e) {
   return code === "PGRST202" || code === "42883" || /could not find the function/i.test(msg);
 }
 
-// "CS 27/10: Sogro, tudo parado · volta 10/11" — ou o aviso de que ninguém conversou ainda.
+// "CS 27/10, volta 10/11: Sogro, tudo parado", ou o aviso de que ninguém conversou ainda.
 function LinhaNotaCs({ nota }) {
-  if (!nota) return <p className="mt-1 text-sm font-semibold text-warn-ink">Sem conversa do CS registrada</p>;
+  if (!nota) return <span className="mt-1 block text-sm font-semibold text-warn-ink">Sem conversa do CS registrada</span>;
   return (
-    <p className="mt-1 truncate text-sm text-ink-2" title={nota.texto}>
-      <span className="font-semibold">CS {nota.data}:</span> {nota.texto || "conversa registrada"}
-      {nota.voltaEm ? <span className="text-ink-3"> · volta {nota.voltaEm}</span> : null}
-    </p>
+    <span className="mt-1 line-clamp-2 text-sm text-ink-2" title={nota.texto}>
+      <span className="font-semibold">CS {nota.data}{nota.voltaEm ? `, volta ${nota.voltaEm}` : ""}:</span> {nota.texto || "conversa registrada"}
+    </span>
   );
 }
 
-function Cartao({ titulo, children }) {
-  return (
-    <div className="min-w-0 rounded-2xl border border-surface-line bg-white p-4 sm:p-5">
-      <p className="text-xs font-bold uppercase tracking-wide text-ink-3">{titulo}</p>
-      <div className="mt-2">{children}</div>
-    </div>
+// Número do mês. Com `to` ou `onClick` o cartão inteiro é o alvo (seta no canto).
+function Cartao({ titulo, periodo, valor, children, to, onClick, apertado }) {
+  const abre = !!(to || onClick);
+  const cls = `flex w-full min-w-0 flex-col text-left ${abre ? CARTAO_CLICAVEL : CARTAO} ${apertado ? "ring-1 ring-brand-dark" : ""}`;
+  const dentro = (
+    <>
+      <span className="flex items-start justify-between gap-1 text-sm font-semibold text-ink-3">
+        <span className="min-w-0">{titulo}{periodo && <span className="block font-normal">{periodo}</span>}</span>
+        {abre && <MaterialIcon icon="chevron_right" size={20} className="-mr-1.5 shrink-0" aria-hidden="true" />}
+      </span>
+      <span className="mt-1 block font-plus-jakarta text-xl font-extrabold tabular-nums text-ink csm:text-2xl">{valor}</span>
+      <span className="mt-0.5 block text-sm text-ink-2">{children}</span>
+    </>
   );
+  if (to) return <Link to={to} className={cls}>{dentro}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} aria-pressed={!!apertado} className={cls}>{dentro}</button>;
+  return <div className={cls}>{dentro}</div>;
 }
+
+const varia = (pct, periodo) =>
+  pct === null ? (
+    <>Sem base em {periodo?.mesAnterior ?? "outro mês"}</>
+  ) : (
+    <>
+      <span className={`font-semibold ${pct < 0 ? "text-err" : "text-ok-ink"}`}>{formatPct(pct, { sinal: true })}</span> contra {periodo?.comparacao}
+    </>
+  );
+
+const LINHA_RECEBER = "flex min-h-11 items-center gap-2 text-sm text-ink-2";
 
 // #34: link "Resultado" da linha (Fechamento → Por unidade), levando o MÊS junto —
 // diferente de "Abrir ficha →" (linkDaLinha acima), que vai para a Ficha da unidade.
@@ -76,6 +100,7 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(null);
   const [lista, setLista] = useState("caiu");
+  const [verTodas, setVerTodas] = useState(false);
   // Última anotação do CS por unidade (feedback do Celso, 27/10/2026): sem ela a lista de
   // quedas repetia para ele unidades que ele já tinha conversado. Falha aqui não derruba a tela.
   const [notasCs, setNotasCs] = useState(null);
@@ -133,8 +158,8 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
   if (carregando) {
     return (
       <div className="space-y-4" aria-busy="true">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {[0, 1, 2].map((i) => (
+        <div className="grid grid-cols-2 gap-3 clg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-32 rounded-2xl motion-reduce:animate-none" />
           ))}
         </div>
@@ -183,7 +208,7 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
   }
 
   const deltaRede = resumo.deltaPct;
-  const nomeTop = resumo.topNaoConfirmadas ? nomeCurto(resumo.topNaoConfirmadas.franchise_name) : null;
+  const topConfirmar = resumo.naoConfirmadasAntigas !== null ? resumo.topAntigas : resumo.topNaoConfirmadas;
   // Mês PRINCIPAL = sempre o do calendário (decisão 2) — mesmo texto que Hoje/Unidades/
   // Marketing usam para "não pagou a verba de X" (achado MÉDIO, 26/09: divergia do mês-alvo).
   // rotuloMesVerba/textoSemVerba/infoMesSeguinte leem as linhas CRUAS (marketing_month/
@@ -197,154 +222,67 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
 
   return (
     <div className="space-y-5">
-      {/* Resumo */}
-      <div className={`grid grid-cols-1 gap-3 ${temPedidos ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-        <Cartao titulo={`Faturamento da rede · ${periodo?.resumo ?? ""}`}>
-          <p className="font-plus-jakarta text-2xl font-extrabold text-ink">{formatBRLInteger(resumo.receita)}</p>
-          {deltaRede === null ? (
-            <p className="mt-1 text-sm text-ink-3">Sem base para comparar com {periodo?.mesAnterior ?? "o mês anterior"}.</p>
-          ) : (
-            <p className="mt-1 text-sm text-ink-2">
-              <span className={`font-semibold ${deltaRede < 0 ? "text-err" : "text-ok-ink"}`}>{formatPct(deltaRede, { sinal: true })}</span>{" "}
-              contra {periodo?.comparacao}
-            </p>
-          )}
+      {/* Resumo: 2 por linha no celular, 4 no computador. */}
+      <div className="grid grid-cols-2 gap-3 clg:grid-cols-4">
+        <Cartao titulo="Vendas da rede" periodo={periodo?.resumo} valor={formatBRLInteger(resumo.receita)}>
+          {varia(deltaRede, periodo)}
         </Cartao>
 
-        <Cartao titulo="A receber das unidades">
-          <ul className="space-y-1.5 text-sm text-ink-2">
-            <li className="flex flex-wrap items-center gap-x-2">
-              {resumo.mensalidadesVencidas > 0 ? (
-                <>
-                  <span>
-                    <strong className="text-ink">{resumo.mensalidadesVencidas}</strong>{" "}
-                    {resumo.mensalidadesVencidas === 1 ? "mensalidade vencida" : "mensalidades vencidas"}
-                    {ehMesAtual ? "" : " hoje"}
-                    {resumo.valorVencidas > 0 && <> · {formatBRLInteger(resumo.valorVencidas)}</>}
-                    {/* #19: nomeia a mais antiga, para não tratar quem venceu ontem igual a
-                        quem venceu há meses (Uberlândia, 52 dias, medido em 26/09). */}
-                    {resumo.maisAntigaVencida && (
-                      <>
-                        {" "}
-                        · a mais antiga há {diasAtraso(resumo.maisAntigaVencida.dueDate)} dias (
-                        {nomeCurto(resumo.maisAntigaVencida.franchise_name)})
-                      </>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onVerVencidas}
-                    className="inline-flex min-h-10 items-center font-semibold text-brand-dark hover:underline"
-                  >
-                    Cobrar em Mensalidades →
-                  </button>
-                </>
-              ) : (
-                <span className="py-2">Nenhuma mensalidade vencida.</span>
-              )}
-            </li>
-            <li className="flex flex-wrap items-center gap-x-2">
-              {resumo.semVerba > 0 ? (
-                <>
-                  <span>{textoSemVerba(resumo.semVerba, linhas)}</span>
-                  {ehMesAtual ? (
-                    // Marketing.jsx só filtra pelo mês do calendário (o ATUAL) — em mês
-                    // passado o link prometeria uma lista de outro mês (achado MÉDIO,
-                    // 26/09), então só aparece quando o Fechamento mostra o mês corrente.
-                    <Link
-                      to="/Marketing?tab=investimento&filtro=sem_verba"
-                      className="inline-flex min-h-10 items-center font-semibold text-brand-dark hover:underline"
-                    >
-                      Ver quem não pagou →
-                    </Link>
-                  ) : null}
-                </>
-              ) : (
-                <span className="py-2">Todas pagaram a verba{mesVerbaRotulo ? ` de ${mesVerbaRotulo}` : ""}.</span>
-              )}
-            </li>
-            {infoSeguinte && (
-              // Informação secundária NEUTRA dos últimos 5 dias do mês (decisão 2): nunca
-              // vermelho, nunca some o resumo principal — só um texto a mais.
-              <li className="pt-0.5 text-xs text-ink-3">{infoSeguinte.texto}</li>
-            )}
-          </ul>
-        </Cartao>
-
-        <Cartao titulo={resumo.naoConfirmadasAntigas !== null ? "Sem confirmar há 7+ dias" : "Vendas sem confirmar pagamento"}>
-          {/* #21: quando a RPC nova está aplicada, o número grande já é só a pendência de
-              verdade (7+ dias) — a venda de hoje sem confirmar, que é normal, não conta
-              mais como problema. Sem a RPC nova, mantém o número de sempre. */}
-          {resumo.naoConfirmadasAntigas !== null ? (
-            <>
-              <p className="font-plus-jakarta text-2xl font-extrabold text-ink">{resumo.naoConfirmadasAntigas}</p>
-              {resumo.naoConfirmadasAntigas > 0 ? (
-                <>
-                  <p className="mt-1 text-sm text-ink-2">
-                    Venda registrada há mais de 7 dias sem o pagamento confirmado pelo franqueado.
-                    {resumo.topAntigas
-                      ? ` ${nomeCurto(resumo.topAntigas.franchise_name)} tem ${resumo.topAntigas.n} ${resumo.topAntigas.n === 1 ? "venda" : "vendas"} sem confirmar há mais de 7 dias.`
-                      : ""}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setLista("confirmar")}
-                    className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline"
-                  >
-                    Ver vendas a confirmar →
-                  </button>
-                </>
-              ) : (
-                <p className="mt-1 text-sm text-ink-2">Nenhuma venda parada há mais de 7 dias.</p>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="font-plus-jakarta text-2xl font-extrabold text-ink">{resumo.naoConfirmadas}</p>
-              {resumo.naoConfirmadas > 0 ? (
-                <>
-                  <p className="mt-1 text-sm text-ink-2">
-                    {formatBRLInteger(resumo.valorNaoConfirmado)} em vendas que a unidade ainda não marcou como pagas.
-                    {nomeTop ? ` ${nomeTop} tem ${resumo.topNaoConfirmadas.n} ${resumo.topNaoConfirmadas.n === 1 ? "venda assim" : "vendas assim"}.` : ""}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setLista("confirmar")}
-                    className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline"
-                  >
-                    Ver vendas a confirmar →
-                  </button>
-                </>
-              ) : (
-                <p className="mt-1 text-sm text-ink-2">Todas as vendas do mês estão com pagamento confirmado.</p>
-              )}
-            </>
-          )}
-        </Cartao>
-
+        {/* Só com a RPC que devolve os pedidos (resumo.poAmount !== null). */}
         {temPedidos && (
-          <Cartao titulo={`Pedidos à fábrica · ${periodo?.resumo ?? ""}`}>
-            <p className="font-plus-jakarta text-2xl font-extrabold text-ink">{formatBRLInteger(resumo.poAmount)}</p>
-            {resumo.poDeltaPct === null ? (
-              <p className="mt-1 text-sm text-ink-3">Sem base para comparar com {periodo?.mesAnterior ?? "o mês anterior"}.</p>
-            ) : (
-              <p className="mt-1 text-sm text-ink-2">
-                <span className={`font-semibold ${resumo.poDeltaPct < 0 ? "text-err" : "text-ok-ink"}`}>
-                  {formatPct(resumo.poDeltaPct, { sinal: true })}
-                </span>{" "}
-                contra {periodo?.comparacao}
-              </p>
-            )}
-            <Link to="/PurchaseOrders" className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline">
-              Ver pedidos →
-            </Link>
+          <Cartao titulo="Pedidos à fábrica" periodo={periodo?.resumo} valor={formatBRLInteger(resumo.poAmount)} to="/PurchaseOrders">
+            {varia(resumo.poDeltaPct, periodo)}
           </Cartao>
         )}
+
+        {/* 7+ dias = pendência de verdade; a venda de hoje sem confirmar é normal. */}
+        <Cartao
+          titulo="Vendas sem confirmar"
+          periodo={resumo.naoConfirmadasAntigas !== null ? "há mais de 7 dias" : undefined}
+          valor={resumo.naoConfirmadasAntigas ?? resumo.naoConfirmadas}
+          apertado={lista === "confirmar"}
+          onClick={() => setLista("confirmar")}
+        >
+          {topConfirmar ? `${nomeCurto(topConfirmar.franchise_name)} tem ${topConfirmar.n}` : "Nenhuma parada"}
+        </Cartao>
+
+        <div className={`${CARTAO} min-w-0 pb-1 csm:pb-1.5`}>
+          <p className="text-sm font-semibold text-ink-3">A receber das unidades</p>
+          {resumo.mensalidadesVencidas > 0 ? (
+            <button
+              type="button"
+              onClick={onVerVencidas}
+              title={resumo.maisAntigaVencida ? `A mais antiga há ${diasAtraso(resumo.maisAntigaVencida.dueDate)} dias (${nomeCurto(resumo.maisAntigaVencida.franchise_name)})` : undefined}
+              className={`${LINHA_RECEBER} w-full text-left hover:underline`}
+            >
+              <span className="min-w-0 flex-1">
+                <strong className="text-err">{resumo.mensalidadesVencidas}</strong> {resumo.mensalidadesVencidas === 1 ? "mensalidade vencida" : "mensalidades vencidas"}
+                {resumo.valorVencidas > 0 && <> · {formatBRLInteger(resumo.valorVencidas)}</>}
+              </span>
+              <MaterialIcon icon="chevron_right" size={20} className="shrink-0 text-ink-3" aria-hidden="true" />
+            </button>
+          ) : (
+            <p className={LINHA_RECEBER}>Mensalidades em dia</p>
+          )}
+          {resumo.semVerba > 0 && ehMesAtual ? (
+            // Marketing só filtra pelo mês do calendário: em mês passado o link prometeria a lista de outro mês.
+            <Link to="/Marketing?tab=investimento&filtro=sem_verba" className={`${LINHA_RECEBER} border-t border-surface-line hover:underline`}>
+              <span className="min-w-0 flex-1" title={textoSemVerba(resumo.semVerba, linhas)}><strong className="text-ink">{resumo.semVerba}</strong> sem a verba{mesVerbaRotulo ? ` de ${mesVerbaRotulo}` : ""}</span>
+              <MaterialIcon icon="chevron_right" size={20} className="shrink-0 text-ink-3" aria-hidden="true" />
+            </Link>
+          ) : (
+            <p className={`${LINHA_RECEBER} border-t border-surface-line`}>
+              {resumo.semVerba > 0 ? textoSemVerba(resumo.semVerba, linhas) : `Todas pagaram a verba${mesVerbaRotulo ? ` de ${mesVerbaRotulo}` : ""}`}
+            </p>
+          )}
+          {/* Só nos últimos 5 dias do mês: informação neutra sobre a verba do mês seguinte. */}
+          {infoSeguinte && <p className="pb-2 text-sm text-ink-3">{infoSeguinte.texto}</p>}
+        </div>
       </div>
 
       {/* Chips */}
       <div className="space-y-2">
-        <div role="group" aria-label="Listas" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+        <div role="group" aria-label="Listas" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 csm:flex-wrap csm:overflow-visible">
           {ORDEM_LISTAS.map((k) => {
             const ativo = lista === k;
             // "Mais venderam" (F5): chip sem contador útil (é só a contagem de quem
@@ -356,18 +294,14 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
                 type="button"
                 aria-pressed={ativo}
                 onClick={() => setLista(k)}
-                className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors ${
-                  ativo
-                    ? "border-brand-dark bg-brand-dark font-semibold text-white"
-                    : "border-surface-line bg-white font-medium text-ink-2 hover:bg-surface"
-                }`}
+                className={`${CHIP} ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`}
               >
                 {k === "vendeu" ? chip : `${chip} · ${contagens[k] ?? 0}`}
               </button>
             );
           })}
         </div>
-        <p className="px-1 text-xs text-ink-3">{cfgLista.nota}</p>
+        <p className="px-1 text-sm text-ink-3">{cfgLista.nota}</p>
       </div>
 
       {/* Tabela */}
@@ -380,7 +314,7 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
         ) : (
           <>
             <div
-              className={`hidden gap-3 border-b border-surface-line bg-surface-2 px-5 py-3 text-xs font-bold uppercase tracking-wide text-ink-3 md:grid ${GRID}`}
+              className={`hidden gap-3 border-b border-surface-line bg-surface-2 px-5 py-3 text-xs font-bold uppercase tracking-wide text-ink-3 clg:grid ${GRID}`}
             >
               <span>Unidade</span>
               <span>{periodo?.colunaAtual}</span>
@@ -390,7 +324,7 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
               <span className="sr-only">Ação</span>
             </div>
             <div className="divide-y divide-surface-line">
-              {visiveis.map((r) => {
+              {(verTodas ? visiveis : visiveis.slice(0, PRIMEIRAS)).map((r) => {
                 const d = deltaPct(r) === null ? null : formatPct(deltaPct(r), { sinal: true, casas: 0 });
                 const pend = pendenciasDaLinha(r);
                 const acao = linkDaLinha(r.franchise_id, location);
@@ -399,34 +333,29 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
                 const notaCs = lista === "caiu" && notasCs ? <LinhaNotaCs nota={notasCs.get(r.franchise_id)} /> : null;
                 return (
                   <div key={r.franchise_id}>
-                    {/* Celular (#39): linha 1 = nome (truncate) + delta; linha 2 = valores
-                        em tabular-nums, o valor nunca some (antes nome+valor dividiam um
-                        único truncate e nome longo cortava o valor). */}
-                    <div className="p-4 md:hidden">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 truncate font-semibold text-ink">
-                          {nomeCurto(r.franchise_name)}
-                          {!r.is_active && <span className="font-normal text-ink-3"> · encerrada</span>}
-                        </p>
-                        {d && <span className={`shrink-0 font-semibold ${corDelta}`}>{d}</span>}
-                      </div>
-                      <p className="mt-0.5 truncate text-sm tabular-nums text-ink-2">
-                        {formatBRLInteger(r.rev_month)} · {periodo?.colunaAnterior || "mês anterior"} {formatBRLInteger(r.rev_prev_same)}
-                        {pend.length ? ` · ${pend.join(" · ")}` : ""}
-                      </p>
-                      {notaCs}
-                      <div className="mt-1.5 flex items-center gap-3">
-                        <Link to={acao.to} state={acao.state} className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline">
-                          Abrir ficha ›
-                        </Link>
-                        <Link to={resultado} className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline">
-                          Resultado ›
-                        </Link>
-                      </div>
+                    {/* Celular e tablet: a linha abre a ficha; "Resultado" leva o mês junto. */}
+                    <div className="flex items-center gap-2 py-2 pl-4 pr-3 csm:pl-5 clg:hidden">
+                      <Link to={acao.to} state={acao.state} className="min-w-0 flex-1 py-1">
+                        <span className="flex items-baseline gap-2">
+                          <span className="min-w-0 font-semibold text-ink">
+                            {nomeCurto(r.franchise_name)}
+                            {!r.is_active && <span className="font-normal text-ink-3"> · encerrada</span>}
+                          </span>
+                          {d && <span className={`shrink-0 text-sm font-semibold ${corDelta}`}>{d}</span>}
+                        </span>
+                        <span className="block text-sm tabular-nums text-ink-2">
+                          {formatBRLInteger(r.rev_month)}, antes {formatBRLInteger(r.rev_prev_same)}
+                        </span>
+                        {pend.length > 0 && <span className="block text-sm font-semibold text-warn-ink">{pend.join(" · ")}</span>}
+                        {notaCs}
+                      </Link>
+                      <Link to={resultado} aria-label={`Resultado do mês de ${nomeCurto(r.franchise_name)}`} className="inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold text-brand-dark hover:underline">
+                        Resultado
+                      </Link>
                     </div>
 
                     {/* Desktop: colunas alinhadas com o cabeçalho. */}
-                    <div className={`hidden gap-3 px-5 py-3.5 md:grid md:items-center ${GRID}`}>
+                    <div className={`hidden gap-3 px-5 py-2 clg:grid clg:items-center ${GRID}`}>
                       <div className="min-w-0">
                         <p className="font-semibold leading-snug text-ink">{nomeCurto(r.franchise_name)}</p>
                         {(r.owner_name || !r.is_active) && (
@@ -459,11 +388,21 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
                         </Link>
                       </div>
                     </div>
-                    {notaCs && <div className="hidden px-5 pb-3.5 md:-mt-1.5 md:block">{notaCs}</div>}
+                    {notaCs && <div className="hidden px-5 pb-3 clg:-mt-1 clg:block">{notaCs}</div>}
                   </div>
                 );
               })}
             </div>
+            {!verTodas && visiveis.length > PRIMEIRAS && (
+              <button
+                type="button"
+                onClick={() => setVerTodas(true)}
+                className="flex min-h-12 w-full items-center justify-center gap-1 border-t border-surface-line text-sm font-semibold text-brand hover:bg-surface"
+              >
+                Ver as outras {visiveis.length - PRIMEIRAS}
+                <MaterialIcon icon="expand_more" size={18} aria-hidden="true" />
+              </button>
+            )}
           </>
         )}
       </div>
@@ -471,15 +410,15 @@ export default function FechamentoRede({ mes, mesAtual, onVerMensalidades }) {
       {/* #22: sale_date futura fica fora do mês sem aviso nenhum (7 casos medidos em
           26/09) — só aparece quando a RPC nova está aplicada e há pelo menos 1 caso. */}
       {resumo.vendasFuturas > 0 && (
-        <p className="px-1 text-xs text-ink-3">
+        <p className="px-1 text-sm text-ink-3">
           {resumo.vendasFuturas} {resumo.vendasFuturas === 1 ? "venda com data futura não entra" : "vendas com data futura não entram"} no mês (conferir com a unidade).
         </p>
       )}
 
       {/* #34: o link de rodapé "Ver o resultado de uma unidade →" saiu — cada linha já tem
           o link "Resultado" acima, levando o mês junto. */}
-      <p className="px-1 text-xs text-ink-3">
-        Faturamento = vendas + frete − desconto. {resumo.unidades} unidades · unidades de teste ficam fora.
+      <p className="px-1 text-sm text-ink-3">
+        Vendas da rede = produtos + frete − desconto, de {resumo.unidades} unidades.
       </p>
     </div>
   );

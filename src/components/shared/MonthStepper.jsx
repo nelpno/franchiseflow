@@ -17,7 +17,7 @@ export default function MonthStepper({ mes, min, max, onChange, rotulo, classNam
 
   return (
     <div
-      className={`inline-flex h-11 items-center gap-1 self-start rounded-xl border border-surface-line bg-white px-0.5 sm:self-auto ${className}`}
+      className={`inline-flex h-11 items-center gap-1 self-start rounded-xl border border-surface-line bg-white px-0.5 csm:self-auto ${className}`}
     >
       <button
         type="button"

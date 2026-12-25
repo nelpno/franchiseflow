@@ -15,7 +15,7 @@ import { parseSaidas } from "@/lib/saidasEntrega";
 
 const erroRing = ` ${INVALIDO}`;
 const rotulo = "mb-1.5 flex min-h-5 items-center gap-0.5 text-sm font-semibold text-ink-2";
-const dica = "mt-1.5 text-xs leading-relaxed text-ink-3";
+const dica = "mt-1.5 text-sm leading-relaxed text-ink-3";
 const corpo = "text-sm leading-relaxed text-ink-2";
 const linkAcao = "-my-2 inline-flex min-h-10 items-center text-left text-sm font-semibold text-brand-dark hover:underline";
 const botaoX = "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink-3 transition-colors hover:text-err";
@@ -129,7 +129,7 @@ function CampoSaidas({ saidas, onChange, invalido }) {
         className={`${ENTRADA} sm:max-w-xs tabular-nums${invalido || invalidos.length ? erroRing : ""}`} value={texto}
         onChange={(e) => { setTexto(e.target.value); onChange({ promessa: "saidas", saidas: parseSaidas(e.target.value).saidas }); }}
         onBlur={() => { const p = parseSaidas(texto); if (!p.invalidos.length) setTexto(p.saidas.join(", ")); }} />
-      {invalidos.length > 0 && <span className="text-xs text-err">Não entendi {invalidos.map((x) => `"${x}"`).join(", ")}. Escreva assim: 11:00, 15:00</span>}
+      {invalidos.length > 0 && <span className="text-sm text-err">Não entendi {invalidos.map((x) => `"${x}"`).join(", ")}. Escreva assim: 11:00, 15:00</span>}
     </span>
   );
 }
@@ -348,7 +348,7 @@ function Grupo({ grupo, gi, modelo, estruturado, onChange, onRemove, podeRemover
       )}
       {frase && (
         <div className="rounded-xl bg-surface-2 px-3 py-2.5">
-          <p className="flex items-center text-xs font-semibold text-ink-3">O vendedor vai dizer <HelpTip tip="vendedorVaiDizer" /></p>
+          <p className="flex items-center text-sm font-semibold text-ink-3">O vendedor vai dizer <HelpTip tip="vendedorVaiDizer" /></p>
           <p className="mt-0.5 text-sm leading-relaxed text-ink">"{frase}"</p>
         </div>
       )}
@@ -509,7 +509,7 @@ function Resultado({ r, km, raio, mostrarRota }) {
     return (
       <div className={caixa}>
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <span className="text-xs font-semibold text-ink-3">{primeiraMaiuscula(dp.dia)}</span>
+          <span className="text-sm font-semibold text-ink-3">{primeiraMaiuscula(dp.dia)}</span>
           {r.bairro_com_taxa && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn-ink">Bairro com preço próprio</span>}
         </div>
         {dp.opcoes.length ? dp.opcoes.map((o) => (

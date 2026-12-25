@@ -1,4 +1,4 @@
-// Produtos no cardápio (ESPEC § 4.7). Ajuste raro: esconder o que não quer vender online. Preço e estoque vêm do Estoque
+// Produtos no cardápio (ESPEC  4.7). Ajuste raro: esconder o que não quer vender online. Preço e estoque vêm do Estoque
 // (nada digitado duas vezes). 24/12/2026: bloco fechado com as contagens à vista; aberto, a lista inteira com busca (saiu o
 // passo "Ver a lista inteira"). Abre sozinho por ?bloco=produtos e por ?produtos=<filtro> (links do Gerar cardápio).
 import { useMemo, useState } from "react";
@@ -105,7 +105,7 @@ export default function ProdutosLista({ produtos, salvandoIds, onMostrar }) {
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p className={DICA}>
           Nome, preço e quantidade mudam no Estoque. As fotos de massas e molhos vêm da Maxi.{" "}
-          <Link to="/Gestao?tab=estoque" className={`${LINK_ACAO} min-h-0 text-xs`}>Abrir o Estoque</Link>
+          <Link to="/Gestao?tab=estoque" className={`${LINK_ACAO} min-h-0 text-sm`}>Abrir o Estoque</Link>
         </p>
         {fora.length > 0 && (
           <button type="button" className={`${LINK_ACAO} min-h-11 shrink-0 self-start`} onClick={() => setConfirmarLimpeza(true)}>

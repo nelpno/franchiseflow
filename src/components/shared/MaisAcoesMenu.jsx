@@ -107,7 +107,7 @@ export default function MaisAcoesMenu({ actions = [], rotulo = "Mais ações", i
               )}
               <span className="min-w-0">
                 {a.label}
-                {a.detalhe && <span className="block text-xs font-normal text-ink-3">{a.detalhe}</span>}
+                {a.detalhe && <span className="block text-sm font-normal text-ink-3">{a.detalhe}</span>}
               </span>
             </button>
           ))}

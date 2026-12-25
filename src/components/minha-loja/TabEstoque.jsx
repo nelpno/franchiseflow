@@ -1,17 +1,12 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Link } from "react-router-dom";
-import { useFeatureFlag } from "@/hooks/useFeatureFlag";
-import { FEATURE_KEYS } from "@/lib/featureFlags";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { InventoryItem, getStandardProductCatalog, updateInventoryCountIfUnchanged } from "@/entities/all";
 import { sanitizeCSVCell } from "@/lib/csvSanitize";
 import { buildExportWorksheet, nomeArquivo } from "@/lib/exportSheet";
 import { dataHoraBR } from "@/lib/salesExport";
 import { nomeDaUnidade } from "@/lib/franchiseUtils";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -25,21 +20,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { casaBusca } from "@/lib/busca";
 import MaterialIcon from "@/components/ui/MaterialIcon";
-import FilterBar from "@/components/shared/FilterBar";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { weeklyTurnoverMap, suggestionFor, ritmoDeVendaMap, sugestaoDeCompra } from "@/lib/stockSuggestion";
+import { weeklyTurnoverMap, ritmoDeVendaMap, sugestaoDeCompra } from "@/lib/stockSuggestion";
 import { ehProdutoDaFabrica, linhasDeCompra, resumoDeCompra } from "@/lib/reposicao";
 import { usePedidosDaUnidade } from "@/hooks/usePedidosDaUnidade";
 import { ResumoEstoque, ListaEstoqueV2, ItemEstoqueSheet } from "./EstoqueV2";
@@ -60,8 +46,6 @@ const UNIT_OPTIONS = [
   { value: "kg", label: "Quilograma" },
   { value: "pacote", label: "Pacote" },
 ];
-
-const CATEGORY_OPTIONS = ["Massas", "Molhos", "Queijo ralado", "Pão de queijo", "Outros"];
 
 // Grupo e categoria saem do NOME e da ORIGEM, a mesma regra do cardápio digital (site/pedido cardapio.js) e da arte
 // (lib/cardapioArte.js). 16/11/2026 (Paulo, Guarulhos): a categoria escolhida à mão não valia em lugar nenhum e estava
@@ -144,23 +128,17 @@ export default function TabEstoque({
   franchises = [],
   onRefresh,
 }) {
-  const uiV2 = useFeatureFlag(FEATURE_KEYS.UI_V2);
   const [items, setItems] = useState([]);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [editingCell, setEditingCell] = useState(null);
-  const [editValue, setEditValue] = useState("");
   const [formData, setFormData] = useState(EMPTY_FORM);
+  const [verMedida, setVerMedida] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterCategory, setFilterCategory] = useState("all");
-  const [filterStockLevel, setFilterStockLevel] = useState("all");
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [showHidden, setShowHidden] = useState(false);
   const [standardCatalog, setStandardCatalog] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const editInputRef = useRef(null);
-  const editingCellRef = useRef(null);
   const suggestionsRef = useRef(null);
 
   // --- Modo "Contar estoque" (S16.1) ---
@@ -220,13 +198,6 @@ export default function TabEstoque({
   }, []);
 
   useEffect(() => {
-    if (editInputRef.current) {
-      editInputRef.current.focus();
-      editInputRef.current.select();
-    }
-  }, [editingCell]);
-
-  useEffect(() => {
     if (editingCountId && countEditRef.current) {
       countEditRef.current.focus();
       countEditRef.current.select();
@@ -273,12 +244,11 @@ export default function TabEstoque({
 
   const giroByItem = useMemo(() => weeklyTurnoverMap(saleItems), [saleItems]);
 
-  // --- S25 (chave ui_v2): a conta nova, a mesma da Reposição e do Novo Pedido ---
-  const pedidosUnidade = usePedidosDaUnidade(franchiseId, { enabled: uiV2 });
-  const ritmoV2 = useMemo(() => (uiV2 ? ritmoDeVendaMap(saleItems) : {}), [uiV2, saleItems]);
+  // --- S25: a conta da sugestão, a mesma da Reposição e do Novo Pedido ---
+  const pedidosUnidade = usePedidosDaUnidade(franchiseId);
+  const ritmoV2 = useMemo(() => ritmoDeVendaMap(saleItems), [saleItems]);
   const sugestaoPronta = pedidosUnidade.status === "ok";
   const infoV2 = useMemo(() => {
-    if (!uiV2) return {};
     const out = {};
     for (const item of items) {
       out[item.id] = {
@@ -293,9 +263,8 @@ export default function TabEstoque({
       };
     }
     return out;
-  }, [uiV2, items, ritmoV2, sugestaoPronta, pedidosUnidade.status, pedidosUnidade.emAberto, pedidosUnidade.intervalo.dias]);
+  }, [items, ritmoV2, sugestaoPronta, pedidosUnidade.status, pedidosUnidade.emAberto, pedidosUnidade.intervalo.dias]);
   const resumoV2 = useMemo(() => {
-    if (!uiV2) return null;
     const ativos = items.filter((i) => i.active !== false);
     const linhas = linhasDeCompra(ativos, {
       ritmo: ritmoV2,
@@ -322,7 +291,7 @@ export default function TabEstoque({
       valorCusto: somar("cost_price"),
       valorVenda: somar("sale_price"),
     };
-  }, [uiV2, items, infoV2, ritmoV2, sugestaoPronta, pedidosUnidade.emAberto, pedidosUnidade.intervalo.dias]);
+  }, [items, infoV2, ritmoV2, sugestaoPronta, pedidosUnidade.emAberto, pedidosUnidade.intervalo.dias]);
   // ?nivel=zerado (link do Cardápio digital, 10/11/2026) abre já no filtro "Acabando".
   const [filtroV2, setFiltroV2] = useState(() => {
     try { return new URLSearchParams(window.location.search).get("nivel") === "zerado" ? "acabando" : "todos"; } catch { return "todos"; }
@@ -341,34 +310,13 @@ export default function TabEstoque({
 
   const hiddenItems = useMemo(() => items.filter((i) => i.active === false), [items]);
 
-  const filteredItems = useMemo(() => items.filter((item) => {
-    if (item.active === false) return false; // hidden items shown separately
+  // Ativos que casam com a busca (nome ou categoria): a contagem e o Excel usam esta lista.
+  const filteredItems = useMemo(() => items.filter((item) =>
+    item.active !== false && casaBusca([item.product_name, categoriaDe(item)], searchTerm)
+  ), [items, searchTerm]);
 
-    const itemCategory = categoriaDe(item);
-    const matchesSearch = casaBusca([item.product_name, itemCategory], searchTerm);
-
-    const matchesCategory =
-      filterCategory === "all" || itemCategory === filterCategory;
-
-    let matchesStockLevel = true;
-    if (filterStockLevel === "low") {
-      matchesStockLevel = (item.quantity || 0) > 0 && (item.quantity || 0) < (item.min_stock || 5);
-    } else if (filterStockLevel === "out") {
-      matchesStockLevel = (item.quantity || 0) === 0;
-    } else if (filterStockLevel === "ok") {
-      matchesStockLevel = (item.quantity || 0) >= (item.min_stock || 5);
-    }
-
-    return matchesSearch && matchesCategory && matchesStockLevel;
-  }), [items, searchTerm, filterCategory, filterStockLevel]);
-
-  // --- Grouping by product type (first word of product_name) ---
-
-  const itemGroups = useMemo(() => groupItemsByType(filteredItems), [filteredItems]);
-
-  // S25: lista do Estoque novo — busca + um filtro por situação (sem categoria repetida).
+  // S25: lista do Estoque — busca + um filtro por situação (sem categoria repetida).
   const filtrosV2 = useMemo(() => {
-    if (!uiV2) return [];
     const ativos = items.filter((i) => i.active !== false);
     const eAcabando = (i) => ["acabou", "acabando"].includes(infoV2[i.id]?.s?.situacao) || !!infoV2[i.id]?.s?.estoqueNegativo;
     const ePedir = (i) => !!(infoV2[i.id]?.daFabrica && infoV2[i.id]?.pronta && infoV2[i.id]?.s?.repor > 0);
@@ -383,9 +331,8 @@ export default function TabEstoque({
       // só aparece quando existe: sem preço o produto não vai para o robô nem para o cardápio
       ...(semPreco > 0 || filtroV2 === "sem_preco" ? [{ key: "sem_preco", rotulo: "Sem preço", teste: eSemPreco, n: semPreco }] : []),
     ];
-  }, [uiV2, items, infoV2, filtroV2]);
+  }, [items, infoV2, filtroV2]);
   const gruposV2 = useMemo(() => {
-    if (!uiV2) return [];
     const filtro = filtrosV2.find((f) => f.key === filtroV2) || filtrosV2[0];
     const lista = items.filter((item) =>
       item.active !== false &&
@@ -393,117 +340,13 @@ export default function TabEstoque({
       (!filtro || filtro.teste(item))
     );
     return groupItemsByType(lista);
-  }, [uiV2, items, filtrosV2, filtroV2, searchTerm]);
+  }, [items, filtrosV2, filtroV2, searchTerm]);
 
-  // --- Modo "Contar estoque": lista independente do filtro de nivel de estoque
-  // (que depende da quantidade — mudaria embaixo do dedo enquanto ela conta),
-  // mas ainda respeita busca e categoria para achar o produto rapido.
-  const countableItems = useMemo(() => items.filter((item) => {
-    if (item.active === false) return false;
-    const itemCategory = categoriaDe(item);
-    const matchesSearch = casaBusca([item.product_name, itemCategory], searchTerm);
-    const matchesCategory = filterCategory === "all" || itemCategory === filterCategory;
-    return matchesSearch && matchesCategory;
-  }), [items, searchTerm, filterCategory]);
-
-  const countGroups = useMemo(() => groupItemsByType(countableItems), [countableItems]);
+  // --- Modo "Contar estoque": lista independente do filtro de situação (que depende da
+  // quantidade e mudaria embaixo do dedo enquanto ela conta); só a busca vale.
+  const countGroups = useMemo(() => groupItemsByType(filteredItems), [filteredItems]);
 
   const countDiff = useMemo(() => computeCountDiff(countBase, counts, items), [countBase, counts, items]);
-
-  // --- Inline edit ---
-
-  const handleCellClick = (itemId, field, currentValue) => {
-    if (editingCell?.itemId === itemId && editingCell?.field === field) return;
-    const cell = { itemId, field };
-    editingCellRef.current = cell;
-    setEditingCell(cell);
-    setEditValue(String(currentValue ?? ""));
-  };
-
-  const handleCellBlur = async () => {
-    if (!editingCell) return;
-
-    const { itemId, field } = editingCell;
-    const blurredCell = editingCell;
-    const clearIfSame = () => {
-      if (editingCellRef.current === blurredCell) {
-        editingCellRef.current = null;
-        setEditingCell(null);
-      }
-    };
-
-    const item = items.find((i) => i.id === itemId);
-    const isIntField = field === "quantity" || field === "min_stock";
-    const isFloatField = field === "sale_price" || field === "cost_price";
-    const newValue = isIntField ? parseInt(editValue, 10) : parseFloat(editValue);
-
-    if (isNaN(newValue) || newValue < 0) {
-      toast.error("Valor inválido. Insira um número positivo.");
-      clearIfSame();
-      return;
-    }
-
-    if (Number(item[field]) === newValue) {
-      clearIfSame();
-      return;
-    }
-
-    // Minimum price validation for sale_price
-    if (field === "sale_price" && item.cost_price && item.cost_price > 0) {
-      const minPrice = item.cost_price * 1.8;
-      if (newValue < minPrice) {
-        toast.warning(
-          `Preço mínimo recomendado: ${formatBRL(minPrice)} (markup de 80%). Preço salvo mesmo assim.`
-        );
-      }
-    }
-
-    clearIfSame();
-    await salvarCelula(itemId, field, newValue, item.product_name);
-  };
-
-  // Antes, se o update falhava o numero digitado sumia (a celula fechava e voltava o valor
-  // antigo, com um "Erro ao atualizar" generico). Agora o aviso diz o produto e o valor e
-  // tem "Tentar de novo" com o MESMO valor (27/09/2026).
-  const salvarCelula = async (itemId, field, newValue, nomeProduto) => {
-    try {
-      await InventoryItem.update(itemId, {
-        [field]: newValue,
-        updated_at: new Date().toISOString(),
-      });
-
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === itemId
-            ? { ...i, [field]: newValue, updated_at: new Date().toISOString() }
-            : i
-        )
-      );
-      const toastMsg = field === "sale_price" ? "Preço de venda atualizado." : "Estoque atualizado.";
-      toast.success(toastMsg);
-      if (onRefresh) onRefresh();
-    } catch (error) {
-      console.error("Erro ao atualizar:", error);
-      const valorTexto = field === "sale_price" || field === "cost_price" ? formatBRL(newValue) : String(newValue);
-      toast.error(`Não salvou: ${nomeProduto || "produto"} ficou com o valor antigo.`, {
-        description: `Você tinha digitado ${valorTexto}. Toque em "Tentar de novo" para salvar.`,
-        duration: 20000,
-        action: {
-          label: "Tentar de novo",
-          onClick: () => salvarCelula(itemId, field, newValue, nomeProduto),
-        },
-      });
-    }
-  };
-
-  const handleCellKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.target.blur();
-    } else if (e.key === "Escape") {
-      editingCellRef.current = null;
-      setEditingCell(null);
-    }
-  };
 
   // --- Standard product suggestions ---
 
@@ -564,6 +407,7 @@ export default function TabEstoque({
     setFormData({ ...EMPTY_FORM });
     setShowSuggestions(false);
     setSelectedFromCatalog(false);
+    setVerMedida(false);
     setShowAddDialog(true);
   };
 
@@ -580,6 +424,7 @@ export default function TabEstoque({
     };
     formAoAbrir.current = JSON.stringify(inicial);
     setFormData(inicial);
+    setVerMedida(false);
     setShowAddDialog(true);
   };
 
@@ -760,8 +605,6 @@ export default function TabEstoque({
     setCountNames({});
     setCountConflicts({});
     setSearchTerm("");
-    setFilterCategory("all");
-    setFilterStockLevel("all"); // depende da quantidade — evita item sumir da lista no meio da contagem
     setCountMode(true);
   };
 
@@ -807,8 +650,6 @@ export default function TabEstoque({
     setCountNames(names);
     setCountConflicts({});
     setSearchTerm("");
-    setFilterCategory("all");
-    setFilterStockLevel("all");
     setCountMode(true);
     setPendingDraft(null);
     setShowResumeChoice(false);
@@ -1135,65 +976,9 @@ export default function TabEstoque({
 
   // --- Helpers ---
 
-  const getStockBadge = (item) => {
-    if (!item.min_stock || item.min_stock <= 0) {
-      return (
-        <Badge className="bg-surface-line text-ink-2 rounded-full px-2 py-0.5 text-[11px] font-bold">
-          Sem minimo
-        </Badge>
-      );
-    }
-    if (item.quantity < item.min_stock) {
-      return (
-        <Badge className="bg-brand/10 text-brand rounded-full px-2 py-0.5 text-[11px] font-bold">
-          <MaterialIcon icon="warning" size={12} className="mr-1" />
-          Estoque baixo
-        </Badge>
-      );
-    }
-    return (
-      <Badge className="bg-brand/10 text-[#9c4143] rounded-full px-2 py-0.5 text-[11px] font-bold">
-        <MaterialIcon icon="check" size={12} className="mr-1" />
-        OK
-      </Badge>
-    );
-  };
-
   const getUnitLabel = (unit) => {
     const found = UNIT_OPTIONS.find((u) => u.value === unit);
     return found?.label || unit;
-  };
-
-  const getGiroBadge = (item) => {
-    const giro = giroByItem[item.id] || 0;
-    if (giro <= 0) return null;
-
-    const stock = item.quantity || 0;
-    let colorClass = "bg-[#9c4143]/10 text-[#9c4143]"; // green/ok
-
-    if (stock <= giro * 0.5) {
-      colorClass = "bg-brand/10 text-brand"; // red — will run out
-    } else if (stock >= giro * 2) {
-      colorClass = "bg-brand-gold/10 text-brand-gold-ink"; // amber — buying too much
-    }
-
-    return (
-      <Badge className={`${colorClass} rounded-full px-2 py-0.5 text-[11px] font-bold`}>
-        {giro.toFixed(1)} {item.unit || "un"}/sem
-      </Badge>
-    );
-  };
-
-  const getSugestaoCompra = (item) => {
-    const toBuy = suggestionFor(item, giroByItem);
-    if (toBuy === null || toBuy <= 0) return null;
-
-    return (
-      <Badge className="bg-brand-gold/10 text-brand-gold-ink rounded-full px-2 py-0.5 text-[11px] font-bold">
-        <MaterialIcon icon="shopping_cart" size={12} className="mr-1" />
-        Comprar {toBuy} {item.unit || "un"}
-      </Badge>
-    );
   };
 
   const formatBRL = (value) => {
@@ -1211,64 +996,14 @@ export default function TabEstoque({
 
   // --- Margin helpers ---
 
-  const getMarginPercent = (item) => {
-    if (!item.cost_price || !item.sale_price || item.cost_price <= 0) return null;
-    return ((item.sale_price - item.cost_price) / item.cost_price) * 100;
-  };
-
-  const getMarginBadge = (item) => {
-    const margin = getMarginPercent(item);
-    if (margin === null) return null;
-
-    let colorClass = "bg-green-100 text-green-700"; // >= 80%
-    if (margin < 50) {
-      colorClass = "bg-red-100 text-red-700";
-    } else if (margin < 80) {
-      colorClass = "bg-brand-gold/10 text-brand-gold-ink";
-    }
-
-    return (
-      <Badge className={`${colorClass} rounded-full px-1.5 py-0 text-[11px] font-bold ml-1`}>
-        {margin.toFixed(0)}%
-      </Badge>
-    );
-  };
-
-  const getRecommendedPrice = (item) => {
-    if (!item.cost_price || item.cost_price <= 0) return null;
-    return item.cost_price * 2;
-  };
-
-  const getMinimumPrice = (item) => {
-    if (!item.cost_price || item.cost_price <= 0) return null;
-    return item.cost_price * 1.8;
-  };
-
-  // --- Stats ---
-
-  const lowStockCount = filteredItems.filter(
-    (i) => i.min_stock > 0 && i.quantity < i.min_stock
-  ).length;
-
-  const missingPriceCount = items.filter(
-    (i) => i.sale_price === null || i.sale_price === undefined || i.sale_price === 0
-  ).length;
-
   const semPrecoV2 = filtrosV2.find((f) => f.key === "sem_preco")?.n || 0;
-
-  const totalProducts = filteredItems.length;
-
-  const faturamentoPotencial = useMemo(() =>
-    items.filter(i => i.active !== false).reduce((sum, i) => sum + (i.quantity || 0) * (i.sale_price || 0), 0),
-    [items]
-  );
 
   // --- Render ---
 
   return (
     <div className="space-y-4">
-      {/* S25 (chave ui_v2): resumo que diz algo útil + ações */}
-      {uiV2 && !countMode && resumoV2 && (
+      {/* S25: resumo que diz algo útil + ações */}
+      {!countMode && resumoV2 && (
         <>
           <ResumoEstoque
             resumo={resumoV2}
@@ -1310,67 +1045,6 @@ export default function TabEstoque({
         </>
       )}
 
-      {/* Header actions */}
-      {!uiV2 && !countMode && (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 text-sm text-ink-2">
-              <span className="font-bold text-ink">{totalProducts}</span> produtos
-              {lowStockCount > 0 && uiV2 && (
-                // Menu novo (Onda 5, pendência da S14): o selo leva à Reposição, onde o
-                // "Acabando" monta o pedido. Com a chave desligada, o selo de sempre.
-                <Link
-                  to="/Gestao?tab=reposicao"
-                  className="ml-2 inline-flex min-h-[32px] items-center gap-1 rounded-full bg-brand/10 px-2.5 text-[11px] font-bold text-brand touch-manipulation active:scale-[0.97]"
-                >
-                  {lowStockCount} baixo · Repor
-                  <MaterialIcon icon="chevron_right" size={14} aria-hidden="true" />
-                </Link>
-              )}
-              {lowStockCount > 0 && !uiV2 && (
-                <Badge className="bg-brand/10 text-brand rounded-full px-2 py-0.5 text-[11px] font-bold ml-2">
-                  {lowStockCount} baixo
-                </Badge>
-              )}
-              {faturamentoPotencial > 0 && (
-                <Badge className="bg-brand-gold/10 text-brand-gold-ink rounded-full px-2 py-0.5 text-[11px] font-bold ml-2">
-                  Potencial {formatBRL(faturamentoPotencial)}
-                </Badge>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={handleEnterCountMode}
-              className="gap-2 border-ink-4 text-ink-2 rounded-xl hover:bg-surface"
-              size="sm"
-            >
-              <MaterialIcon icon="checklist" size={16} />
-              Contar estoque
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleExportCSV}
-              className="gap-2 border-ink-4 text-ink-2 rounded-xl hover:bg-surface"
-              size="sm"
-            >
-              <MaterialIcon icon="upload" size={16} />
-              Excel
-            </Button>
-            <Button
-              onClick={handleOpenAddDialog}
-              className="gap-2 bg-brand hover:bg-brand-dark text-white font-bold rounded-xl"
-              size="sm"
-            >
-              <MaterialIcon icon="add" size={16} />
-              Adicionar
-            </Button>
-          </div>
-        </div>
-      )}
-
       {/* Rascunho de contagem pendente (trocou de aba/rota/unidade sem salvar) */}
       {!countMode && pendingDraft && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 bg-brand-gold/10 border border-brand-gold/30 rounded-xl">
@@ -1409,7 +1083,7 @@ export default function TabEstoque({
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
                 <h2 className={H3_CARTAO}>Contar estoque</h2>
-                <p className="text-xs text-ink-2" role="status">
+                <p className="text-sm text-ink-2" role="status">
                   {countDiff.length === 0
                     ? "Nada mudou ainda."
                     : `${countDiff.length} produto${countDiff.length > 1 ? "s" : ""} alterado${countDiff.length > 1 ? "s" : ""}.`}
@@ -1442,7 +1116,7 @@ export default function TabEstoque({
               icone="search_off"
               titulo="Nenhum produto com essa busca"
               texto="Limpe a busca para ver todos."
-              acao={{ rotulo: "Ver todos", onClick: () => { setSearchTerm(""); setFilterCategory("all"); } }}
+              acao={{ rotulo: "Ver todos", onClick: () => { setSearchTerm(""); } }}
             />
           ) : (
             <div className={LISTA}>
@@ -1471,7 +1145,7 @@ export default function TabEstoque({
                           >
                             <span className="block text-pretty text-sm font-semibold leading-snug text-ink">{nomeProduto(item.product_name)}</span>
                             {(changed || (item.unit && item.unit !== "un")) && (
-                              <span className="block text-xs text-ink-2">
+                              <span className="block text-sm text-ink-2">
                                 {item.unit && item.unit !== "un" ? getUnitLabel(item.unit) : ""}
                                 {changed && <span className="font-semibold text-brand-gold-ink">{item.unit && item.unit !== "un" ? " · " : ""}era {before}</span>}
                               </span>
@@ -1510,7 +1184,7 @@ export default function TabEstoque({
                             <MaterialIcon icon="add" size={20} aria-hidden="true" />
                           </button>
                           {conflict && (
-                            <p className="flex w-full items-start gap-1 pb-1 text-xs font-semibold text-brand-dark">
+                            <p className="flex w-full items-start gap-1 pb-1 text-sm font-semibold text-brand-dark">
                               <MaterialIcon icon="warning" size={14} className="mt-px shrink-0" aria-hidden="true" />
                               Mudou enquanto você contava (agora {conflict.currentQuantity}). Confira e salve de novo.
                             </p>
@@ -1527,7 +1201,7 @@ export default function TabEstoque({
       )}
 
       {/* S25: filtro por situação (chips) */}
-      {uiV2 && !countMode && (
+      {!countMode && (
         <div className="-mx-4 !mt-1 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:px-1 md:!mt-4" role="group" aria-label="Filtrar produtos">
           {filtrosV2.map((f) => (
             <button
@@ -1543,39 +1217,8 @@ export default function TabEstoque({
         </div>
       )}
 
-      {/* Filters */}
-      {!uiV2 && !countMode && <FilterBar
-        searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder="Buscar por produto ou categoria..."
-        filters={[
-          {
-            key: "category",
-            label: "Categoria",
-            value: filterCategory,
-            onChange: setFilterCategory,
-            options: [
-              { value: "all", label: "Todas as categorias" },
-              ...CATEGORY_OPTIONS.map((cat) => ({ value: cat, label: cat })),
-            ],
-          },
-          {
-            key: "stockLevel",
-            label: "Nivel de estoque",
-            value: filterStockLevel,
-            onChange: setFilterStockLevel,
-            options: [
-              { value: "all", label: "Todos os niveis" },
-              { value: "ok", label: "Estoque normal" },
-              { value: "low", label: "Estoque baixo" },
-              { value: "out", label: "Sem estoque" },
-            ],
-          },
-        ]}
-      />}
-
       {/* Missing sale_price banner */}
-      {uiV2 && !countMode && filtroV2 !== "sem_preco" && semPrecoV2 > 0 && (
+      {!countMode && filtroV2 !== "sem_preco" && semPrecoV2 > 0 && (
         <button type="button" onClick={() => verLista("sem_preco")} className="flex min-h-11 w-full items-center gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-4 py-2.5 text-left text-sm text-ink touch-manipulation active:brightness-95">
           <MaterialIcon icon="warning" size={20} className="shrink-0 text-warn-ink" aria-hidden="true" />
           <span className="min-w-0 flex-1">
@@ -1584,17 +1227,9 @@ export default function TabEstoque({
           <span className="flex shrink-0 items-center font-semibold text-brand-dark">Ver<MaterialIcon icon="chevron_right" size={20} aria-hidden="true" /></span>
         </button>
       )}
-      {!uiV2 && !countMode && missingPriceCount > 0 && (
-        <div className="flex items-center gap-3 p-3 bg-brand-gold/10 border border-brand-gold/30 rounded-xl">
-          <MaterialIcon icon="warning" size={20} className="text-brand-gold-ink shrink-0" />
-          <p className="text-sm text-brand-gold-ink flex-1">
-            <strong>{missingPriceCount} de {items.length}</strong> produtos sem preço de venda definido. Clique no valor para editar.
-          </p>
-        </div>
-      )}
 
       {/* S25: lista enxuta; detalhes ao tocar no produto */}
-      {uiV2 && !countMode && (gruposV2.length === 0 ? (
+      {!countMode && (gruposV2.length === 0 ? (
         items.filter((i) => i.active !== false).length === 0 ? (
           <EmptyState
             cartao
@@ -1616,496 +1251,23 @@ export default function TabEstoque({
         <ListaEstoqueV2 grupos={gruposV2} infoDe={(item) => infoV2[item.id]} onAbrir={(item) => setItemAbertoId(item.id)} />
       ))}
 
-      {/* Content */}
-      {!uiV2 && !countMode && (filteredItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-          <MaterialIcon icon="package_2" size={64} className="text-ink-4 mb-4" />
-          <h3 className="text-lg font-medium text-ink mb-1 font-plus-jakarta">
-            Nenhum produto encontrado
-          </h3>
-          <p className="text-sm text-ink-2 mb-4 max-w-sm">
-            {searchTerm || filterCategory !== "all"
-              ? "Nenhum produto corresponde aos filtros aplicados."
-              : "Comece adicionando produtos ao estoque da sua loja."}
-          </p>
-          {!searchTerm && filterCategory === "all" && (
-            <Button
-              onClick={handleOpenAddDialog}
-              className="gap-2 bg-brand hover:bg-brand-dark text-white font-bold rounded-xl"
-            >
-              <MaterialIcon icon="add" size={18} />
-              Adicionar Primeiro Produto
-            </Button>
-          )}
-        </div>
-      ) : (
-        <>
-          {/* Mobile: card layout */}
-          <div className="md:hidden space-y-4">
-            {itemGroups.map((group) => (
-              <div key={group.label} className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-brand font-plus-jakarta px-1">
-                  {group.label}
-                </h3>
-                {group.items.map((item) => {
-                  const isLowStock =
-                    item.min_stock > 0 && item.quantity < item.min_stock;
-
-                  return (
-                    <Card
-                      key={item.id}
-                      className={`rounded-2xl shadow-sm border ${
-                        isLowStock
-                          ? "border-brand/20 bg-brand/5"
-                          : "border-ink-shadow/5 bg-white"
-                      }`}
-                    >
-                      <CardContent className="p-4 space-y-3">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1 min-w-0">
-                            <h4
-                              className="font-medium text-ink truncate cursor-pointer hover:underline hover:text-brand transition-colors"
-                              onClick={() => handleOpenEditDialog(item)}
-                            >
-                              {item.product_name}
-                            </h4>
-                            <p className="text-xs text-ink-2">
-                              {categoriaDe(item)} · {getUnitLabel(item.unit)}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2 ml-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-11 w-11 text-ink-2 hover:text-brand"
-                              onClick={() => handleOpenEditDialog(item)}
-                              aria-label="Editar produto"
-                              title="Editar produto"
-                            >
-                              <MaterialIcon icon="edit" size={18} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-11 w-11 text-ink-2 hover:text-brand-gold-ink"
-                              onClick={() => handleToggleActive(item)}
-                              aria-label={item.active === false ? "Reativar produto" : "Ocultar do catálogo"}
-                              title={item.active === false ? "Reativar produto" : "Ocultar do catálogo"}
-                            >
-                              <MaterialIcon icon={item.active === false ? "visibility" : "visibility_off"} size={18} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-11 w-11 text-ink-4 hover:text-brand"
-                              onClick={() => pedirExclusao(item)}
-                              aria-label="Excluir produto"
-                              title="Excluir produto"
-                            >
-                              <MaterialIcon icon="delete" size={18} />
-                            </Button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <span className="text-xs uppercase tracking-widest text-ink-2/70 font-plus-jakarta">
-                              Quantidade
-                            </span>
-                            <div
-                              className="font-bold text-ink cursor-pointer active:text-brand-gold-ink flex items-center gap-1 bg-surface-line/50 rounded-lg px-2 py-1 min-h-[32px]"
-                              onClick={() =>
-                                handleCellClick(item.id, "quantity", item.quantity)
-                              }
-                            >
-                              {editingCell?.itemId === item.id &&
-                              editingCell?.field === "quantity" ? (
-                                <Input
-                                  ref={editInputRef}
-                                  type="number"
-                                  inputMode="numeric"
-                                  min="0"
-                                  step="1"
-                                  value={editValue}
-                                  onChange={(e) => setEditValue(e.target.value)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onBlur={handleCellBlur}
-                                  onKeyDown={handleCellKeyDown}
-                                  className="w-full h-6 font-bold bg-transparent border-none rounded-none p-0 focus-visible:ring-0"
-                                />
-                              ) : (
-                                <>
-                                  <span>{item.quantity ?? 0} {item.unit}</span>
-                                  <MaterialIcon icon="edit" size={12} className="text-ink-2/40" />
-                                </>
-                              )}
-                            </div>
-                          </div>
-                          <div>
-                            <span className="text-xs uppercase tracking-widest text-ink-2/70 font-plus-jakarta">
-                              Min.
-                            </span>
-                            <div
-                              className="font-bold text-ink cursor-pointer active:text-brand-gold-ink flex items-center gap-1 bg-surface-line/50 rounded-lg px-2 py-1 min-h-[32px]"
-                              onClick={() =>
-                                handleCellClick(item.id, "min_stock", item.min_stock)
-                              }
-                            >
-                              {editingCell?.itemId === item.id &&
-                              editingCell?.field === "min_stock" ? (
-                                <Input
-                                  ref={editInputRef}
-                                  type="number"
-                                  inputMode="numeric"
-                                  min="0"
-                                  step="1"
-                                  value={editValue}
-                                  onChange={(e) => setEditValue(e.target.value)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onBlur={handleCellBlur}
-                                  onKeyDown={handleCellKeyDown}
-                                  className="w-full h-6 font-bold bg-transparent border-none rounded-none p-0 focus-visible:ring-0"
-                                />
-                              ) : (
-                                <>
-                                  <span>{item.min_stock ?? 0}</span>
-                                  <MaterialIcon icon="edit" size={12} className="text-ink-2/40" />
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Prices */}
-                        <div className="grid grid-cols-2 gap-2 text-sm">
-                          <div>
-                            <span className="text-xs uppercase tracking-widest text-ink-2/70 font-plus-jakarta">
-                              Custo
-                            </span>
-                            <p className="text-ink-2">{formatBRL(item.cost_price)}</p>
-                          </div>
-                          <div>
-                            <span className="text-xs uppercase tracking-widest text-ink-2/70 font-plus-jakarta">
-                              Venda
-                            </span>
-                            <div
-                              className={`cursor-pointer active:text-brand-gold-ink flex items-center gap-1 bg-surface-line/50 rounded-lg px-2 py-1 min-h-[32px] ${
-                                !item.sale_price ? "text-brand font-medium" : "text-ink-2"
-                              }`}
-                              onClick={() =>
-                                handleCellClick(item.id, "sale_price", item.sale_price)
-                              }
-                            >
-                              {editingCell?.itemId === item.id &&
-                              editingCell?.field === "sale_price" ? (
-                                <Input
-                                  ref={editInputRef}
-                                  type="number"
-                                  inputMode="decimal"
-                                  min="0"
-                                  step="0.01"
-                                  value={editValue}
-                                  onChange={(e) => setEditValue(e.target.value)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onBlur={handleCellBlur}
-                                  onKeyDown={handleCellKeyDown}
-                                  placeholder={getRecommendedPrice(item) ? formatBRL(getRecommendedPrice(item)) : "0,00"}
-                                  className="w-full h-6 bg-transparent border-none rounded-none p-0 focus-visible:ring-0"
-                                />
-                              ) : (
-                                <>
-                                  <span className="flex items-center gap-1">
-                                    {item.sale_price ? (
-                                      <>
-                                        {formatBRL(item.sale_price)}
-                                        {getMarginBadge(item)}
-                                      </>
-                                    ) : (
-                                      <>
-                                        <MaterialIcon icon="warning" size={12} className="text-brand" />
-                                        Definir
-                                      </>
-                                    )}
-                                  </span>
-                                  <MaterialIcon icon="edit" size={12} className="text-ink-2/40 ml-auto" />
-</>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Badges */}
-                        <div className="flex flex-wrap gap-1.5">
-                          {getStockBadge(item)}
-                          {getGiroBadge(item)}
-                          {getSugestaoCompra(item)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-
-          {/* Desktop: table layout */}
-          <Card className="hidden md:block bg-white rounded-2xl shadow-sm border border-ink-shadow/5">
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-b border-ink-4/30">
-                      <TableHead className="text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Produto
-                      </TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Categoria
-                      </TableHead>
-                      <TableHead className="text-center text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Qtd
-                      </TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Un.
-                      </TableHead>
-                      <TableHead className="text-center text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Min.
-                      </TableHead>
-                      <TableHead className="text-right text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Custo
-                      </TableHead>
-                      <TableHead className="text-right text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Venda
-                      </TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Status
-                      </TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Giro
-                      </TableHead>
-                      <TableHead className="text-xs font-bold uppercase tracking-widest text-ink/60 font-plus-jakarta">
-                        Sugestão
-                      </TableHead>
-                      <TableHead className="w-[80px]"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {itemGroups.map((group) => (
-                      <React.Fragment key={group.label}>
-                        <TableRow className="bg-surface border-t border-ink-shadow/10">
-                          <TableCell colSpan={999} className="py-2">
-                            <span className="text-xs font-bold uppercase tracking-widest text-brand font-plus-jakarta">
-                              {group.label}
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                        {group.items.map((item) => {
-                          const isLowStock =
-                            item.min_stock > 0 && item.quantity < item.min_stock;
-
-                          return (
-                            <TableRow
-                              key={item.id}
-                              className={
-                                isLowStock
-                                  ? "bg-brand/5 hover:bg-brand/10"
-                                  : "hover:bg-surface"
-                              }
-                            >
-                              <TableCell className="font-medium text-ink">
-                                <span
-                                  className="cursor-pointer hover:underline hover:text-brand transition-colors"
-                                  onClick={() => handleOpenEditDialog(item)}
-                                  title="Clique para editar"
-                                >
-                                  {item.product_name}
-                                </span>
-                              </TableCell>
-
-                              <TableCell className="text-sm text-ink-2">
-                                {categoriaDe(item)}
-                              </TableCell>
-
-                              {/* Quantity - inline edit */}
-                              <TableCell className="text-center w-20">
-                                {editingCell?.itemId === item.id &&
-                                editingCell?.field === "quantity" ? (
-                                  <Input
-                                    ref={editInputRef}
-                                    type="number"
-                                    inputMode="decimal"
-                                    min="0"
-                                    step="1"
-                                    value={editValue}
-                                    onChange={(e) => setEditValue(e.target.value)}
-                                    onBlur={handleCellBlur}
-                                    onKeyDown={handleCellKeyDown}
-                                    className="w-16 mx-auto text-center h-8 bg-surface-line border-none rounded-xl focus:ring-2 focus:ring-brand/20 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
-                                  />
-                                ) : (
-                                  <span
-                                    className="cursor-pointer px-2 py-1 rounded-lg hover:bg-brand-gold/10 hover:text-brand-gold-ink transition-colors inline-block w-16 text-center"
-                                    onClick={() =>
-                                      handleCellClick(item.id, "quantity", item.quantity)
-                                    }
-                                    title="Clique para editar"
-                                  >
-                                    {item.quantity ?? 0}
-                                  </span>
-                                )}
-                              </TableCell>
-
-                              <TableCell className="text-sm text-ink-2">
-                                {getUnitLabel(item.unit)}
-                              </TableCell>
-
-                              {/* Min stock - inline edit */}
-                              <TableCell className="text-center w-16">
-                                {editingCell?.itemId === item.id &&
-                                editingCell?.field === "min_stock" ? (
-                                  <Input
-                                    ref={editInputRef}
-                                    type="number"
-                                    inputMode="decimal"
-                                    min="0"
-                                    step="1"
-                                    value={editValue}
-                                    onChange={(e) => setEditValue(e.target.value)}
-                                    onBlur={handleCellBlur}
-                                    onKeyDown={handleCellKeyDown}
-                                    className="w-16 mx-auto text-center h-8 bg-surface-line border-none rounded-xl focus:ring-2 focus:ring-brand/20 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
-                                  />
-                                ) : (
-                                  <span
-                                    className="cursor-pointer px-2 py-1 rounded-lg hover:bg-brand-gold/10 hover:text-brand-gold-ink transition-colors inline-block w-16 text-center"
-                                    onClick={() =>
-                                      handleCellClick(item.id, "min_stock", item.min_stock)
-                                    }
-                                    title="Clique para editar"
-                                  >
-                                    {item.min_stock ?? 0}
-                                  </span>
-                                )}
-                              </TableCell>
-
-                              {/* Cost price */}
-                              <TableCell className="text-right text-sm text-ink-2">
-                                {formatBRL(item.cost_price)}
-                              </TableCell>
-
-                              {/* Sale price - inline edit */}
-                              <TableCell className="text-right w-24">
-                                {editingCell?.itemId === item.id &&
-                                editingCell?.field === "sale_price" ? (
-                                  <Input
-                                    ref={editInputRef}
-                                    type="number"
-                                    inputMode="decimal"
-                                    min="0"
-                                    step="0.01"
-                                    value={editValue}
-                                    onChange={(e) => setEditValue(e.target.value)}
-                                    onBlur={handleCellBlur}
-                                    onKeyDown={handleCellKeyDown}
-                                    placeholder={getRecommendedPrice(item) ? formatBRL(getRecommendedPrice(item)) : "0,00"}
-                                    className="w-20 ml-auto text-right h-8 bg-surface-line border-none rounded-xl focus:ring-2 focus:ring-brand/20 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
-                                  />
-                                ) : (
-                                  <span
-                                    className={`cursor-pointer px-2 py-1 rounded-lg hover:bg-brand-gold/10 hover:text-brand-gold-ink transition-colors inline-flex items-center gap-1 ${
-                                      !item.sale_price
-                                        ? "text-brand font-medium"
-                                        : "text-ink-2"
-                                    }`}
-                                    onClick={() =>
-                                      handleCellClick(item.id, "sale_price", item.sale_price)
-                                    }
-                                    title="Clique para editar preço de venda"
-                                  >
-                                    {item.sale_price ? (
-                                      <>
-                                        {formatBRL(item.sale_price)}
-                                        {getMarginBadge(item)}
-                                      </>
-                                    ) : (
-                                      <>
-                                        <MaterialIcon icon="warning" size={14} className="text-brand" />
-                                        Definir
-                                      </>
-                                    )}
-                                  </span>
-                                )}
-                              </TableCell>
-
-                              <TableCell>{getStockBadge(item)}</TableCell>
-
-                              <TableCell>{getGiroBadge(item)}</TableCell>
-
-                              <TableCell>{getSugestaoCompra(item)}</TableCell>
-
-                              <TableCell>
-                                <div className="flex items-center gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 md:h-8 md:w-8 text-ink-2 hover:text-brand"
-                                    onClick={() => handleOpenEditDialog(item)}
-                                    aria-label="Editar produto"
-                                    title="Editar produto"
-                                  >
-                                    <MaterialIcon icon="edit" size={16} />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 md:h-8 md:w-8 text-ink-2 hover:text-brand-gold-ink"
-                                    onClick={() => handleToggleActive(item)}
-                                    aria-label="Ocultar do catálogo"
-                                    title="Ocultar produto — não aparece para o bot nem na reposição"
-                                  >
-                                    <MaterialIcon icon="visibility_off" size={16} />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 md:h-8 md:w-8 text-ink-4 hover:text-brand"
-                                    onClick={() => pedirExclusao(item)}
-                                    aria-label="Excluir produto"
-                                    title="Excluir produto"
-                                  >
-                                    <MaterialIcon icon="delete" size={16} />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </React.Fragment>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </>
-      ))}
-
       {/* Hidden items section */}
       {!countMode && hiddenItems.length > 0 && (
         <div className="border border-ink-4/30 rounded-2xl overflow-hidden">
           <button
             onClick={() => setShowHidden(!showHidden)}
-            className="w-full flex items-center justify-between px-4 py-3 bg-surface hover:bg-[#f5f3f4] transition-colors text-left"
+            className="w-full flex items-center justify-between px-4 py-3 bg-surface hover:bg-surface-2 transition-colors text-left"
           >
             <div className="flex items-center gap-2">
-              <MaterialIcon icon="visibility_off" size={18} className="text-ink-2/60" />
+              <MaterialIcon icon="visibility_off" size={18} className="text-ink-3" />
               <span className="text-sm font-semibold text-ink-2">
                 {hiddenItems.length} produto{hiddenItems.length > 1 ? "s" : ""} oculto{hiddenItems.length > 1 ? "s" : ""}
               </span>
-              <span className="text-xs text-ink-2/60">
+              <span className="text-sm text-ink-3">
                 — não aparecem para o bot nem na reposição
               </span>
             </div>
-            <MaterialIcon icon={showHidden ? "expand_less" : "expand_more"} size={20} className="text-ink-2/60" />
+            <MaterialIcon icon={showHidden ? "expand_less" : "expand_more"} size={20} className="text-ink-3" />
           </button>
           {showHidden && (
             <div className="p-3 space-y-2 border-t border-ink-4/20">
@@ -2115,17 +1277,17 @@ export default function TabEstoque({
                   className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-ink-4/20"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-sm font-medium text-ink-2/60 line-through">
+                    <span className="text-sm font-medium text-ink-3 line-through">
                       {item.product_name}
                     </span>
-                    <span className="text-xs text-ink-2/40">
+                    <span className="text-sm text-ink-3">
                       {item.quantity ?? 0} {item.unit}
                     </span>
                   </div>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 gap-1 text-xs text-ok-ink hover:text-ok-ink hover:bg-ok/10"
+                    className="h-8 gap-1 text-sm text-ok-ink hover:text-ok-ink hover:bg-ok/10"
                     onClick={() => handleToggleActive(item)}
                   >
                     <MaterialIcon icon="visibility" size={14} />
@@ -2139,19 +1301,17 @@ export default function TabEstoque({
       )}
 
       {/* S25: detalhes do produto (custo, venda, markup, mínimo, categoria) e ações */}
-      {uiV2 && (
-        <ItemEstoqueSheet
-          item={countMode ? null : itemAberto}
-          info={itemAberto ? infoV2[itemAberto.id] : null}
-          intervaloDias={pedidosUnidade.intervalo.dias}
-          categoria={itemAberto ? categoriaDe(itemAberto) : ""}
-          onFechar={() => setItemAbertoId(null)}
-          onEditar={() => { const it = itemAberto; setItemAbertoId(null); if (it) handleOpenEditDialog(it); }}
-          onOcultar={() => { const it = itemAberto; setItemAbertoId(null); if (it) handleToggleActive(it); }}
-          onExcluir={() => { const it = itemAberto; setItemAbertoId(null); if (it) pedirExclusao(it); }}
-          onContar={() => { setItemAbertoId(null); handleEnterCountMode(); }}
-        />
-      )}
+      <ItemEstoqueSheet
+        item={countMode ? null : itemAberto}
+        info={itemAberto ? infoV2[itemAberto.id] : null}
+        intervaloDias={pedidosUnidade.intervalo.dias}
+        categoria={itemAberto ? categoriaDe(itemAberto) : ""}
+        onFechar={() => setItemAbertoId(null)}
+        onEditar={() => { const it = itemAberto; setItemAbertoId(null); if (it) handleOpenEditDialog(it); }}
+        onOcultar={() => { const it = itemAberto; setItemAbertoId(null); if (it) handleToggleActive(it); }}
+        onExcluir={() => { const it = itemAberto; setItemAbertoId(null); if (it) pedirExclusao(it); }}
+        onContar={() => { setItemAbertoId(null); handleEnterCountMode(); }}
+      />
 
       {/* Add/Edit product dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
@@ -2159,15 +1319,16 @@ export default function TabEstoque({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-plus-jakarta text-ink">
               <MaterialIcon icon="inventory_2" size={20} className="text-brand" />
-              {editingItem ? "Editar Produto" : "Adicionar Produto"}
+              {editingItem ? "Editar produto" : "Adicionar produto"}
             </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSubmitProduct} className="space-y-4">
             {/* Product name with autocomplete */}
             <div className="space-y-2 relative">
-              <Label className="text-ink">Nome do Produto *</Label>
+              <Label htmlFor="produto-nome" className="text-ink">Nome do produto</Label>
               <Input
+                id="produto-nome"
                 value={formData.product_name}
                 onChange={(e) => {
                   setFormData((prev) => ({
@@ -2178,16 +1339,22 @@ export default function TabEstoque({
                 }}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                placeholder="Ex: Lasanha Bolonhesa 500g"
+                placeholder="Ex.: Refrigerante lata"
                 required
                 readOnly={nomeTravado}
                 aria-describedby={nomeTravado ? "nome-fabrica-aviso" : undefined}
                 autoComplete="off"
-                className="bg-surface-line border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand/20"
+                className="rounded-xl"
               />
               {nomeTravado && (
-                <p id="nome-fabrica-aviso" className="text-xs text-ink-2">
+                <p id="nome-fabrica-aviso" className="text-sm text-ink-2">
                   Produto da fábrica: o nome é o da tabela da Maxi e não muda.
+                </p>
+              )}
+              {/* A categoria sai do nome e da origem, a mesma regra do cardápio (16/11/2026); aqui só informa. */}
+              {!nomeTravado && formData.product_name.trim() && (
+                <p className="text-sm text-ink-2">
+                  Aparece em <strong className="font-semibold text-ink">{getCategoryFromName(formData.product_name, propriaNoForm)}</strong> no cardápio e no estoque.
                 </p>
               )}
               {showSuggestions && filteredSuggestions.length > 0 && !editingItem && (
@@ -2195,7 +1362,7 @@ export default function TabEstoque({
                   ref={suggestionsRef}
                   className="absolute z-50 w-full mt-1 bg-white border border-ink-4/30 rounded-xl shadow-lg max-h-48 overflow-y-auto"
                 >
-                  <p className="px-3 py-1.5 text-xs uppercase tracking-widest text-ink-2/60 font-plus-jakarta border-b border-ink-4/10">
+                  <p className="px-3 py-1.5 text-xs uppercase tracking-widest text-ink-3 font-plus-jakarta border-b border-ink-4/10">
                     Produtos padrão da rede
                   </p>
                   {filteredSuggestions.slice(0, 8).map((p) => (
@@ -2206,7 +1373,7 @@ export default function TabEstoque({
                       onClick={() => handleSelectStandard(p)}
                     >
                       <span className="truncate">{p.product_name}</span>
-                      <span className="text-xs text-ink-2/60 ml-2 shrink-0">
+                      <span className="text-sm text-ink-3 ml-2 shrink-0">
                         {p.sale_price ? formatBRL(p.sale_price) : ""}
                       </span>
                     </button>
@@ -2215,93 +1382,13 @@ export default function TabEstoque({
               )}
             </div>
 
-            {/* Category */}
-            <div className="space-y-2">
-              <Label className="text-ink">Categoria</Label>
-              {/* 16/11/2026: sai do nome e da origem, a mesma regra do cardápio; escolher à mão não valia em lugar nenhum */}
-              {/* 19/11/2026: era caixa cinza com cara de campo e recebia toque (28 cliques sem resposta em 7 dias): agora é texto */}
-              <p className="text-sm font-semibold text-ink">
-                {formData.product_name.trim() ? getCategoryFromName(formData.product_name, propriaNoForm) : "Escreva o nome do produto"}
-              </p>
-              <p className="text-xs text-ink-3">Automática pelo nome. Massa que não é da fábrica, como prato pronto, fica em Outros.</p>
-            </div>
-
-            {/* Quantity and Unit — Quantidade some quando editando pelo menu do modo
-                Contar estoque: quem muda a quantidade ali é só o +/- da contagem. */}
-            <div className={`grid gap-3 ${countMode && editingItem ? "grid-cols-1" : "grid-cols-2"}`}>
-              {!(countMode && editingItem) && (
-                <div className="space-y-2">
-                  <Label className="text-ink">Quantidade</Label>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="1"
-                    value={formData.quantity}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        quantity: e.target.value,
-                      }))
-                    }
-                    placeholder="0"
-                    className="bg-surface-line border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand/20"
-                  />
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label className="text-ink">Unidade</Label>
-                <Select
-                  value={formData.unit}
-                  onValueChange={(val) =>
-                    setFormData((prev) => ({ ...prev, unit: val }))
-                  }
-                >
-                  <SelectTrigger className="bg-surface-line border-none rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {UNIT_OPTIONS.map((u) => (
-                      <SelectItem key={u.value} value={u.value}>
-                        {u.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Min stock */}
-            <div className="space-y-2">
-              <Label className="text-ink">{uiV2 ? "Estoque mínimo" : "Estoque Minimo"}</Label>
-              <Input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="1"
-                value={formData.min_stock}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    min_stock: e.target.value,
-                  }))
-                }
-                placeholder="0"
-                className="bg-surface-line border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand/20"
-              />
-              <p className="text-xs text-ink-2">
-                Você será alertado quando a quantidade ficar abaixo deste valor.
-              </p>
-            </div>
-
             {/* Prices */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label className="text-ink">
-                  {uiV2 ? "Custo (R$)" : "Preco de Custo (R$)"}
+                  {"Custo (R$)"}
                   {!isAdmin && editingItem && !canEditCostPrice(editingItem) && (
-                    <span className="text-xs text-ink-2 ml-1">{uiV2 ? "(tabela da Maxi)" : "(somente admin)"}</span>
+                    <span className="text-sm text-ink-2 ml-1">{"(tabela da Maxi)"}</span>
                   )}
                 </Label>
                 <Input
@@ -2318,12 +1405,12 @@ export default function TabEstoque({
                   }
                   placeholder="0,00"
                   disabled={!isAdmin && editingItem && !canEditCostPrice(editingItem)}
-                  className="bg-surface-line border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand/20 disabled:opacity-50"
+                  className="rounded-xl disabled:opacity-70"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label className="text-ink">{uiV2 ? "Preço de venda (R$)" : "Preco de Venda (R$)"}</Label>
+                <Label className="text-ink">{"Preço de venda (R$)"}</Label>
                 <Input
                   type="number"
                   inputMode="decimal"
@@ -2337,10 +1424,10 @@ export default function TabEstoque({
                     }))
                   }
                   placeholder={formData.cost_price ? formatBRL(parseFloat(formData.cost_price) * 2) : "0,00"}
-                  className="bg-surface-line border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-brand/20"
+                  className="rounded-xl"
                 />
                 {formData.cost_price && parseFloat(formData.cost_price) > 0 && (
-                  <p className="text-xs text-ink-2">
+                  <p className="text-sm text-ink-2">
                     {/* 23/11/2026: o "Sugerido" recebia clique (Clarity: 11 em 7 dias); agora preenche o preço */}
                     <button
                       type="button"
@@ -2349,14 +1436,14 @@ export default function TabEstoque({
                     >
                       Usar o sugerido: {formatBRL(parseFloat(formData.cost_price) * 2)}
                     </button>{" "}
-                    (100% markup)
+                    (o dobro do custo)
                     {formData.sale_price && parseFloat(formData.sale_price) > 0 && (
                       <span className={`ml-2 font-bold ${
                         ((parseFloat(formData.sale_price) - parseFloat(formData.cost_price)) / parseFloat(formData.cost_price) * 100) >= 80
-                          ? "text-green-600"
+                          ? "text-ok-ink"
                           : ((parseFloat(formData.sale_price) - parseFloat(formData.cost_price)) / parseFloat(formData.cost_price) * 100) >= 50
                             ? "text-brand-gold-ink"
-                            : "text-red-600"
+                            : "text-err"
                       }`}>
                         Markup: {(((parseFloat(formData.sale_price) - parseFloat(formData.cost_price)) / parseFloat(formData.cost_price)) * 100).toFixed(0)}%
                       </span>
@@ -2365,6 +1452,68 @@ export default function TabEstoque({
                 )}
               </div>
             </div>
+
+            {/* Quantidade e mínimo juntos. Quantidade some quando editando pelo menu do modo
+                Contar estoque: quem muda a quantidade ali é só o +/- da contagem. */}
+            <div className={`grid gap-3 ${countMode && editingItem ? "grid-cols-1" : "grid-cols-2"}`}>
+              {!(countMode && editingItem) && (
+                <div className="space-y-2">
+                  <Label htmlFor="produto-qtd" className="text-ink">{editingItem ? "No estoque" : "Quantos você tem"}</Label>
+                  <Input
+                    id="produto-qtd"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="1"
+                    value={formData.quantity}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, quantity: e.target.value }))}
+                    placeholder="0"
+                    className="rounded-xl"
+                  />
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="produto-min" className="text-ink">Avisar abaixo de</Label>
+                <Input
+                  id="produto-min"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="1"
+                  value={formData.min_stock}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, min_stock: e.target.value }))}
+                  placeholder="0"
+                  className="rounded-xl"
+                />
+              </div>
+            </div>
+
+            {/* Unidade de medida: 0,6% dos produtos próprios usam outra que não "Unidade" (dez/2026), então fica recolhida. */}
+            {verMedida || formData.unit !== "un" ? (
+              <div className="space-y-2">
+                <Label className="text-ink">Vendido por</Label>
+                <Select value={formData.unit} onValueChange={(val) => setFormData((prev) => ({ ...prev, unit: val }))}>
+                  <SelectTrigger className="rounded-xl" aria-label="Vendido por">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {UNIT_OPTIONS.map((u) => (
+                      <SelectItem key={u.value} value={u.value}>
+                        {u.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setVerMedida(true)}
+                className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-brand-dark md:min-h-10 md:hover:underline"
+              >
+                Vende por quilo ou pacote?
+              </button>
+            )}
 
             {/* Buttons */}
             <div className="flex justify-end gap-2 pt-2">
@@ -2412,7 +1561,7 @@ export default function TabEstoque({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-plus-jakarta text-ink">
               <MaterialIcon icon="delete" size={20} className="text-brand" />
-              Confirmar Exclusao
+              Excluir produto
             </DialogTitle>
           </DialogHeader>
           <p className="text-sm text-ink-2">

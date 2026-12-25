@@ -1,5 +1,4 @@
-// S18.1 (28/09/2026): Início nova da franqueada, SÓ com a chave ui_v2 (FranchiseeDashboard
-// decide). Com a chave desligada este arquivo nem renderiza e a Início de sempre fica igual.
+// S18.1 (28/09/2026): Início nova da franqueada (os dados vêm do FranchiseeDashboard).
 // Ordem (decisão do Nelson na Mesa: topo = "você contra você"):
 //   1 o mês · (espaço da meta do bimestre, S22) · 2 ranking · 3 meta do dia + dias seguidos ·
 //   4 evolução 6 meses · 5 Agora · 6 Quem chamar hoje (+ convite) · 7 atalhos.
@@ -23,6 +22,7 @@ import {
   MESES_EVOLUCAO, aReceberDesde, avaliarAgora, marketingDoMesAlvo, mesAlvoMarketing, diasSeguidosBatendoMeta, faturamentoDoDia,
   metaDoDia, montarEvolucao, montarUltimosDias, montarInicioMes, vendasDaInicio,
 } from "@/lib/inicioMes";
+import { avisoDiaForte, melhorMesDe } from "@/lib/vitorias";
 import InicioMesCard from "./InicioMesCard";
 import EspacoMetaBimestre from "./EspacoMetaBimestre";
 import { InicioRanking, InicioMetaDia } from "./InicioRankingMeta";
@@ -38,7 +38,13 @@ import InicioNovidadeCardapio from "./InicioNovidadeCardapio";
 // Mesma largura e margens de Vendas: trocar de tela não faz o conteúdo pular.
 export const PAGINA_INICIO = "mx-auto max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:pt-6 lg:px-8";
 const COLUNAS = "grid gap-4 lg:grid-cols-2 lg:items-start";
-const COLUNA = "flex min-w-0 flex-col gap-4";
+// No celular as duas colunas viram uma só, na ordem de quem quer saber "como estou e o que faço agora":
+// mês, hoje, avisos, quem chamar; ranking, evolução e atalhos depois (dez/2026: o "Agora" era o 5º bloco).
+const COLUNA = "flex min-w-0 flex-col gap-4 max-lg:contents";
+const ORDEM = { mes: "max-lg:order-1", hoje: "max-lg:order-2", agora: "max-lg:order-3", encomendas: "max-lg:order-4", chamar: "max-lg:order-5", ranking: "max-lg:order-6", evolucao: "max-lg:order-7", atalhos: "max-lg:order-8", obrigacoes: "max-lg:order-9" };
+function Bloco({ id, children }) {
+  return <div className={`min-w-0 empty:hidden ${ORDEM[id]}`}>{children}</div>;
+}
 
 // Sem o histórico (carregando ou falhou) a evolução mostra só o que a janela principal cobre:
 // o mês atual e os 3 anteriores inteiros.
@@ -76,7 +82,7 @@ export function InicioV2Esqueleto() {
 }
 
 export default function InicioV2({
-  modoReduzido, evoId, franchise, config, onConfigMudou, allSales, historico, estadoCarga, falhas = [], janelas, summaries,
+  modoReduzido, ocultarVerba = false, evoId, franchise, config, onConfigMudou, allSales, historico, estadoCarga, falhas = [], janelas, summaries,
   ranking, rankingDiaOk, rankingDiaFalhou = false, rankingMes, onTentarDeNovo,
   purchaseOrders, subscription, checkPaymentNow, isChecking, marketingPayment,
   botActive, botConfigured, botSilentDays, hasRecentSales, funnel, funnelRange,
@@ -95,9 +101,12 @@ export default function InicioV2({
     // a janela principal (recarregada a cada 5 min) ganha da cópia do histórico
     const todas = comHistorico ? vendasDaInicio({ principal: allSales, historico: historico.sales }) : allSales;
     const doDia = faturamentoDoDia(allSales, hojeStr);
+    const evolucao = montarEvolucao({ sales: todas, hoje, meses: comHistorico ? MESES_EVOLUCAO : MESES_SEM_HISTORICO });
     return {
+      melhorDe: comHistorico ? melhorMesDe(evolucao) : null,
+      diaForte: avisoDiaForte(allSales, hojeStr),
       mes: montarInicioMes({ sales: allSales, hoje }),
-      evolucao: montarEvolucao({ sales: todas, hoje, meses: comHistorico ? MESES_EVOLUCAO : MESES_SEM_HISTORICO }),
+      evolucao,
       // sem o histórico não dá para bater com a caixa da tela Vendas: a receber DESCONHECIDO
       // e sem as vendas da janela principal também não (contaria só as antigas)
       aReceber: !vendasOk
@@ -129,7 +138,7 @@ export default function InicioV2({
   const falhouMarketing = falhas.includes("marketing");
   if (modoReduzido) {
     // Unidade que ainda não vendeu: igual à Início de sempre, só as obrigações.
-    return <FinancialObligationsCard marketingPayment={marketingPayment} ocultarMarketing={falhouMarketing} mesAlvo={mesAlvoMarketing()} />;
+    return <FinancialObligationsCard marketingPayment={marketingPayment} ocultarMarketing={falhouMarketing || ocultarVerba} mesAlvo={mesAlvoMarketing()} />;
   }
 
   const resumosOk = !falhas.includes("resumos");
@@ -156,12 +165,29 @@ export default function InicioV2({
       <InicioNovidadeCardapio evoId={evoId} />
       <div className={COLUNAS}>
         <div className={COLUNA}>
+        <Bloco id="mes">
         {vendasOk ? (
-          <InicioMesCard mes={dados.mes} funnel={funnel} onAbrirConversao={() => setConversaoAberta(true)} />
+          <InicioMesCard mes={dados.mes} melhorDe={dados.melhorDe} funnel={funnel} onAbrirConversao={() => setConversaoAberta(true)} />
         ) : (
           <InicioErro rotulo="O mês até hoje" texto="Não consegui carregar as vendas do mês." onTentarDeNovo={onTentarDeNovo} />
         )}
+        </Bloco>
         <EspacoMetaBimestre />
+        <Bloco id="hoje">
+        {vendasOk ? (
+          <InicioMetaDia
+            hoje={dados.doDia}
+            metaHoje={dados.metaHoje}
+            sequencia={dados.sequencia}
+            diaForte={dados.diaForte}
+            resumosOk={resumosOk}
+            onTentarDeNovo={onTentarDeNovo}
+          />
+        ) : (
+          <InicioErro rotulo="Meta do dia" texto="Não consegui carregar as vendas de hoje." onTentarDeNovo={onTentarDeNovo} />
+        )}
+        </Bloco>
+        <Bloco id="ranking">
         <InicioRanking
           ranking={ranking}
           rankingDiaOk={rankingDiaOk && !rankingDiaFalhou}
@@ -170,17 +196,8 @@ export default function InicioV2({
           nomeMes={dados.mes.nomeMes}
           onTentarDeNovo={onTentarDeNovo}
         />
-        {vendasOk ? (
-          <InicioMetaDia
-            hoje={dados.doDia}
-            metaHoje={dados.metaHoje}
-            sequencia={dados.sequencia}
-            resumosOk={resumosOk}
-            onTentarDeNovo={onTentarDeNovo}
-          />
-        ) : (
-          <InicioErro rotulo="Meta do dia" texto="Não consegui carregar as vendas de hoje." onTentarDeNovo={onTentarDeNovo} />
-        )}
+        </Bloco>
+        <Bloco id="evolucao">
         {vendasOk && (
           <InicioEvolucao
             meses={dados.evolucao}
@@ -191,8 +208,10 @@ export default function InicioV2({
             onTentarDeNovo={onTentarDeNovo}
           />
         )}
+        </Bloco>
         </div>
         <div className={COLUNA}>
+        <Bloco id="agora">
         <InicioAgora
           subscription={subscription}
           purchaseOrders={purchaseOrders}
@@ -206,15 +225,18 @@ export default function InicioV2({
           onOpenPaymentSheet={() => setPagamentoAberto(true)}
           onTentarDeNovo={onTentarDeNovo}
         />
-        <EncomendasDaSemana evoId={evoId} />
-        <InicioQuemChamar evoId={evoId} franchise={franchise} />
-        <InicioAtalhos />
+        </Bloco>
+        <Bloco id="encomendas"><EncomendasDaSemana evoId={evoId} /></Bloco>
+        <Bloco id="chamar"><InicioQuemChamar evoId={evoId} franchise={franchise} /></Bloco>
+        <Bloco id="atalhos"><InicioAtalhos /></Bloco>
+        <Bloco id="obrigacoes">
         <FinancialObligationsCard
           marketingPayment={marketingPayment}
           ocultarMensalidade={mensalidadeNoAgora}
           ocultarMarketing={falhouMarketing || marketingNoAgora}
           mesAlvo={mesAlvoMarketing()}
         />
+        </Bloco>
         </div>
       </div>
 

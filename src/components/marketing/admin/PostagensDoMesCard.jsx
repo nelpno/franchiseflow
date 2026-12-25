@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { nomeMes } from "@/lib/adminFormat";
+import { LINK_ACAO } from "@/components/shared/adminUi";
 
 // "Postagens do mês" — reorganiza o que já existia (upload de materiais compartilhados,
 // categoria posts/stories) num único cartão de primeiro plano: publicou ou não o mês
@@ -58,14 +59,14 @@ export default function PostagensDoMesCard({
   }, [files, mesConferir]);
 
   if (loading) {
-    return <Skeleton aria-label="Carregando postagens do mês" className="h-24 rounded-2xl" />;
+    return <Skeleton aria-label="Carregando postagens do mês" className="h-14 rounded-2xl motion-reduce:animate-none" />;
   }
 
   if (error) {
     return (
       <section
         aria-label="Postagens do mês"
-        className="flex flex-col gap-3 rounded-2xl border border-surface-line bg-white p-5 sm:flex-row sm:items-center"
+        className="flex flex-col gap-3 rounded-2xl border border-surface-line bg-white p-5 csm:flex-row csm:items-center"
       >
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ink-3/10 text-ink-3">
           <MaterialIcon icon="cloud_off" size={24} />
@@ -86,23 +87,13 @@ export default function PostagensDoMesCard({
     return (
       <section
         aria-label="Postagens do mês"
-        className="flex flex-col gap-3 rounded-2xl border border-surface-line bg-white p-5 sm:flex-row sm:items-center"
+        className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-surface-line bg-white py-1.5 pl-4 pr-2 csm:pl-5"
       >
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ok/10 text-ok-ink">
-          <MaterialIcon icon="check_circle" size={24} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold text-ink">
-            Postagens de {nomeMes(mesConferir)} já estão publicadas
-          </p>
-          <p className="mt-0.5 text-sm text-ink-3">
-            O link do Drive com as artes de {nomeMes(mesConferir)} já está no ar; as unidades já estão vendo.
-          </p>
-        </div>
-        <Button variant="outline" className="min-h-10 shrink-0" onClick={() => onPublicar?.(mesConferir)}>
-          <MaterialIcon icon="add" size={16} className="mr-1.5" />
+        <MaterialIcon icon="check_circle" size={22} className="shrink-0 text-ok-ink" aria-hidden="true" />
+        <p className="min-w-0 flex-1 font-semibold text-ink">Postagens de {nomeMes(mesConferir)} publicadas</p>
+        <button type="button" onClick={() => onPublicar?.(mesConferir)} className={`${LINK_ACAO} min-h-11 px-2`}>
           Publicar mais
-        </Button>
+        </button>
       </section>
     );
   }
@@ -114,21 +105,18 @@ export default function PostagensDoMesCard({
   return (
     <section
       aria-label="Postagens do mês"
-      className="flex flex-col gap-4 rounded-2xl border border-warn/40 bg-warn-soft p-5 sm:flex-row sm:items-center"
+      className="flex flex-col gap-3 rounded-2xl border border-warn/40 bg-warn-soft p-4 csm:flex-row csm:items-center csm:p-5"
     >
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-warn-ink">
-        <MaterialIcon icon="image" size={24} />
-      </div>
       <div className="min-w-0 flex-1">
         <p className="text-base font-semibold text-ink">
-          Postagens de {nomeMes(mesConferir)}: o link do Drive com as artes do mês ainda não foi publicado
+          Falta publicar as postagens de {nomeMes(mesConferir)}
         </p>
         <p className="mt-0.5 text-sm text-ink-2">
           {info.ultimoMes
             ? `As unidades estão vendo o link de ${nomeMes(info.ultimoMes)}${
                 publicadoEmTexto ? ` (publicado em ${publicadoEmTexto})` : ""
-              }. Publique até o dia 1º para elas postarem desde o começo do mês.`
-            : "Nenhum link de Drive compartilhado foi publicado ainda."}
+              }. Publique até o dia 1º.`
+            : "Nenhum link do Drive foi publicado ainda."}
         </p>
       </div>
       <Button

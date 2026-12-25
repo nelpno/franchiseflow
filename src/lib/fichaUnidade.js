@@ -306,10 +306,8 @@ export function montarMensagemUnidade(unit) {
 
 // ---------- material para mandar junto ----------
 
-// Não existe página "/Ajuda" (o menu rotula Tutoriais como "Ajuda", mas a URL é
-// /Tutoriais) nem os ids verba-marketing/mensalidade/conectar-robo em
-// TUTORIAL_VIDEOS (src/pages/Tutoriais.jsx) — link para eles cai em 404. Até esses
-// guias existirem, guiaPara() não oferece nenhum (nunca aponta pra tela errada).
+// Vazio de propósito: nenhuma mensagem leva link de guia. Os guias abrem em /Tutoriais?abrir=<slug>
+// (src/lib/guiasAjuda.js); para oferecer um por motivo, o link entra aqui.
 const GUIAS = {};
 
 export function guiaPara(motivo) {

@@ -37,8 +37,8 @@ function Linha({ p, children }) {
       {children}
       <span className="min-w-0 flex-1 leading-snug text-ink">{nomeProduto(p.produto)}</span>
       {p.visivel === false
-        ? <span className="shrink-0 text-xs font-semibold text-warn-ink">Escondido</span>
-        : p.zerado && <span className="shrink-0 text-xs font-semibold text-warn-ink">Em falta</span>}
+        ? <span className="shrink-0 text-sm font-semibold text-warn-ink">Escondido</span>
+        : p.zerado && <span className="shrink-0 text-sm font-semibold text-warn-ink">Em falta</span>}
       <span className="shrink-0 tabular-nums text-ink-2">{formatBRL(p.preco)}</span>
     </>
   );
@@ -199,7 +199,7 @@ export function ItemEscolha({ aberto, onFechar, produtos, inicial, bloqueados, o
               <label className={`${LINHA} cursor-pointer`}>
                 <Caixinha checked onChange={() => alterna(n)} />
                 <span className="min-w-0 flex-1 text-ink-3 line-through">{n}</span>
-                <span className="shrink-0 text-xs font-semibold text-warn-ink">Saiu do Estoque</span>
+                <span className="shrink-0 text-sm font-semibold text-warn-ink">Saiu do Estoque</span>
               </label>
             </li>
           ))}

@@ -1,8 +1,7 @@
 // Contrato do recebimento da venda (S6.2, 28/09/2026).
 //
-// - Venda NOVA com a chave ui_v2 ligada nasce RECEBIDA, a não ser que a franqueada marque
-//   "Ainda vou receber". Com a chave desligada, nada muda: nasce "a receber" e ela toca
-//   "Recebido" na lista (como sempre foi).
+// - Venda NOVA nasce RECEBIDA, a não ser que a franqueada marque
+//   "Ainda vou receber".
 // - Gravação: o formulário manda payment_confirmed no p_sale_data e a RPC save_sale_with_items
 //   grava no INSERT (mesma transação; a nova tentativa pelo client_id não mexe no recebimento).
 // - Editar uma venda NUNCA mexe no recebimento (é o botão da lista que muda).
@@ -12,11 +11,11 @@
 //   (o workflow pula se capi_sent=true).
 
 /**
- * @param {{ uiV2: boolean, isEditing: boolean, aindaVouReceber: boolean }} p
+ * @param {{ isEditing: boolean, aindaVouReceber: boolean }} p
  * @returns {boolean} true = mandar payment_confirmed:true para a RPC
  */
-export function nasceRecebida({ uiV2, isEditing, aindaVouReceber }) {
-  if (!uiV2 || isEditing) return false;
+export function nasceRecebida({ isEditing, aindaVouReceber }) {
+  if (isEditing) return false;
   return !aindaVouReceber;
 }
 

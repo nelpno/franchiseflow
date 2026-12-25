@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, startOfMonth, subMonths, getDaysInMonth } from "date-fns";
 import { useAuth } from "@/lib/AuthContext";
-import { getNetworkFunnelBenchmark, getCsTasks } from "@/entities/all";
+import { getNetworkFunnelBenchmark } from "@/entities/all";
 import { useAdminNetworkOverview } from "@/hooks/useAdminNetworkOverview";
 import { resumoRede, FILTROS, mesesVerba } from "@/lib/networkOverview";
 import { useAdminPendingCounts } from "@/hooks/useAdminPendingCounts";
@@ -16,18 +16,14 @@ import { primeiroNome } from "@/lib/adminFormat";
 import ResumoRedeCards from "./hoje/ResumoRedeCards";
 import QuemPrecisaDeVoce from "./hoje/QuemPrecisaDeVoce";
 import PendenciasGrid from "./hoje/PendenciasGrid";
-import MuralResumoCard from "./hoje/MuralResumoCard";
 import DecisoesDoNelson from "@/components/customer-success/DecisoesDoNelson";
-import CanaisResumoCard from "@/components/canais/CanaisResumoCard";
 import ErrorState from "@/components/shared/ErrorState";
-import { H1, PAGINA } from "@/components/shared/adminUi";
+import { H1, PAGINA_DENSA } from "@/components/shared/adminUi";
 
-// Nova home do admin/gerente/CS (substitui AdminDashboard — Fase 1 do redesenho,
-// plano ~/.claude/plans/admin-redesign-2026-09-26.md). A overview (get_admin_network_overview)
-// é COMPARTILHADA com Unidades via react-query (useAdminNetworkOverview, queryKey
-// ['admin-overview']) — trocar de tela não rebaixa os ~50 KB de novo. Pendências/mural/funil
-// são secundárias e não travam a tela — cada uma tem seu próprio loading/erro, e o funil fica
-// FORA do polling de 5 min da principal (staleTime próprio; a base do mês anterior é fixa).
+// Início do admin/gerente/CS: decidir em uma tela. Cada bloco aparece assim que o dado dele chega; o do topo (Para
+// resolver) é o mais rápido e nunca espera os outros. A overview (get_admin_network_overview) é compartilhada com
+// Unidades via react-query. O funil fica fora do polling de 5 min (a base do mês anterior é fixa).
+// Canais de venda e Mural têm tela própria no menu: o resumo deles não mora aqui (a consulta dos canais leva ~3 s).
 export default function AdminHoje() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "manager";
@@ -38,7 +34,7 @@ export default function AdminHoje() {
     error: loadError,
     refetch,
   } = useAdminNetworkOverview({ refetchInterval: 300000 });
-  const { pending } = useAdminPendingCounts();
+  const { pending, isLoading: pendingLoading, error: pendingError, refetch: refetchPending } = useAdminPendingCounts();
   // Faturamento por dia (faixa no cartão + detalhe): 1 carga, fora do polling de 5 min.
   const fatDia = useFaturamentoDia(null);
 
@@ -69,22 +65,6 @@ export default function AdminHoje() {
     pct: funilAtualQuery.data?.network_conversion_pct != null ? Number(funilAtualQuery.data.network_conversion_pct) : null,
     prevPct:
       funilAnteriorQuery.data?.network_conversion_pct != null ? Number(funilAnteriorQuery.data.network_conversion_pct) : null,
-    // network_reached (item 40, supabase/2026-09-26-admin-13-funil-total-pessoas.sql):
-    // coluna nova, ainda NÃO aplicada — vem undefined até lá, e o card some com o "· N
-    // pessoas" sozinho (front tolerante, decisão 4 do orquestrador).
-    pessoas: funilAtualQuery.data?.network_reached != null ? Number(funilAtualQuery.data.network_reached) : null,
-  };
-
-  // Mural: secundária, não trava a tela principal.
-  const muralQuery = useQuery({
-    queryKey: ["cs-tasks-resumo-hoje"],
-    queryFn: ({ signal }) => getCsTasks({ columns: "franchise_id,column_status,moved_to_column_at", signal }),
-    staleTime: 60 * 1000,
-  });
-  const mural = {
-    isLoading: muralQuery.isLoading,
-    error: muralQuery.error ? safeErrorMessage(muralQuery.error, "Erro") : null,
-    tasks: muralQuery.data || [],
   };
 
   const resumo = useMemo(() => resumoRede(overview), [overview]);
@@ -92,38 +72,12 @@ export default function AdminHoje() {
 
   const nome = primeiroNome(user?.full_name);
 
-  if (isLoading) {
-    return (
-      <div className={PAGINA}>
-        <Skeleton className="h-16 w-2/3 rounded-xl" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Skeleton className="h-32 rounded-2xl" />
-          <Skeleton className="h-32 rounded-2xl" />
-          <Skeleton className="h-32 rounded-2xl" />
-        </div>
-        <Skeleton className="h-24 rounded-2xl" />
-        <Skeleton className="h-24 rounded-2xl" />
-        <Skeleton className="h-24 rounded-2xl" />
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className={PAGINA}>
-        <ErrorState texto={safeErrorMessage(loadError, "Erro ao carregar o painel")} onTentarNovamente={() => refetch()} cartao />
-      </div>
-    );
-  }
-
   return (
-    <div className={PAGINA}>
+    <div className={PAGINA_DENSA}>
       <header className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm text-ink-3">{dataExtenso()}</p>
-          <h1 className={`${H1} mt-1`}>
-            {saudacao()}, {nome}. Veja quem precisa de você hoje.
-          </h1>
+          <h1 className={H1}>{saudacao()}, {nome}</h1>
+          <p className="mt-0.5 text-sm text-ink-3">{dataExtenso()}</p>
         </div>
         {/* A barra do topo some nesta tela no computador; o "?" da Nonna e o sino vêm para cá. No celular já estão na barra.
             Sem guia da tela: o guia da Início é da franqueada, não do Hoje da equipe. */}
@@ -133,19 +87,44 @@ export default function AdminHoje() {
         </div>
       </header>
 
-      <ResumoRedeCards resumo={resumo} funil={funil} mes={mesesVerba(overview)?.mes} fatDia={fatDia} />
-
-      <QuemPrecisaDeVoce overview={overview} />
-
-      {/* Só admin e só quando há: o que o CS mandou para o dono decidir. */}
-      <DecisoesDoNelson />
-
-      {/* Canais de venda (10/11/2026): robô × cardápio × à mão, 7 dias; carga própria, não trava o Hoje. */}
-      <CanaisResumoCard />
-
-      {isAdmin && <PendenciasGrid pending={pending} semVerbaCount={semVerbaCount} overview={overview} />}
-
-      <MuralResumoCard mural={mural} />
+      {/* Celular: resolver, números, unidades. Computador: números em cima e as duas listas lado a lado. */}
+      <div className={`grid grid-cols-1 items-start gap-5 ${isAdmin ? "cmd:grid-cols-2 cmd:grid-rows-[auto_auto_1fr]" : ""}`}>
+        {isAdmin && (
+          <div className="min-w-0 cmd:order-2">
+            <PendenciasGrid
+              pending={pending}
+              isLoading={pendingLoading}
+              error={pendingError}
+              onTentarDeNovo={refetchPending}
+              semVerba={isLoading ? null : semVerbaCount}
+              overview={overview}
+            />
+          </div>
+        )}
+        <div className="min-w-0 cmd:order-1 cmd:col-span-full">
+          {loadError ? (
+            <ErrorState texto={safeErrorMessage(loadError, "Erro ao carregar o painel")} onTentarNovamente={() => refetch()} cartao />
+          ) : (
+            <ResumoRedeCards carregando={isLoading} resumo={resumo} funil={funil} mes={mesesVerba(overview)?.mes} fatDia={fatDia} />
+          )}
+        </div>
+        {!loadError && (
+          <div className="min-w-0 cmd:order-3 cmd:row-span-2">
+            {isLoading ? (
+              <div className="flex flex-col gap-3">
+                <Skeleton className="h-7 w-32 rounded-md motion-reduce:animate-none" />
+                <Skeleton className="h-80 rounded-2xl motion-reduce:animate-none" />
+              </div>
+            ) : (
+              <QuemPrecisaDeVoce overview={overview} />
+            )}
+          </div>
+        )}
+        {/* Só admin e só quando há: o que o CS mandou para o dono decidir. */}
+        <div className="min-w-0 empty:hidden cmd:order-4">
+          <DecisoesDoNelson />
+        </div>
+      </div>
     </div>
   );
 }

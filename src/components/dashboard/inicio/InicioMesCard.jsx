@@ -1,4 +1,4 @@
-// S18.1 — 1º bloco da Início nova: "o mês, você contra você" (chave ui_v2).
+// S18.1 — 1º bloco da Início nova: "o mês, você contra você".
 // Números prontos de montarInicioMes/textosInicioMes (src/lib/inicioMes.js).
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -19,7 +19,7 @@ const SELO = {
   neutro: "bg-surface-2 text-ink-2",
 };
 
-// Mesma conta do cartão Conversão (ConversionCard): só com base no robô (20+ pessoas).
+// Conversão só com base no robô (20+ pessoas).
 function linhaConversao(funnel) {
   if (!funnel?.has_bot_data) return null;
   const reached = Number(funnel.reached) || 0;
@@ -28,9 +28,9 @@ function linhaConversao(funnel) {
   return `${Math.round((converted / reached) * 100)}% de quem falou com o robô comprou (${converted}\u00a0de\u00a0${reached})`;
 }
 
-export default function InicioMesCard({ mes, funnel, onAbrirConversao }) {
+export default function InicioMesCard({ mes, funnel, melhorDe, onAbrirConversao }) {
   const navigate = useNavigate();
-  const t = textosInicioMes(mes, formatBRLInteger);
+  const t = textosInicioMes(mes, formatBRLInteger, { melhorDe });
   if (!t) return null;
   const conversao = linhaConversao(funnel);
   const semVenda = mes.vendas === 0;
@@ -57,7 +57,7 @@ export default function InicioMesCard({ mes, funnel, onAbrirConversao }) {
       </p>
       {semVenda ? (
         <p className="mt-1 text-sm text-ink-2">
-          Ainda sem venda neste mês. Assim que a primeira entrar, ela aparece aqui.
+          Ainda sem venda neste mês. A do robô entra sozinha; a de balcão, em Nova venda.
         </p>
       ) : (
         <p className="mt-1 text-sm text-ink-2">
@@ -82,7 +82,14 @@ export default function InicioMesCard({ mes, funnel, onAbrirConversao }) {
             className={`mt-0.5 shrink-0 ${(TOM_PASSO[t.proximoPasso.tom] || TOM_PASSO.acao).cor}`}
             aria-hidden="true"
           />
-          <span className="min-w-0">{t.proximoPasso.texto}</span>
+          <span className="min-w-0">
+            {t.proximoPasso.texto}
+            {t.proximoPasso.link && (
+              <Link to={t.proximoPasso.link.para} className="-my-2 ml-1 inline-flex min-h-10 items-center font-bold text-brand-dark underline underline-offset-2">
+                {t.proximoPasso.link.rotulo}
+              </Link>
+            )}
+          </span>
         </p>
       )}
 

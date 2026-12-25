@@ -7,7 +7,7 @@ import { OPCOES_ORDEM, ORDEM_OPCOES_LISTA } from "@/lib/networkOverview";
 
 export default function OrdenarSeletor({ ordem, direcao, onEscolher, onInverter }) {
   return (
-    <div className="flex items-center gap-2 md:hidden">
+    <div className="flex items-center gap-2 clg:hidden">
       <div className="flex h-11 flex-1 min-w-0 items-center gap-2 rounded-xl border border-surface-line bg-white px-3">
         <label htmlFor="ordenar-unidades" className="shrink-0 text-xs font-bold uppercase tracking-wide text-ink-3">
           Ordenar

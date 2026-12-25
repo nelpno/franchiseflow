@@ -27,3 +27,15 @@ export function resolveMinhaLojaRedirect({ tab, action, phone } = {}) {
   const queryString = params.toString();
   return `/Vendas${queryString ? `?${queryString}` : ""}`;
 }
+
+/**
+ * "Cadastro e convites" (/Franchises) saiu em 24/12/2026: a lista é a de Unidades e o cadastro é uma aba da ficha.
+ * Links antigos (avisos do sino, favoritos) continuam valendo: ?id=<evo>&openSheet=1, ?novo=1, ?filtro=convite|passos|sem_email.
+ */
+export function resolveFranchisesRedirect({ id, novo, filtro } = {}) {
+  if (id) return `/Unidade?id=${encodeURIComponent(id)}&aba=cadastro`;
+  if (novo === "1") return "/Unidades?nova=1";
+  if (filtro === "convite" || filtro === "sem_email") return "/Unidades?filtro=convite";
+  if (filtro === "passos") return "/Unidades?filtro=novas";
+  return "/Unidades";
+}

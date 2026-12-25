@@ -34,10 +34,6 @@ export function trechoMesAnteriorLabel(mes) {
   return anterior ? `contra 1 a ${diaDeHojeSP()} de ${anterior}` : "contra o mesmo trecho do mês passado";
 }
 
-export function nomeMesAnterior(mes) {
-  return nomeMes(somarMeses(mes, -1)) || "o mês passado";
-}
-
 // Diferença entre duas taxas, em pontos percentuais: "+1,5 pontos" / "−0,8 pontos".
 export function formatPontos(delta) {
   const r = Math.round(Math.abs(delta) * 10) / 10;

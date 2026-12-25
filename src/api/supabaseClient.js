@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { criarLeituraUnica } from './leituraUnica';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -48,4 +49,6 @@ export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '', {
   auth: {
     lock: acquireLock,
   },
+  // Leitura idêntica pedida por dois lugares ao mesmo tempo = uma viagem ao banco (não é cache).
+  global: { fetch: criarLeituraUnica((...args) => fetch(...args)) },
 });

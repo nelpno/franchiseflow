@@ -33,7 +33,7 @@ export default function ConexaoWhatsApp({ status, conferindo, gerando, conferido
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-snug text-ink">{faltaLer ? "Falta ler o QR Code" : "WhatsApp desconectado"}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
+          <p className="mt-0.5 text-sm leading-relaxed text-ink-2">
             {conferindo ? "Conferindo agora…" : "O robô não responde ninguém até você ler o QR Code."}{" "}
             {!conferindo && (
               <button type="button" onClick={onConferir} className="-my-2 inline-flex min-h-10 items-center font-semibold text-brand-dark underline underline-offset-2">

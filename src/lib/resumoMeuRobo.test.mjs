@@ -7,8 +7,8 @@ import {
 } from "./resumoMeuRobo.js";
 
 // ── telefone: com e sem 55, celular e fixo; número pela metade não vira máscara errada ──
-assert.equal(telefoneNaTela("5513974088382"), "(13) 97408-8382");
-assert.equal(telefoneNaTela("13974088382"), "(13) 97408-8382");
+assert.equal(telefoneNaTela("5513987654322"), "(13) 98765-4322");
+assert.equal(telefoneNaTela("13987654322"), "(13) 98765-4322");
 assert.equal(telefoneNaTela("1633334444"), "(16) 3333-4444");
 assert.equal(telefoneNaTela("5531987654321"), "(31) 98765-4321");
 assert.equal(telefoneNaTela("5512345678"), "(55) 1234-5678", "DDD 55 com 10 números não perde o DDD");
@@ -21,7 +21,7 @@ assert.equal(resumoEndereco({}), "Falta o endereço da unidade.");
 assert.equal(resumoNome({ franchise_name: "Jardim", social_media_links: { instagram: "https://www.instagram.com/maximassas.jardim/" } }), "Jardim · @maximassas.jardim");
 assert.equal(resumoNome({ franchise_name: "Jardim" }), "Jardim");
 assert.equal(resumoNome({}), "Falta o nome da unidade.");
-assert.equal(resumoAvisos({ personal_phone_for_summary: "5513974088382", personal_phone_extra: "11987654321" }), "(13) 97408-8382 e (11) 98765-4321");
+assert.equal(resumoAvisos({ personal_phone_for_summary: "5513987654322", personal_phone_extra: "11987654321" }), "(13) 98765-4322 e (11) 98765-4321");
 assert.equal(resumoAvisos({ personal_phone_extra: "11987654321" }), "Falta o seu WhatsApp.");
 
 // ── Entrega: frete por km, valor único, grátis, calculado, texto livre, desligada, sem horário ──

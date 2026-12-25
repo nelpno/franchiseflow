@@ -4,7 +4,7 @@ import { carregarPedidosAbertos, carregarDatasDePedidos } from "@/lib/reposicao"
 import { intervaloEntrePedidos, INTERVALO_PADRAO_DIAS } from "@/lib/stockSuggestion";
 
 /**
- * S25 (chave ui_v2): o que a conta da sugestão precisa saber dos pedidos à fábrica da unidade.
+ * S25: o que a conta da sugestão precisa saber dos pedidos à fábrica da unidade.
  *  - `status`/`emAberto`: o que já está A CAMINHO (pedidos pendente/confirmado/em rota). Enquanto
  *    carrega ou se der erro, quem sugere compra fica desligado (P3 da S14: "nada a caminho" por
  *    falha de rede faria pedir em dobro).

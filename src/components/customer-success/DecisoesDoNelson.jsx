@@ -7,6 +7,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { differenceInCalendarDays } from "date-fns";
 import { toast } from "sonner";
+import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import SectionTitle from "@/components/shared/SectionTitle";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, LINK_ACAO, LISTA } from "@/components/shared/adminUi";
@@ -87,8 +88,13 @@ function Decisao({ card }) {
 
   return (
     <li className="space-y-2 p-4 sm:px-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 font-semibold text-ink">{nome}</p>
+      <div className="flex items-center justify-between gap-3">
+        {ficha ? (
+          <Link to={ficha.to} state={ficha.state} className="inline-flex min-h-10 min-w-0 items-center gap-1 font-semibold text-ink hover:underline">
+            {nome}
+            <MaterialIcon icon="chevron_right" size={18} className="shrink-0 text-ink-3" aria-hidden="true" />
+          </Link>
+        ) : <p className="min-w-0 font-semibold text-ink">{nome}</p>}
         <span className="shrink-0 text-sm font-semibold text-warn-ink">{espera(card.escalated_at)}</span>
       </div>
       {nota && (
@@ -129,11 +135,6 @@ function Decisao({ card }) {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => abrir("responder")} className={BTN_SECUNDARIO}>Responder ao Celso</button>
           <button type="button" onClick={() => abrir("encerrar")} className={BTN_SECUNDARIO}>Encerrar</button>
-          {ficha && (
-            <Link to={ficha.to} state={ficha.state} className={`${LINK_ACAO} ml-auto`}>
-              Abrir ficha →
-            </Link>
-          )}
         </div>
       )}
     </li>

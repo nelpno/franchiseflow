@@ -1,19 +1,9 @@
-// Seção 3 — "Entregues": resumo do mês SEMPRE visível (entregas, unidades, R$, peso, frete,
-// tempo médio do pedido até a entrega e comparação com o mesmo trecho do mês anterior) +
-// histórico por mês recolhido por padrão (chega aberto só via ?secao=entregues). Toggle para
-// "Cancelados" é onde "excluir" mora — ação rara, fora do fluxo principal, sem sumir
-// (princípio do plano: nada de funcionalidade some).
+// Aba "Entregues": resumo do mês em 2 linhas (entregas, R$, frete, prazo médio e o mesmo trecho do mês anterior) e a
+// lista do mês. Com busca (`idsBusca` = unidades achadas) some o mês: procura no histórico inteiro, os mais novos
+// primeiro. "Cancelados" é onde excluir em lote mora (ação rara).
 //
-// Achado 26/09: a linha resumida antiga ("setembro: N pedidos") mostrava 2 na prévia com
-// mocks porque o mock só tinha 2 pedidos entregues em setembro — a query real já filtrava
-// certo por delivered_at. Esta versão troca o resumo fixo do mês atual por um seletor de mês
-// (MonthStepper) + as métricas que o Nelson pediu (quantas entregas, tempo médio) pra ter
-// ideia do ritmo, sem precisar abrir a lista.
-//
-// Busca própria (achado carga.md): a seção não recebe a lista inteira de pedidos do pai —
-// pede só o mês/status abertos na tela. Isso tira o histórico do teto de 1000 linhas do
-// PostgREST e do peso da carga inicial.
-import { forwardRef, useEffect, useMemo, useState } from "react";
+// Busca própria: a seção não recebe a lista inteira do pai; pede só o mês/status (ou as unidades) da tela.
+import { useEffect, useMemo, useState } from "react";
 import { PurchaseOrder } from "@/entities/all";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Button } from "@/components/ui/button";
@@ -22,13 +12,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { formatBRL, formatBRLInteger } from "@/lib/formatters";
 import { nomeMes, somarMeses } from "@/lib/adminFormat";
 import MonthStepper from "@/components/shared/MonthStepper";
-import { CARTAO, ROTULO, NUMERO_GRANDE, COMPARACAO, H2, LINK_ACAO } from "@/components/shared/adminUi";
+import SectionTitle from "@/components/shared/SectionTitle";
+import { CARTAO, CHIP, CHIP_ATIVO, CHIP_INATIVO, COMPARACAO, LISTA } from "@/components/shared/adminUi";
 import {
   formatKg,
-  filtrarPorTermo,
+  semPeso,
   freteSalvo,
-  resumoLote,
-  pedidosLabel,
   COLUNAS_PEDIDO,
   mesAtualBRT,
   limitesMesBRT,
@@ -46,33 +35,20 @@ function diasLabel(n) {
 }
 
 const unidadesLabel = (n) => `${n} ${n === 1 ? "unidade" : "unidades"}`;
-
-// Linha de resumo acima da lista (aberta): quantidade, R$ em produtos e frete do que está
-// visível ali (o mês/status escolhidos na aba).
-function RotuloResumoMes({ orders }) {
-  const r = resumoLote(orders, (o) => freteSalvo(o) || 0);
-  return (
-    <span>
-      <span className="font-semibold text-ink">{pedidosLabel(r.qtd)}</span>
-      {" · "}
-      {formatBRLInteger(r.total)} em produtos
-      {" · "}
-      frete {formatBRLInteger(r.frete)}
-    </span>
-  );
-}
+const LIMITE_BUSCA = 40;
+// A lista do mês passa de 100 linhas no pico: mostra as mais novas e o resto sob demanda.
+const PRIMEIROS = 15;
 
 // Cartão sempre visível com o resumo do mês (26/09, pedido do Nelson: "quantas entregas
 // fizemos no mês e o tempo médio, pra ter ideia"). Busca própria (colunas enxutas), 1
 // consulta pro mês escolhido + 1 pro mesmo trecho do mês anterior — nunca a lista inteira.
-function ResumoMesCard({ mes, unidadeParam, testFranchiseIds, versao, aberto, onAbrirChange }) {
+function ResumoMesCard({ mes, testFranchiseIds, versao }) {
   const [resumoAtual, setResumoAtual] = useState(null);
   const [resumoAnterior, setResumoAnterior] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
 
-  const ehMesAtual = mes === mesAtualBRT();
   const ateDia = ateDiaBRT(mes);
   const mesAnterior = somarMeses(mes, -1);
   const mesAnteriorNome = nomeMes(mesAnterior);
@@ -83,9 +59,7 @@ function ResumoMesCard({ mes, unidadeParam, testFranchiseIds, versao, aberto, on
     setErro(false);
     const colunas = "franchise_id, ordered_at, delivered_at, total_amount, total_weight_kg, freight_cost";
     const buscar = (lim) => {
-      const criteria = { status: "entregue" };
-      if (unidadeParam) criteria.franchise_id = unidadeParam;
-      return PurchaseOrder.filter(criteria, null, null, {
+      return PurchaseOrder.filter({ status: "entregue" }, null, null, {
         columns: colunas,
         gte: { delivered_at: lim.inicio },
         lte: { delivered_at: lim.fim },
@@ -112,10 +86,10 @@ function ResumoMesCard({ mes, unidadeParam, testFranchiseIds, versao, aberto, on
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mes, unidadeParam, testFranchiseIds, versao, tentativa]);
+  }, [mes, testFranchiseIds, versao, tentativa]);
 
   if (carregando) {
-    return <Skeleton className="h-32 rounded-2xl motion-reduce:animate-none" />;
+    return <Skeleton className="h-28 rounded-2xl motion-reduce:animate-none" />;
   }
 
   if (erro || !resumoAtual) {
@@ -139,98 +113,81 @@ function ResumoMesCard({ mes, unidadeParam, testFranchiseIds, versao, aberto, on
 
   return (
     <div className={CARTAO}>
-      <p className={ROTULO}>
-        ENTREGAS · {nomeMes(mes, { maiuscula: true })}
-        {ehMesAtual ? ` (ATÉ DIA ${ateDia})` : ""}
-      </p>
-      <p className={NUMERO_GRANDE}>
-        {resumoAtual.entregas}{" "}
-        <span className="text-lg font-semibold text-ink-3 sm:text-xl">{resumoAtual.entregas === 1 ? "entrega" : "entregas"}</span>
+      <p className="font-plus-jakarta text-xl font-extrabold tabular-nums text-ink">
+        {resumoAtual.entregas} {resumoAtual.entregas === 1 ? "entrega" : "entregas"}{" "}
+        <span className="text-base font-semibold text-ink-3">em {unidadesLabel(resumoAtual.unidades)}</span>
       </p>
       <p className={COMPARACAO}>
-        {unidadesLabel(resumoAtual.unidades)} · {formatBRLInteger(resumoAtual.valor)} em produtos ·{" "}
-        {resumoAtual.peso !== null ? formatKg(resumoAtual.peso) : "peso não registrado"} · frete {formatBRLInteger(resumoAtual.frete)}
-      </p>
-      <p className={COMPARACAO}>
-        {resumoAtual.diasMedio !== null ? (
+        {formatBRLInteger(resumoAtual.valor)} em produtos · frete {formatBRLInteger(resumoAtual.frete)}
+        {resumoAtual.peso !== null ? ` · ${formatKg(resumoAtual.peso)}` : ""}
+        {resumoAtual.diasMedio !== null && (
           <>
-            Do pedido à entrega: <strong className="font-semibold text-ink">{diasLabel(resumoAtual.diasMedio)}</strong> em média
-            {resumoAtual.diasMediana !== null ? ` (mediana ${diasLabel(resumoAtual.diasMediana)})` : ""}
-          </>
-        ) : (
-          "Ainda sem prazo de entrega calculado neste mês."
-        )}
-      </p>
-      <p className={COMPARACAO}>
-        {semComparacao ? (
-          `Sem entregas no mesmo trecho de ${mesAnteriorNome} para comparar.`
-        ) : (
-          <>
-            Mesmo trecho de {mesAnteriorNome}: {resumoAnterior.entregas} {resumoAnterior.entregas === 1 ? "entrega" : "entregas"}
-            {resumoAnterior.diasMedio !== null ? ` · ${diasLabel(resumoAnterior.diasMedio)} em média` : ""}
+            {" "}· do pedido à entrega <strong className="font-semibold text-ink">{diasLabel(resumoAtual.diasMedio)}</strong>
           </>
         )}
       </p>
-      <button type="button" onClick={() => onAbrirChange(!aberto)} className={`${LINK_ACAO} mt-2`}>
-        {aberto ? "Recolher" : "Ver entregues →"}
-      </button>
+      <p className="mt-1 text-sm text-ink-3">
+        {semComparacao
+          ? `Sem entregas no mesmo trecho de ${mesAnteriorNome} para comparar.`
+          : `Mesmo trecho de ${mesAnteriorNome}: ${resumoAnterior.entregas} ${resumoAnterior.entregas === 1 ? "entrega" : "entregas"}${resumoAnterior.diasMedio !== null ? `, ${diasLabel(resumoAnterior.diasMedio)}` : ""}.`}
+      </p>
     </div>
   );
 }
 
-const EntreguesSection = forwardRef(function EntreguesSection(
-  {
-    getFranchiseName,
-    onVerItens,
-    onExcluirLote,
-    excluindo,
-    aberto,
-    onAbrirChange,
-    statusAba,
-    onStatusAbaChange,
-    unidadeParam,
-    searchTerm,
-    testFranchiseIds,
-    versao,
-  },
-  ref
-) {
+export default function EntreguesSection({
+  getFranchiseName,
+  onVerItens,
+  onExcluirLote,
+  excluindo,
+  statusAba,
+  onStatusAbaChange,
+  idsBusca,
+  testFranchiseIds,
+  versao,
+}) {
+  const chaveBusca = idsBusca ? idsBusca.join(",") : null;
   const [mes, setMes] = useState(() => mesAtualBRT());
   const [selecionados, setSelecionados] = useState(new Set());
   // "Excluir selecionados" apaga de vez — pede confirmação antes de chamar onExcluirLote.
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [doMes, setDoMes] = useState([]);
-  const [carregando, setCarregando] = useState(false);
+  const [carregando, setCarregando] = useState(true);
   // Falha na busca não pode virar "nenhum pedido neste mês" calado.
   const [erroBusca, setErroBusca] = useState(false);
   const [refetchToken, setRefetchToken] = useState(0);
+  const [verTodos, setVerTodos] = useState(false);
 
   const limitesDoMes = useMemo(() => limitesMesBRT(mes), [mes]);
 
   useEffect(() => {
-    if (!aberto) return;
     let alive = true;
     setCarregando(true);
     setErroBusca(false);
+    setVerTodos(false);
     // "entregue" usa delivered_at como referência de mês; "cancelado" não tem data própria
     // de cancelamento no schema, então usa ordered_at — igual ao comportamento anterior.
     const colunaRef = statusAba === "entregue" ? "delivered_at" : "ordered_at";
-    const criteria = { status: statusAba };
-    if (unidadeParam) criteria.franchise_id = unidadeParam;
-    const buscar = (columns) =>
-      PurchaseOrder.filter(criteria, `-${colunaRef}`, null, {
+    const ids = chaveBusca === null ? null : chaveBusca.split(",").filter(Boolean);
+    const buscar = (columns) => {
+      if (ids) {
+        return ids.length === 0
+          ? Promise.resolve([])
+          : PurchaseOrder.filter({ status: statusAba, franchise_id: ids }, `-${colunaRef}`, LIMITE_BUSCA, { columns });
+      }
+      return PurchaseOrder.filter({ status: statusAba }, `-${colunaRef}`, null, {
         columns,
         gte: { [colunaRef]: limitesDoMes.inicio },
         lte: { [colunaRef]: limitesDoMes.fim },
       });
+    };
     // S15: tenta com as colunas da conferência; banco sem elas -> um degrau a menos.
     const volta = (cols) => (error) => (colunaAusente(error) ? buscar(cols) : Promise.reject(error));
     buscar(`${COLUNAS_PEDIDO}, ${COLUNAS_CONFERENCIA}`)
       .catch(volta(COLUNAS_PEDIDO))
       .then((data) => {
         if (!alive) return;
-        const semTeste = (data || []).filter((o) => !testFranchiseIds?.has(o.franchise_id));
-        setDoMes(filtrarPorTermo(semTeste, searchTerm, getFranchiseName));
+        setDoMes((data || []).filter((o) => !testFranchiseIds?.has(o.franchise_id)));
       })
       .catch((error) => {
         if (!alive) return;
@@ -244,7 +201,7 @@ const EntreguesSection = forwardRef(function EntreguesSection(
     return () => {
       alive = false;
     };
-  }, [aberto, limitesDoMes, statusAba, unidadeParam, searchTerm, testFranchiseIds, getFranchiseName, versao, refetchToken]);
+  }, [limitesDoMes, statusAba, chaveBusca, testFranchiseIds, versao, refetchToken]);
 
   const toggleSelecionado = (id) => {
     setSelecionados((prev) => {
@@ -262,49 +219,39 @@ const EntreguesSection = forwardRef(function EntreguesSection(
     setConfirmarExclusao(false);
   };
 
+  const chips = (
+    <div role="group" aria-label="Situação" className="flex gap-2">
+      {[
+        { k: "entregue", label: "Entregues" },
+        { k: "cancelado", label: "Cancelados" },
+      ].map((t) => (
+        <button
+          key={t.k}
+          type="button"
+          aria-pressed={statusAba === t.k}
+          onClick={() => { onStatusAbaChange(t.k); setSelecionados(new Set()); }}
+          className={`${CHIP} ${statusAba === t.k ? CHIP_ATIVO : CHIP_INATIVO}`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
-    <section ref={ref} aria-label="Entregues" className="space-y-3 scroll-mt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={H2}>3. Entregues</h2>
-        <MonthStepper
-          mes={mes}
-          max={mesAtualBRT()}
-          onChange={(novo) => { setMes(novo); setSelecionados(new Set()); }}
-        />
-      </div>
-
-      <ResumoMesCard
-        mes={mes}
-        unidadeParam={unidadeParam}
-        testFranchiseIds={testFranchiseIds}
-        versao={versao}
-        aberto={aberto}
-        onAbrirChange={onAbrirChange}
-      />
-
-      {aberto && (
+    <section aria-label="Entregues" className="space-y-3">
+      {idsBusca ? (
+        <SectionTitle titulo="Histórico" ajuda="Todos os meses, os mais novos primeiro" acao={chips} />
+      ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div role="group" aria-label="Status" className="flex gap-1.5">
-              {[
-                { k: "entregue", label: "Entregues" },
-                { k: "cancelado", label: "Cancelados" },
-              ].map((t) => (
-                <button
-                  key={t.k}
-                  type="button"
-                  aria-pressed={statusAba === t.k}
-                  onClick={() => { onStatusAbaChange(t.k); setSelecionados(new Set()); }}
-                  className={`min-h-10 rounded-full border px-3.5 text-sm font-medium ${
-                    statusAba === t.k ? "border-brand-dark bg-brand-dark text-white" : "border-surface-line bg-white text-ink-2 hover:bg-surface"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <MonthStepper mes={mes} max={mesAtualBRT()} onChange={(novo) => { setMes(novo); setSelecionados(new Set()); }} />
+            {chips}
           </div>
+          {statusAba === "entregue" && <ResumoMesCard mes={mes} testFranchiseIds={testFranchiseIds} versao={versao} />}
+        </>
+      )}
 
           {statusAba === "cancelado" && selecionados.size > 0 && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-err/30 bg-err/5 px-4 py-2.5">
@@ -327,27 +274,24 @@ const EntreguesSection = forwardRef(function EntreguesSection(
             </div>
           ) : erroBusca ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-err/30 bg-white p-5 text-sm text-err">
-              Não foi possível carregar o histórico deste mês.
+              Não foi possível carregar o histórico.
               <button type="button" onClick={() => setRefetchToken((t) => t + 1)} className="min-h-10 rounded-xl border border-surface-line px-4 font-semibold text-ink hover:bg-surface">
                 Tentar de novo
               </button>
             </div>
           ) : doMes.length === 0 ? (
             <div className="rounded-2xl border border-surface-line bg-white p-5 text-sm text-ink-3">
-              Nenhum pedido {statusAba === "entregue" ? "entregue" : "cancelado"} neste mês.
+              Nenhum pedido {statusAba === "entregue" ? "entregue" : "cancelado"}{idsBusca ? "" : " neste mês"}.
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-surface-line bg-white">
-              <div className="border-b border-surface-line bg-surface/60 px-4 py-2.5 text-sm text-ink-2 sm:px-5">
-                <RotuloResumoMes orders={doMes} />
-              </div>
+            <div className={LISTA}>
               <div className="divide-y divide-surface-line">
-                {doMes.map((order) => {
+                {(verTodos ? doMes : doMes.slice(0, PRIMEIROS)).map((order) => {
                   const frete = freteSalvo(order) || 0;
                   return (
-                    <div key={order.id} className="flex items-center gap-3 p-4 sm:px-5 sm:py-3">
+                    <div key={order.id} className="flex items-center gap-3 px-4 csm:px-5">
                       {statusAba === "cancelado" && (
-                        <label className="-m-2 flex shrink-0 cursor-pointer items-center p-2">
+                        <label className="-m-3 flex shrink-0 cursor-pointer items-center p-3">
                           <input
                             type="checkbox"
                             checked={selecionados.has(order.id)}
@@ -357,32 +301,52 @@ const EntreguesSection = forwardRef(function EntreguesSection(
                           />
                         </label>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-ink">
-                          {getFranchiseName(order.franchise_id)}
-                        </p>
-                        <p className="text-sm text-ink-3">
-                          {order.status === "entregue" && order.delivered_at
-                            ? `entregue em ${new Date(order.delivered_at).toLocaleDateString("pt-BR")}`
-                            : `pedido em ${order.ordered_at ? new Date(order.ordered_at).toLocaleDateString("pt-BR") : "—"}`}
-                        </p>
-                      </div>
-                      <span className="hidden text-sm text-ink-2 sm:inline">
-                        {formatBRL(order.total_amount)}
-                        {order.received_mode === "divergente" && order.ordered_total_amount != null ? ` (pedido ${formatBRL(order.ordered_total_amount)})` : ""}
-                        {" · "}{frete > 0 ? `frete ${formatBRL(frete)}` : "sem frete"} · {formatKg(order.total_weight_kg)}
-                      </span>
-                      <button type="button" onClick={() => onVerItens(order)} className="min-h-10 shrink-0 text-sm font-semibold text-brand-dark hover:underline">
-                        Ver itens →
+                      <button
+                        type="button"
+                        onClick={() => onVerItens(order)}
+                        aria-label={`Ver itens do pedido de ${getFranchiseName(order.franchise_id)}`}
+                        className="group flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 text-left"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-ink group-hover:underline">{getFranchiseName(order.franchise_id)}</span>
+                          <span className="block text-sm text-ink-3">
+                            {order.status === "entregue" && order.delivered_at
+                              ? `entregue em ${new Date(order.delivered_at).toLocaleDateString("pt-BR")}`
+                              : `pedido em ${order.ordered_at ? new Date(order.ordered_at).toLocaleDateString("pt-BR") : "—"}`}
+                            {!semPeso(order) && ` · ${formatKg(order.total_weight_kg)}`}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right text-sm tabular-nums">
+                          <span className="block font-semibold text-ink">
+                            {formatBRL(order.total_amount)}
+                          </span>
+                          <span className="block text-ink-3">
+                            {order.received_mode === "divergente" && order.ordered_total_amount != null
+                              ? `pedido ${formatBRL(order.ordered_total_amount)}`
+                              : frete > 0 ? `frete ${formatBRL(frete)}` : "sem frete"}
+                          </span>
+                        </span>
+                        <MaterialIcon icon="chevron_right" size={20} className="shrink-0 text-ink-3" aria-hidden="true" />
                       </button>
                     </div>
                   );
                 })}
               </div>
+              {!verTodos && doMes.length > PRIMEIROS && (
+                <button
+                  type="button"
+                  onClick={() => setVerTodos(true)}
+                  className="flex min-h-12 w-full items-center justify-center gap-1 border-t border-surface-line text-sm font-semibold text-brand hover:bg-surface"
+                >
+                  Ver os outros {doMes.length - PRIMEIROS}
+                  <MaterialIcon icon="expand_more" size={18} aria-hidden="true" />
+                </button>
+              )}
+              {idsBusca && (verTodos || doMes.length <= PRIMEIROS) && doMes.length >= LIMITE_BUSCA && (
+                <p className="border-t border-surface-line px-4 py-3 text-sm text-ink-3 csm:px-5">Só os {LIMITE_BUSCA} mais novos. Escreva o nome mais completo para ver menos unidades.</p>
+              )}
             </div>
           )}
-        </>
-      )}
     </section>
 
     <Dialog open={!!confirmarExclusao} onOpenChange={(open) => { if (!open) setConfirmarExclusao(false); }}>
@@ -418,6 +382,4 @@ const EntreguesSection = forwardRef(function EntreguesSection(
     </Dialog>
     </>
   );
-});
-
-export default EntreguesSection;
+}

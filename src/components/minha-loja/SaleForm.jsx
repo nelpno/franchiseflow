@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Sale, SaleItem, Contact, AuditLog, FranchiseConfiguration, ClienteCreditoSaldo, ProdutoCodigoBarras } from "@/entities/all";
 import { ehCodigoBarras, acharPorCodigo, somarBipado } from "@/lib/codigoBarras";
 import { supabase } from "@/api/supabaseClient";
@@ -38,6 +38,7 @@ import { creditoDisponivelNaVenda, origemDoDesconto } from "@/lib/creditoCliente
 import { kitsDaVenda, observacaoComKit } from "@/lib/kitNaVenda";
 import { registrarEvento } from "@/lib/telemetria";
 import KitNaVendaDialog from "./KitNaVendaDialog";
+import { temMouse } from "./lancamentoUi";
 
 // ---------------------------------------------------------------------------
 // Draft helpers (localStorage)
@@ -114,6 +115,18 @@ async function withRetry(fn, { maxRetries = 2, baseDelay = 2000 } = {}) {
   throw lastError;
 }
 
+// Esc com a lista aberta fecha só a lista. No window, antes do Radix, que fecharia a janela da venda inteira.
+function useEscFechaLista(aberta, fechar) {
+  const fecharRef = useRef(fechar);
+  fecharRef.current = fechar;
+  useEffect(() => {
+    if (!aberta) return undefined;
+    const tecla = (e) => { if (e.key === "Escape") { e.stopPropagation(); fecharRef.current(); } };
+    window.addEventListener("keydown", tecla, true);
+    return () => window.removeEventListener("keydown", tecla, true);
+  }, [aberta]);
+}
+
 function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar produto...", inputId, onCodigo }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -122,6 +135,8 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
   const [aposBip, setAposBip] = useState(false);
   const ref = useRef(null);
   const inputRef = useRef(null);
+  const listaRef = useRef(null);
+  const [ativo, setAtivo] = useState(0); // linha marcada pelas setas (Enter escolhe)
 
   const selectedProduct = products.find((p) => p.id === selectedId);
 
@@ -138,6 +153,20 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
     });
   }, [products, query]);
 
+  useEffect(() => { listaRef.current?.children[ativo]?.scrollIntoView({ block: "nearest" }); }, [ativo]);
+
+  useEscFechaLista(open && (filtered.length > 0 || !!query), () => setOpen(false));
+
+  const escolher = (id) => {
+    onSelect(id);
+    setQuery("");
+    setAtivo(0);
+    setOpen(false);
+    // Próximo passo: a quantidade da mesma linha
+    const qtd = ref.current?.closest("[data-sale-item]")?.querySelector("[data-qty-input]");
+    if (qtd) setTimeout(() => qtd.focus(), 0);
+  };
+
   useEffect(() => {
     function handleClickOutside(e) {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
@@ -149,15 +178,21 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
   return (
     <div className="relative" ref={ref}>
       <div
-        className="flex h-11 cursor-text items-center rounded-md border border-input bg-white shadow-sm md:h-9"
+        className="flex h-11 cursor-text items-center rounded-md border border-input bg-white shadow-sm md:h-10 toque:min-h-11"
         onClick={() => { setOpen(true); setAposBip(false); }}
       >
         <Input
           ref={inputRef}
           id={inputId}
           value={open ? query : selectedProduct?.product_name || ""}
+          role="combobox"
+          aria-label="Produto"
+          aria-expanded={open}
+          autoComplete="off"
+          data-busca-produto
           onChange={(e) => {
             setQuery(e.target.value);
+            setAtivo(0);
             setOpen(true);
           }}
           onFocus={() => {
@@ -174,56 +209,51 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
               setAposBip(true);
               return;
             }
-            if (e.key === "Tab" && open && filtered.length > 0) {
+            if ((e.key === "ArrowDown" || e.key === "ArrowUp") && filtered.length > 0) {
               e.preventDefault();
-              onSelect(filtered[0].id);
-              setQuery("");
-              setOpen(false);
-              // Focus next sibling input (quantity)
-              const parent = ref.current?.closest("[data-sale-item]");
-              if (parent) {
-                const qtyInput = parent.querySelector("[data-qty-input]");
-                if (qtyInput) setTimeout(() => qtyInput.focus(), 0);
-              }
+              setOpen(true);
+              setAtivo((n) => (n + (e.key === "ArrowDown" ? 1 : filtered.length - 1)) % filtered.length);
+              return;
             }
+            // Enter escolhe a linha marcada; com a busca vazia não faz nada (antes, registrava a venda).
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (open && (query || ativo > 0) && filtered[ativo]) escolher(filtered[ativo].id);
+              return;
+            }
+            // Tab também escolhe, menos quando ela só está passando pelo campo sem digitar nada.
+            if (e.key === "Tab" && !e.shiftKey && open && (query || ativo > 0) && filtered[ativo]) {
+              e.preventDefault();
+              escolher(filtered[ativo].id);
+            } else if (e.key === "Tab") setOpen(false);
           }}
           placeholder={(open && selectedProduct?.product_name) || placeholder}
-          className="h-full border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:h-full"
+          className="h-full border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:h-full toque:min-h-0"
         />
-        <MaterialIcon icon="search" size={18} className="text-ink-2/50 mr-2 shrink-0" />
+        <MaterialIcon icon="search" size={18} className="text-ink-3 mr-2 shrink-0" />
       </div>
       {open && filtered.length > 0 && !(aposBip && /^[0-9]*$/.test(query)) && (
-        <div className="absolute z-50 mt-1 w-full min-w-fit bg-white border border-ink-shadow/10 rounded-xl shadow-lg max-h-48 overflow-y-auto">
-          {filtered.map((p) => (
+        <div ref={listaRef} data-lista-aberta className="absolute z-50 mt-1 max-h-64 w-full min-w-full overflow-y-auto rounded-xl border border-ink-shadow/10 bg-white shadow-lg md:w-max md:max-w-[32rem]">
+          {filtered.map((p, n) => (
             <button
               key={p.id}
               type="button"
-              onClick={() => {
-                onSelect(p.id);
-                setQuery("");
-                setOpen(false);
-                // Focus quantity input
-                const parent = ref.current?.closest("[data-sale-item]");
-                if (parent) {
-                  const qtyInput = parent.querySelector("[data-qty-input]");
-                  if (qtyInput) setTimeout(() => qtyInput.focus(), 0);
-                }
-              }}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-surface transition-colors flex justify-between items-center ${
-                p.id === selectedId ? "bg-brand/5 text-brand" : (p.quantity || 0) <= 0 ? "text-ink/40" : "text-ink"
+              onClick={() => escolher(p.id)}
+              className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-surface md:min-h-10 ${n === ativo && (query || ativo > 0) ? "bg-surface-2" : ""} ${
+                p.id === selectedId ? "bg-brand/5 text-brand" : (p.quantity || 0) <= 0 ? "text-ink-3" : "text-ink"
               }`}
             >
               <span>
                 {p.product_name}
                 {/* 27/11/2026 (Suzano): a quantidade em estoque entre parênteses */}
                 {(p.quantity || 0) <= 0 ? (
-                  <span className="text-brand text-xs ml-1.5 font-medium">(sem estoque)</span>
+                  <span className="text-brand text-sm ml-1.5 font-medium">(sem estoque)</span>
                 ) : (
-                  <span className="text-ink-2/70 text-xs ml-1.5 font-mono-numbers" data-estoque-busca>({p.quantity})</span>
+                  <span className="text-ink-3 text-sm ml-1.5 font-mono-numbers" data-estoque-busca>({p.quantity})</span>
                 )}
               </span>
               {p.sale_price > 0 && (
-                <span className="text-xs text-ink-2/70 font-mono-numbers">
+                <span className="shrink-0 whitespace-nowrap text-sm text-ink-3 font-mono-numbers">
                   R$ {(p.sale_price || 0).toFixed(2).replace('.', ',')}
                 </span>
               )}
@@ -232,7 +262,7 @@ function ProductSearch({ products, selectedId, onSelect, placeholder = "Buscar p
         </div>
       )}
       {open && filtered.length === 0 && query && (
-        <div className="absolute z-50 mt-1 w-full min-w-fit bg-white border border-ink-shadow/10 rounded-xl shadow-lg p-3 text-sm text-ink-2/70">
+        <div className="absolute z-50 mt-1 w-full min-w-fit bg-white border border-ink-shadow/10 rounded-xl shadow-lg p-3 text-sm text-ink-3">
           Nenhum produto encontrado
         </div>
       )}
@@ -257,6 +287,7 @@ function ContactAutocomplete({
   const [searchResults, setSearchResults] = useState([]);
   const [hasQuery, setHasQuery] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [ativo, setAtivo] = useState(0);
   const wrapperRef = useRef(null);
   const debounceRef = useRef(null);
   const abortRef = useRef(null);
@@ -295,6 +326,7 @@ function ContactAutocomplete({
       });
       if (!controller.signal.aborted) {
         setSearchResults(results);
+        setAtivo(0);
         setShowDropdown(true);
       }
     } catch (err) {
@@ -334,6 +366,29 @@ function ContactAutocomplete({
     onSelect(contact);
   };
 
+  useEscFechaLista(showDropdown && hasQuery, () => setShowDropdown(false));
+
+  const criarNovo = () => {
+    setShowDropdown(false);
+    setHasQuery(false);
+    onCreateNew();
+  };
+  // Setas andam, Enter escolhe (sem ninguém na lista, vira cliente novo), Esc só fecha a lista.
+  const teclas = (e) => {
+    const aberta = showDropdown && hasQuery;
+    if (e.key === "Tab") { setShowDropdown(false); return; }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && aberta && searchResults.length) {
+      e.preventDefault();
+      setAtivo((n) => (n + (e.key === "ArrowDown" ? 1 : searchResults.length - 1)) % searchResults.length);
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!aberta || searching) return;
+      if (searchResults[ativo]) handleSelect(searchResults[ativo]);
+      else if (onCreateNew && value.trim().length > 1) criarNovo();
+    }
+  };
+
   return (
     <div ref={wrapperRef} className="relative">
       <Input
@@ -341,6 +396,7 @@ function ContactAutocomplete({
         placeholder={placeholder}
         value={value}
         onChange={handleChange}
+        onKeyDown={teclas}
         onFocus={() => {
           if (searchResults.length > 0 || hasQuery) setShowDropdown(true);
         }}
@@ -348,19 +404,19 @@ function ContactAutocomplete({
         autoComplete="off"
       />
       {showDropdown && (searchResults.length > 0 || hasQuery) && (
-        <div className="absolute z-50 w-full mt-1 bg-white rounded-xl shadow-lg border border-ink-shadow/10 max-h-60 overflow-y-auto">
+        <div data-lista-aberta className="absolute z-50 w-full mt-1 bg-white rounded-xl shadow-lg border border-ink-shadow/10 max-h-60 overflow-y-auto">
           {searching && searchResults.length === 0 && (
             <div className="px-4 py-3 text-sm text-ink-3 flex items-center gap-2">
               <MaterialIcon icon="progress_activity" size={16} className="animate-spin" />
               Buscando...
             </div>
           )}
-          {searchResults.map((contact) => (
+          {searchResults.map((contact, n) => (
             <button
               key={contact.id}
               type="button"
               onClick={() => handleSelect(contact)}
-              className="w-full text-left px-4 py-3 hover:bg-surface transition-colors first:rounded-t-xl flex items-center justify-between gap-2"
+              className={`flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors first:rounded-t-xl hover:bg-surface ${n === ativo ? "bg-surface" : ""}`}
             >
               <div className="flex-1 min-w-0">
                 <span className="font-medium text-ink truncate block">
@@ -374,21 +430,17 @@ function ContactAutocomplete({
           ))}
           {!searching && hasQuery && searchResults.length === 0 && (
             <div className="px-4 py-3 text-sm text-ink-3">
-              Nenhum contato encontrado
+              Ninguém com esse nome ou telefone ainda.
             </div>
           )}
           {hasQuery && onCreateNew && (
             <button
               type="button"
-              onClick={() => {
-                setShowDropdown(false);
-                setHasQuery(false);
-                onCreateNew();
-              }}
-              className="w-full text-left px-4 py-3 hover:bg-[#fffbeb] transition-colors last:rounded-b-xl flex items-center gap-2 border-t border-ink-shadow/5 text-brand"
+              onClick={criarNovo}
+              className="w-full text-left px-4 py-3 hover:bg-warn-soft transition-colors last:rounded-b-xl flex items-center gap-2 border-t border-ink-shadow/5 text-brand"
             >
               <MaterialIcon icon="person_add" size={18} />
-              <span className="font-medium text-sm">Novo contato</span>
+              <span className="text-sm font-semibold">Cliente novo</span>
             </button>
           )}
         </div>
@@ -397,7 +449,12 @@ function ContactAutocomplete({
   );
 }
 
-const ROTULO_ITEM = "mb-1 text-xs font-normal leading-4 text-ink-3";
+// As quatro formas de 96% das vendas à mão (dez/2026); vale, link e aproximação abrem em "Vale, link ou 2 formas".
+const FORMAS_DE_SEMPRE = ["pix", "credit", "debit", "cash"].map((v) => PAYMENT_METHODS.find((f) => f.value === v));
+const NOME_CURTO = { nfc: "Aproxi\u00admação", payment_link: "Link", meal_voucher: "Vale-refeição", food_voucher: "Vale-alimen\u00adtação" };
+const rotuloCurto = (f) => NOME_CURTO[f.value] || f.label;
+
+const ROTULO_ITEM = "mb-1 text-sm font-normal leading-4 text-ink-3";
 
 // ---------------------------------------------------------------------------
 // SaleForm
@@ -422,8 +479,7 @@ export default function SaleForm({
   const isEditing = !!sale;
   // "Virou venda" (prefill) NUNCA mexe no rascunho de venda da franqueada: nem restaura nem grava.
   const salvaRascunho = (dados) => { if (!prefill) saveDraft(franchiseId, dados); };
-  // S6.2: com a chave ui_v2, venda nova nasce recebida; "Ainda vou receber" segura como a receber.
-  const uiV2 = useFeatureFlag(FEATURE_KEYS.UI_V2);
+  // S6.2: venda nova nasce recebida; "Ainda vou receber" segura como a receber.
   const [aindaVouReceber, setAindaVouReceber] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Na edição começa "carregando": a assinatura de base do aviso de descartar (S12.4) só é
@@ -624,8 +680,6 @@ export default function SaleForm({
     };
   }, [sale, contacts]);
 
-  // Data restaurada do rascunho enquanto a chave ui_v2 ainda não era conhecida (ver abaixo).
-  const dataRestauradaRef = useRef(null);
   const aplicarDataDoRascunho = (saleDateDoRascunho, salvoEm) => {
     const hoje = format(new Date(), "yyyy-MM-dd");
     const { data, trocou } = dataDoRascunho({ saleDate: saleDateDoRascunho, salvoEm }, hoje);
@@ -676,12 +730,7 @@ export default function SaleForm({
     // não chegou, restaura como sempre e guarda o que restaurou: o efeito abaixo corrige quando
     // ela ligar, desde que a franqueada não tenha mexido na data (P3).
     const salvoEm = draft._ts ? format(new Date(draft._ts), "yyyy-MM-dd") : null;
-    if (uiV2) {
-      aplicarDataDoRascunho(draft.saleDate, salvoEm);
-    } else if (draft.saleDate) {
-      setSaleDate(draft.saleDate);
-      dataRestauradaRef.current = { saleDate: draft.saleDate, salvoEm };
-    }
+    aplicarDataDoRascunho(draft.saleDate, salvoEm);
     if (draft.observacoes) setObservacoes(draft.observacoes);
     if (draft.aindaVouReceber != null) setAindaVouReceber(!!draft.aindaVouReceber);
     if (draft.clientSaleId) clientSaleIdRef.current = draft.clientSaleId;
@@ -692,7 +741,6 @@ export default function SaleForm({
         onClick: () => {
           clearDraft(franchiseId);
           clientSaleIdRef.current = null;
-          dataRestauradaRef.current = null;
           setItems([{ inventory_item_id: "", product_name: "", quantity: 1, unit_price: 0, cost_price: 0 }]);
           setContactId(null);
           setContactSearch("");
@@ -762,16 +810,6 @@ export default function SaleForm({
       toast.warning(`Não achei no estoque: ${faltando.join(", ")}. Adicione à mão se for vender.`, { duration: 8000 });
     }
   }, [isEditing, prefill, inventoryItems]);
-
-  // Chave chegou DEPOIS de o rascunho ser restaurado: normaliza a data agora, só se ela ainda
-  // é a que veio do rascunho (se a franqueada já trocou, respeita).
-  useEffect(() => {
-    const r = dataRestauradaRef.current;
-    if (!uiV2 || !r) return;
-    dataRestauradaRef.current = null;
-    if (saleDate !== r.saleDate) return;
-    aplicarDataDoRascunho(r.saleDate, r.salvoEm);
-  }, [uiV2]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Pre-select contact from URL params (e.g., MyContacts "+ Venda") ----
   // P1 (S8-P3, 28/09/2026): resolve DIRETO no banco (não espera nem depende da lista `contacts`
@@ -1049,6 +1087,15 @@ export default function SaleForm({
     }
   };
 
+  // Enter na quantidade ou no preço: no computador abre a próxima linha de produto; no celular só fecha o teclado.
+  const qtdAntesRef = useRef(1);
+  const proximoProduto = (e, index) => {
+    e.preventDefault();
+    if (!temMouse()) { e.currentTarget.blur(); return; }
+    if (index === items.length - 1) { if (!items[index].inventory_item_id) return; handleAddItem(); }
+    setTimeout(() => document.querySelectorAll("[data-sale-item]")[index + 1]?.querySelector("[data-busca-produto]")?.focus(), 30);
+  };
+
   const handleRemoveItem = (index) => {
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
@@ -1090,7 +1137,9 @@ export default function SaleForm({
     setPedirTelefone(false);
     setSemTelefoneOk(false);
     setIsNewContact(false);
+    setClienteNovo(false);
     setNewContactName("");
+    if (temMouse()) setTimeout(() => document.querySelector("[data-sale-item] [data-busca-produto]")?.focus(), 0);
     // Pre-enche o endereco pelo contato, mas NUNCA por cima do que ja foi digitado:
     // trocar de cliente com o endereco em branco puxa o dele; com endereco escrito, respeita.
     if (contact.endereco) setCustomerAddress((atual) => atual.trim() || contact.endereco);
@@ -1111,10 +1160,20 @@ export default function SaleForm({
     }
     // isNewContact detection now simplified — "Novo contato" button is always in dropdown
     setIsNewContact(false);
+    if (clienteNovo && val.trim().length < 2) setClienteNovo(false);
   };
 
-  // Open inline create dialog
+  // Cliente novo: só falta o nome ou o telefone; o cadastro nasce no "Registrar venda" (antes eram dois campos
+  // de novo e o botão "Criar e selecionar"; 34% das vendas à mão são de cliente cadastrado no mesmo dia).
+  const [clienteNovo, setClienteNovo] = useState(false);
   const handleOpenInlineCreate = () => {
+    if (!isEditing) {
+      usuarioMexeuContatoRef.current = true;
+      const ehTelefone = contactSearch.replace(/\D/g, "").length >= 8;
+      setIsNewContact(ehTelefone);
+      setClienteNovo(!ehTelefone);
+      return;
+    }
     setShowInlineCreate(true);
     // Pre-fill phone if user typed digits
     const digits = contactSearch.replace(/\D/g, "");
@@ -1287,7 +1346,7 @@ export default function SaleForm({
     // (P3). Só leitura: vendas do robô da unidade na janela de ±1 dia, filtradas NO SERVIDOR
     // pelo contato e pelo telefone (duas consultas, sem teto que corte o cliente), comparadas
     // por valor em lib/vendaRepetida.js. Falha ou demora = segue sem aviso.
-    if (uiV2 && !isEditing && !ignorarRepetida) {
+    if (!isEditing && !ignorarRepetida) {
       // Telefone no formato canônico do banco (só dígitos, sem DDI 55): "5511987654321"
       // digitado casa com a venda do robô gravada como "11987654321" (P3, 2ª passada).
       const telefoneCandidato = normalizePhone(
@@ -1422,7 +1481,7 @@ export default function SaleForm({
 
     // S6.2: decidido uma vez por envio; vai no p_sale_data e a RPC grava junto com a venda
     // (só no INSERT: a nova tentativa que cai no client_id já gravado não mexe no recebimento).
-    const vaiNascerRecebida = nasceRecebida({ uiV2, isEditing, aindaVouReceber });
+    const vaiNascerRecebida = nasceRecebida({ isEditing, aindaVouReceber });
 
     const submitSale = async () => {
       const saleData = {
@@ -1595,6 +1654,7 @@ export default function SaleForm({
 
   // Mobile collapsible sections
   const [expandedSections, setExpandedSections] = useState({});
+  const [verFormas, setVerFormas] = useState(false);
   const toggleSection = useCallback((key) => {
     setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
   }, []);
@@ -1665,20 +1725,13 @@ export default function SaleForm({
         cardFee2 > 0 && `${rotuloMetodo(metodo2)} ${String(cardFeePercent2).replace(".", ",")}%`,
       ].filter(Boolean).join(" + ")
     : null;
-  const paymentSummary = dividido ? `${rotuloMetodo(paymentMethod)} + ${rotuloMetodo(metodo2)}` : rotuloMetodo(paymentMethod);
-  // No celular a seção fica fechada: o resumo é o único lugar onde a falta do endereço
-  // aparece sem abrir nada.
-  const deliverySummary =
-    deliveryMethod === "delivery"
-      ? `Entrega${effectiveDeliveryFee > 0 ? ` ${formatCurrency(effectiveDeliveryFee)}` : ""}${
-          customerAddress.trim() ? "" : " · sem endereço"
-        }`
-      : "Retirada";
+  const todasAsFormas = verFormas || dividir || !FORMAS_DE_SEMPRE.some((f) => f.value === paymentMethod);
   const temConta = descontoManual > 0 || creditoUsado > 0 || cardFeeAmount > 0
     || (deliveryMethod === "delivery" && effectiveDeliveryFee > 0) || dividido;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 md:space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-5 md:space-y-6"
+      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleSubmit(e); } }}>
       {/* Contact */}
       <div className="space-y-2">
         <Label htmlFor="contact" className="text-sm font-medium text-ink">
@@ -1693,13 +1746,13 @@ export default function SaleForm({
           franchiseId={franchiseId}
           className="bg-white"
         />
-        {!isEditing && !contactId && !showInlineCreate && !pedirTelefone && (
-          <p className="text-xs text-ink-3">
-            Digite o telefone: quem já conversou no WhatsApp aparece na hora.
+        {!isEditing && !contactId && !contactSearch && !pedirTelefone && (
+          <p className="text-sm text-ink-3">
+            Quem já conversou no WhatsApp aparece na hora.
           </p>
         )}
         {soTrocaNome && !showInlineCreate && (
-          <p className="text-xs text-ink-2" data-so-troca-nome>
+          <p className="text-sm text-ink-2" data-so-troca-nome>
             Muda só o nome. O WhatsApp{isValidPhone(sale.contact_phone || "") ? ` ${formatPhone(sale.contact_phone)}` : " do cliente"} continua na venda.{" "}
             <button type="button" className="underline underline-offset-2" onClick={handleOpenInlineCreate}>
               É outro cliente
@@ -1708,25 +1761,27 @@ export default function SaleForm({
         )}
         {!isEditing &&
           !semTelefoneOk &&
-          (pedirTelefone || (contactId && contactPhone !== undefined && !isValidPhone(contactPhone))) &&
+          (pedirTelefone || clienteNovo || (contactId && contactPhone !== undefined && !isValidPhone(contactPhone))) &&
           !(contactId ? isValidPhone(contactPhone) : isValidPhone(contactSearch)) && (
-          <div className="flex items-start gap-2 p-3 bg-[#fffbeb] rounded-xl border border-brand-gold/30">
+          <div className="flex items-start gap-2 p-3 bg-warn-soft rounded-xl border border-brand-gold/30">
             <MaterialIcon icon="call" size={18} className="text-brand-gold shrink-0 mt-0.5" />
             <div className="flex-1 space-y-2">
-              <p className="text-xs text-[#92400e]">
-                {contactId ? "Este cliente está sem telefone. " : ""}
-                Sem o telefone, o anúncio não aprende com essa venda. Digite o número do cliente:
+              <p className="text-sm text-warn-ink">
+                {contactId ? "Este cliente está sem telefone. " : clienteNovo ? "Cliente novo: qual o WhatsApp dele? " : ""}
+                {clienteNovo && !pedirTelefone ? "O cadastro é feito junto com a venda." : "Sem o telefone, o anúncio não aprende com essa venda. Digite o número do cliente:"}
               </p>
               <Input
                 value={missingPhone}
                 onChange={(e) => setMissingPhone(e.target.value)}
                 placeholder="Telefone com DDD"
+                aria-label="Telefone do cliente"
                 inputMode="tel"
-                className="bg-white h-9"
+                autoFocus={clienteNovo}
+                className="bg-white"
               />
-              <button
+              {pedirTelefone && <button
                 type="button"
-                className="text-xs text-ink-3 underline underline-offset-2"
+                className="min-h-10 text-sm text-ink-3 underline underline-offset-2"
                 disabled={isSubmitting}
                 onClick={() => {
                   setSemTelefoneOk(true);
@@ -1734,20 +1789,22 @@ export default function SaleForm({
                 }}
               >
                 Cliente não quis informar
-              </button>
+              </button>}
             </div>
           </div>
         )}
         {isNewContact && !showInlineCreate && (
-          <div className="flex items-center gap-2 p-3 bg-[#fffbeb] rounded-xl border border-brand-gold/30">
+          <div className="flex items-center gap-2 p-3 bg-warn-soft rounded-xl border border-brand-gold/30">
             <MaterialIcon icon="person_add" size={18} className="text-brand-gold shrink-0" />
             <div className="flex-1">
-              <p className="text-xs text-[#92400e] mb-1">Novo contato — adicione o nome:</p>
+              <p className="text-sm text-warn-ink mb-1">Cliente novo: qual o nome dele?</p>
               <Input
                 value={newContactName}
                 onChange={(e) => setNewContactName(e.target.value)}
                 placeholder="Nome do cliente"
-                className="bg-white h-9"
+                aria-label="Nome do cliente"
+                autoFocus
+                className="bg-white"
               />
             </div>
           </div>
@@ -1763,7 +1820,7 @@ export default function SaleForm({
                 value={inlineContactName}
                 onChange={(e) => setInlineContactName(e.target.value)}
                 placeholder="Nome do cliente"
-                className="bg-white h-9"
+                className="bg-white"
                 autoFocus
               />
               <Input
@@ -1771,7 +1828,7 @@ export default function SaleForm({
                 onChange={(e) => setInlineContactPhone(e.target.value)}
                 placeholder="Telefone com DDD"
                 inputMode="tel"
-                className="bg-white h-9"
+                className="bg-white"
               />
             </div>
             <div className="flex gap-2">
@@ -1825,26 +1882,24 @@ export default function SaleForm({
             data-sale-item
             className="flex flex-col gap-2 p-3 bg-surface rounded-xl border border-ink-shadow/5"
           >
-            <div className={uiV2
-              ? "grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-end gap-2 md:flex md:flex-row"
-              : "flex flex-col md:flex-row gap-2"}>
+            <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-end gap-2 md:flex md:flex-row">
             {/* Product search */}
-            <div className={`flex-1 min-w-0 sm:min-w-[160px]${uiV2 ? " col-span-3" : ""}`}>
-              {uiV2 && <span className={`${ROTULO_ITEM} hidden md:block`}>Produto</span>}
+            <div className="flex-1 min-w-0 sm:min-w-[160px] col-span-3">
+              <span className={`${ROTULO_ITEM} hidden md:block`} aria-hidden="true">Produto</span>
               <ProductSearch
                 products={availableProducts(item.inventory_item_id)}
                 selectedId={item.inventory_item_id}
                 onSelect={(v) => handleItemChange(index, "inventory_item_id", v)}
                 onCodigo={handleCodigoBarras}
-                placeholder="Buscar produto..."
+                placeholder="Buscar produto"
               />
             </div>
 
             {/* Quantity */}
             <div className="w-full md:w-24">
-              {uiV2 && <Label htmlFor={`qtd-${index}`} className={`${ROTULO_ITEM} block`}>Qtd.</Label>}
+              <Label htmlFor={`qtd-${index}`} className={`${ROTULO_ITEM} block`}>Qtd.</Label>
               <Input
-                id={uiV2 ? `qtd-${index}` : undefined}
+                id={`qtd-${index}`}
                 data-qty-input
                 type="number"
                 min={1}
@@ -1861,6 +1916,20 @@ export default function SaleForm({
                     }
                   }
                 }}
+                // Seleciona ao entrar: digitar 2 vira 2, e não 12. Enter vai ao próximo produto; se o leitor bipou com
+                // o cursor aqui, o código vai para a venda e a quantidade volta ao que era.
+                onFocus={(e) => { qtdAntesRef.current = item.quantity || 1; e.target.select(); }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                  if (ehCodigoBarras(e.currentTarget.value)) {
+                    e.preventDefault();
+                    const codigo = e.currentTarget.value;
+                    handleItemChange(index, "quantity", qtdAntesRef.current);
+                    handleCodigoBarras(codigo);
+                    return;
+                  }
+                  proximoProduto(e, index);
+                }}
                 onBlur={(e) => {
                   if (e.target.value === "" || parseInt(e.target.value) < 1) {
                     handleItemChange(index, "quantity", 1);
@@ -1873,9 +1942,9 @@ export default function SaleForm({
 
             {/* Unit price */}
             <div className="w-full md:w-28">
-              {uiV2 && <Label htmlFor={`preco-${index}`} className={`${ROTULO_ITEM} block`}>Preço</Label>}
+              <Label htmlFor={`preco-${index}`} className={`${ROTULO_ITEM} block`}>Preço</Label>
               <Input
-                id={uiV2 ? `preco-${index}` : undefined}
+                id={`preco-${index}`}
                 type="number"
                 inputMode="decimal"
                 min={0}
@@ -1884,15 +1953,17 @@ export default function SaleForm({
                 onChange={(e) =>
                   handleItemChange(index, "unit_price", parseFloat(e.target.value) || 0)
                 }
+                onFocus={(e) => e.target.select()}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) proximoProduto(e, index); }}
                 className="bg-white text-right font-mono-numbers"
                 placeholder="R$ 0,00"
               />
             </div>
 
             {/* Line total — calculado automaticamente, NÃO é input */}
-            <div className={uiV2 ? "md:w-32" : "flex items-center justify-between md:w-28"}>
-              {uiV2 && <span className={`${ROTULO_ITEM} block text-right`}>Subtotal</span>}
-              <div className={uiV2 ? "flex items-center justify-end h-11 md:h-9" : "contents"}>
+            <div className="md:w-32">
+              <span className={`${ROTULO_ITEM} block text-right`}>Subtotal</span>
+              <div className="flex items-center justify-end h-11 md:h-10 toque:h-11">
               <span
                 className="text-sm font-medium text-ink-2 font-mono-numbers md:text-right md:w-full px-2 py-1.5 bg-surface-2 rounded-md cursor-default select-none"
                 title="Subtotal (quantidade × preço unitário)"
@@ -1903,9 +1974,7 @@ export default function SaleForm({
                 <button
                   type="button"
                   onClick={() => handleRemoveItem(index)}
-                  className={uiV2
-                    ? "ml-1 w-10 h-10 flex items-center justify-center rounded-lg hover:bg-brand/10 text-ink-2 hover:text-brand transition-colors"
-                    : "ml-2 p-1 rounded-lg hover:bg-brand/10 text-ink-2 hover:text-brand transition-colors"}
+                  className="ml-1 w-11 h-11 flex items-center justify-center rounded-lg hover:bg-brand/10 text-ink-2 hover:text-brand transition-colors"
                   aria-label="Tirar produto"
                 >
                   <MaterialIcon icon="close" size={18} />
@@ -1916,9 +1985,9 @@ export default function SaleForm({
             </div>
 
             {isZeroStock && (
-              <div className="flex items-center gap-1.5 px-2 py-1.5 bg-[#fffbeb] rounded-lg border border-brand-gold/30">
+              <div className="flex items-center gap-1.5 px-2 py-1.5 bg-warn-soft rounded-lg border border-brand-gold/30">
                 <MaterialIcon icon="warning" size={14} className="text-brand-gold shrink-0" />
-                <span className="text-xs text-[#92400e]">Estoque zerado — atualize seu estoque</span>
+                <span className="text-sm text-warn-ink">Sem estoque no app. Dá para vender; depois conte no Estoque.</span>
               </div>
             )}
           </div>
@@ -1950,6 +2019,9 @@ export default function SaleForm({
           </Button>
         )}
         </div>
+        <p className="hidden text-sm text-ink-3 md:block toque:!hidden">
+          No teclado: Enter na quantidade abre o próximo produto, Ctrl + Enter registra a venda.
+        </p>
         <KitNaVendaDialog
           open={kitAberto}
           onOpenChange={setKitAberto}
@@ -1961,113 +2033,27 @@ export default function SaleForm({
         />
       </div>
 
-      {/* No celular, Desconto, Pagamento, Ainda vou receber, Entrega e Data são UMA lista de linhas de 48 px
-          (antes, cada título tinha 24 px de altura de toque). No computador, tudo aberto como sempre. */}
-      <div className="divide-y divide-surface-line overflow-hidden rounded-xl border border-surface-line bg-white md:space-y-6 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent">
-      {/* Discount */}
-      <MobileSection id="discount" label="Desconto" icon="sell" summary={discountSummary}>
-        <div className="flex items-center gap-2">
-          <div className="grid grid-cols-2 gap-1 p-0.5 bg-surface rounded-lg border border-ink-shadow/10">
-            <button
-              type="button"
-              onClick={() => { setDiscountType("fixed"); setDiscountInput(0); }}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                discountType === "fixed"
-                  ? "bg-white text-brand shadow-sm"
-                  : "text-ink-3 hover:text-ink-2"
-              }`}
-            >
-              R$
-            </button>
-            <button
-              type="button"
-              onClick={() => { setDiscountType("percent"); setDiscountInput(0); }}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                discountType === "percent"
-                  ? "bg-white text-brand shadow-sm"
-                  : "text-ink-3 hover:text-ink-2"
-              }`}
-            >
-              %
-            </button>
-          </div>
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={discountType === "percent" ? 100 : undefined}
-            step={discountType === "percent" ? 1 : 0.01}
-            value={discountInput || ""}
-            onChange={(e) => {
-              let val = parseFloat(e.target.value) || 0;
-              if (discountType === "percent") val = Math.min(val, 100);
-              setDiscountInput(val);
-            }}
-            className="flex-1 bg-white text-right font-mono-numbers"
-            placeholder={discountType === "percent" ? "0" : "0,00"}
-          />
-        </div>
-        {descontoManual > 0 && (
-          <p className="text-xs text-ink-3">
-            −{formatCurrency(descontoManual)} no subtotal
-          </p>
-        )}
-        {(creditoDisponivel > 0 || creditoUsado > 0) && (creditoLigado || usarCredito) && (
-          <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-ok-soft px-3 py-2" data-credito-cliente>
-            <div className="min-w-0 text-sm">
-              <p className="font-semibold text-ok-ink">
-                Crédito do cliente: {formatCurrency(creditoDisponivel)}
-              </p>
-              {usarCredito && (
-                <p className="text-xs text-ink-2">
-                  {creditoUsado > 0
-                    ? <>−{formatCurrency(creditoUsado)} nesta venda{creditoDisponivel - creditoUsado > 0.004 ? ` · sobram ${formatCurrency(creditoDisponivel - creditoUsado)}` : ""}</>
-                    : "Adicione os produtos para usar o crédito."}
-                </p>
-              )}
-            </div>
-            <Button type="button" size="sm" variant={usarCredito ? "outline" : "default"} className="shrink-0 min-h-[40px]"
-              onClick={() => setUsarCredito((v) => !v)}>
-              {usarCredito ? "Não usar" : "Usar"}
-            </Button>
-          </div>
-        )}
-        {descontoManual > 0 && (
-          <div className="mt-2 space-y-2">
-            <label className="block text-sm font-semibold text-ink" htmlFor="venda-motivo-desconto">Motivo do desconto</label>
-            <select id="venda-motivo-desconto" value={descontoMotivo} onChange={(e) => setDescontoMotivo(e.target.value)}
-              className="h-11 w-full rounded-xl border border-surface-line bg-white px-3 text-sm text-ink">
-              {MOTIVOS_DESCONTO.map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
-            </select>
-            {descontoMotivo === "cupom" && (
-              <div>
-                <label className="block text-sm font-semibold text-ink" htmlFor="venda-codigo-cupom">Código do cupom</label>
-                <Input id="venda-codigo-cupom" value={descontoCodigo} maxLength={20} autoCapitalize="characters" autoComplete="off"
-                  onChange={(e) => setDescontoCodigo(limparCodigo(e.target.value))} className="bg-white font-mono uppercase" placeholder="Ex.: MAXIMASSAS10" />
-                <p className="mt-1 text-xs text-ink-3">Conta como o uso do cupom por este cliente (cada cliente usa uma vez).</p>
-              </div>
-            )}
-          </div>
-        )}
-      </MobileSection>
-
+      {/* Pagamento e entrega ficam à vista (25% das vendas à mão não são Pix e 46% são entrega: eram dois toques,
+          abrir e escolher). O que se usa pouco vira uma lista de linhas de 48 px no celular e duas colunas no computador. */}
       {/* Payment method */}
-      <MobileSection id="payment" label="Pagamento" icon="payments" summary={paymentSummary}>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {PAYMENT_METHODS.map((pm) => (
+      <div className="space-y-2" role="group" aria-label="Pagamento">
+        <p className="text-sm font-medium text-ink">Pagamento</p>
+        <div className="grid grid-cols-4 gap-2">
+          {(todasAsFormas ? PAYMENT_METHODS : FORMAS_DE_SEMPRE).map((pm) => (
             <button
               key={pm.value}
               type="button"
               onClick={() => escolherMetodo(pm.value)}
-              className={`flex items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition-colors text-xs min-h-[48px] ${
+              aria-pressed={paymentMethod === pm.value}
+              className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-0.5 py-1.5 text-center text-sm leading-tight transition-colors [overflow-wrap:anywhere] md:min-h-12 md:flex-row md:gap-1.5 md:px-2 ${
                 paymentMethod === pm.value
                   ? "border-brand bg-brand/10 text-brand font-bold shadow-sm"
                   : "border-ink-shadow/10 bg-white text-ink-2 hover:bg-surface hover:border-ink-shadow/20"
               }`}
             >
-              <MaterialIcon icon={pm.icon} size={16} />
+              <MaterialIcon icon={pm.icon} size={18} aria-hidden="true" className="shrink-0" />
               {/* "Aproximação/NFC" vazava do botão a 390 px: quebra na barra */}
-              {pm.label.replace("/", "/​")}
+              {rotuloCurto(pm)}
             </button>
           ))}
         </div>
@@ -2076,10 +2062,10 @@ export default function SaleForm({
         {!dividir ? (
           <button
             type="button"
-            onClick={abrirDivisao}
-            className="mt-1 inline-flex min-h-[40px] items-center text-sm font-semibold text-brand hover:underline underline-offset-2"
+            onClick={todasAsFormas ? abrirDivisao : () => setVerFormas(true)}
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-dark underline-offset-2 hover:underline md:min-h-10"
           >
-            + Pagou em 2 formas
+            {todasAsFormas ? "+ Pagou em 2 formas" : "Vale, link ou 2 formas"}
           </button>
         ) : (
           <div className="mt-2 p-3 rounded-xl border border-brand/20 bg-brand/5 flex flex-col gap-3" data-pagamento-dividido>
@@ -2119,7 +2105,7 @@ export default function SaleForm({
                 </button>
               </div>
               {divisaoErro && valorPrimeira > 0 && (
-                <p className="mt-1 text-xs text-err">Tem que ser menos que o total ({formatCurrency(basePagamento)}).</p>
+                <p className="mt-1 text-sm text-err">Tem que ser menos que o total ({formatCurrency(basePagamento)}).</p>
               )}
             </div>
             <div>
@@ -2133,14 +2119,14 @@ export default function SaleForm({
                     type="button"
                     onClick={() => setMetodo2(pm.value)}
                     aria-pressed={metodo2 === pm.value}
-                    className={`flex items-center justify-start gap-1.5 px-3 py-2 rounded-xl border-2 transition-colors text-xs text-left min-h-[44px] ${
+                    className={`flex items-center justify-start gap-1.5 px-3 py-2 rounded-xl border-2 transition-colors text-sm text-left min-h-[44px] ${
                       metodo2 === pm.value
                         ? "border-brand bg-white text-brand font-bold shadow-sm"
                         : "border-ink-shadow/10 bg-white text-ink-2 hover:bg-surface hover:border-ink-shadow/20"
                     }`}
                   >
-                    <MaterialIcon icon={pm.icon} size={16} />
-                    {pm.label}
+                    <MaterialIcon icon={pm.icon} size={16} className="shrink-0" />
+                    <span className="min-w-0">{rotuloCurto(pm)}</span>
                   </button>
                 ))}
               </div>
@@ -2199,7 +2185,7 @@ export default function SaleForm({
                 <Label className="text-sm text-ink-2 cursor-pointer" htmlFor="fee-passed-toggle">
                   Cliente paga a taxa
                 </Label>
-                <span className="text-xs text-ink-3 mt-0.5">
+                <span className="text-sm text-ink-3 mt-0.5">
                   Quando ativo, soma a taxa no total cobrado do cliente
                 </span>
               </div>
@@ -2211,41 +2197,19 @@ export default function SaleForm({
             </div>
           </div>
         )}
-      </MobileSection>
-
-      {/* "Ainda vou receber" fora da seção Pagamento: no celular ela nasce fechada e a
-          escolha ficava escondida (S12.1). */}
-      {uiV2 && !isEditing && (
-        // O cartão inteiro liga e desliga (23/12/2026: 5 pessoas tocavam no texto em 14 dias e nada acontecia)
-        <label htmlFor="ainda-vou-receber-toggle" className="flex cursor-pointer items-center justify-between gap-3 p-3 md:rounded-xl md:border md:border-surface-line md:bg-white">
-          <span className="flex min-w-0 items-start gap-2.5">
-            <MaterialIcon icon="hourglass_empty" size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3 md:hidden" />
-            <span className="flex min-w-0 flex-col">
-              <span className="text-sm font-medium text-ink">Ainda vou receber</span>
-              <span className="mt-0.5 text-xs text-ink-3">
-                {aindaVouReceber
-                  ? "Fica em \"A receber\". Toque em Recebi quando o dinheiro entrar."
-                  : "Sem marcar, a venda já entra como recebida."}
-              </span>
-            </span>
-          </span>
-          <Switch
-            id="ainda-vou-receber-toggle"
-            checked={aindaVouReceber}
-            onCheckedChange={handleAindaVouReceber}
-          />
-        </label>
-      )}
+      </div>
 
       {/* Delivery method */}
-      <MobileSection id="delivery" label="Entrega" icon="delivery_dining" summary={deliverySummary}>
+      <div className="space-y-2" role="group" aria-label="Entrega ou retirada">
+        <p className="text-sm font-medium text-ink">Entrega ou retirada</p>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            aria-pressed={deliveryMethod === "retirada"}
             onClick={() => setDeliveryMethod("retirada")}
-            className={`flex items-center gap-2 p-3 rounded-xl border transition-colors text-sm ${
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-3 text-sm transition-colors ${
               deliveryMethod === "retirada"
-                ? "border-brand bg-brand/5 text-brand font-medium"
+                ? "border-brand bg-brand/10 text-brand font-bold"
                 : "border-ink-shadow/10 bg-white text-ink-2 hover:bg-surface"
             }`}
           >
@@ -2254,6 +2218,7 @@ export default function SaleForm({
           </button>
           <button
             type="button"
+            aria-pressed={deliveryMethod === "delivery"}
             onClick={() => {
               setDeliveryMethod("delivery");
               // Preenche sozinho SO quando nao ha escolha a fazer. Com 2+ faixas nao
@@ -2263,9 +2228,9 @@ export default function SaleForm({
                 setDeliveryFee(deliveryFeeOptions[0].fee);
               }
             }}
-            className={`flex items-center gap-2 p-3 rounded-xl border transition-colors text-sm ${
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-3 text-sm transition-colors ${
               deliveryMethod === "delivery"
-                ? "border-brand bg-brand/5 text-brand font-medium"
+                ? "border-brand bg-brand/10 text-brand font-bold"
                 : "border-ink-shadow/10 bg-white text-ink-2 hover:bg-surface"
             }`}
           >
@@ -2297,7 +2262,7 @@ export default function SaleForm({
                 autoComplete="off"
               />
               {!customerAddress.trim() && (
-                <p className="text-xs text-ink-3 flex items-start gap-1.5">
+                <p className="text-sm text-ink-3 flex items-start gap-1.5">
                   <MaterialIcon icon="info" size={14} className="shrink-0 mt-0.5" />
                   Sem isso o cupom sai sem endereço e o entregador liga para você.
                 </p>
@@ -2321,7 +2286,7 @@ export default function SaleForm({
 
             {deliveryFeeOptions.length > 1 && (
               <div>
-                <p className="text-[11px] text-ink-3 mb-1.5">Sua tabela de frete:</p>
+                <p className="text-xs text-ink-3 mb-1.5">Sua tabela de frete:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {deliveryFeeOptions.map((opt) => {
                     const ativo = Number(deliveryFee) === opt.fee;
@@ -2330,7 +2295,7 @@ export default function SaleForm({
                         key={`${opt.label}-${opt.fee}`}
                         type="button"
                         onClick={() => setDeliveryFee(opt.fee)}
-                        className={`px-3 min-h-[40px] rounded-lg border text-xs transition-colors ${
+                        className={`px-3 min-h-[40px] rounded-lg border text-sm transition-colors ${
                           ativo
                             ? "border-brand bg-brand/5 text-brand font-semibold"
                             : "border-ink-shadow/10 bg-white text-ink-2 active:bg-surface-2"
@@ -2345,40 +2310,151 @@ export default function SaleForm({
             )}
           </div>
         )}
+      </div>
+
+      <div className="divide-y divide-surface-line overflow-hidden rounded-xl border border-surface-line bg-white md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent">
+      {/* "Ainda vou receber" fora da seção Pagamento: no celular ela nasce fechada e a
+          escolha ficava escondida (S12.1). */}
+      {!isEditing && (
+        // O cartão inteiro liga e desliga (23/12/2026: 5 pessoas tocavam no texto em 14 dias e nada acontecia)
+        <label htmlFor="ainda-vou-receber-toggle" className="flex cursor-pointer items-center justify-between gap-3 p-3 md:col-span-2 md:rounded-xl md:border md:border-surface-line md:bg-white">
+          <span className="flex min-w-0 items-start gap-2.5">
+            <MaterialIcon icon="hourglass_empty" size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3 md:hidden" />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-medium text-ink">Ainda vou receber</span>
+              <span className="mt-0.5 text-sm text-ink-3">
+                {aindaVouReceber
+                  ? "Fica em \"A receber\". Toque em Recebi quando o dinheiro entrar."
+                  : "Sem marcar, a venda já entra como recebida."}
+              </span>
+            </span>
+          </span>
+          <Switch
+            id="ainda-vou-receber-toggle"
+            checked={aindaVouReceber}
+            onCheckedChange={handleAindaVouReceber}
+          />
+        </label>
+      )}
+
+      {/* Discount */}
+      <MobileSection id="discount" label="Desconto" icon="sell" summary={discountSummary}>
+        <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-1 p-0.5 bg-surface rounded-lg border border-ink-shadow/10">
+            <button
+              type="button"
+              onClick={() => { setDiscountType("fixed"); setDiscountInput(0); }}
+              className={`min-h-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                discountType === "fixed"
+                  ? "bg-white text-brand shadow-sm"
+                  : "text-ink-3 hover:text-ink-2"
+              }`}
+            >
+              R$
+            </button>
+            <button
+              type="button"
+              onClick={() => { setDiscountType("percent"); setDiscountInput(0); }}
+              className={`min-h-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                discountType === "percent"
+                  ? "bg-white text-brand shadow-sm"
+                  : "text-ink-3 hover:text-ink-2"
+              }`}
+            >
+              %
+            </button>
+          </div>
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={discountType === "percent" ? 100 : undefined}
+            step={discountType === "percent" ? 1 : 0.01}
+            value={discountInput || ""}
+            onChange={(e) => {
+              let val = parseFloat(e.target.value) || 0;
+              if (discountType === "percent") val = Math.min(val, 100);
+              setDiscountInput(val);
+            }}
+            className="flex-1 bg-white text-right font-mono-numbers md:h-11"
+            placeholder={discountType === "percent" ? "0" : "0,00"}
+          />
+        </div>
+        {descontoManual > 0 && (
+          <p className="text-sm text-ink-3">
+            −{formatCurrency(descontoManual)} no subtotal
+          </p>
+        )}
+        {(creditoDisponivel > 0 || creditoUsado > 0) && (creditoLigado || usarCredito) && (
+          <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-ok-soft px-3 py-2" data-credito-cliente>
+            <div className="min-w-0 text-sm">
+              <p className="font-semibold text-ok-ink">
+                Crédito do cliente: {formatCurrency(creditoDisponivel)}
+              </p>
+              {usarCredito && (
+                <p className="text-sm text-ink-2">
+                  {creditoUsado > 0
+                    ? <>−{formatCurrency(creditoUsado)} nesta venda{creditoDisponivel - creditoUsado > 0.004 ? ` · sobram ${formatCurrency(creditoDisponivel - creditoUsado)}` : ""}</>
+                    : "Adicione os produtos para usar o crédito."}
+                </p>
+              )}
+            </div>
+            <Button type="button" size="sm" variant={usarCredito ? "outline" : "default"} className="shrink-0"
+              onClick={() => setUsarCredito((v) => !v)}>
+              {usarCredito ? "Não usar" : "Usar"}
+            </Button>
+          </div>
+        )}
+        {descontoManual > 0 && (
+          <div className="mt-2 space-y-2">
+            <label className="block text-sm font-semibold text-ink" htmlFor="venda-motivo-desconto">Motivo do desconto</label>
+            <select id="venda-motivo-desconto" value={descontoMotivo} onChange={(e) => setDescontoMotivo(e.target.value)}
+              className="h-11 w-full rounded-xl border border-surface-line bg-white px-3 text-sm text-ink">
+              {MOTIVOS_DESCONTO.map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
+            </select>
+            {descontoMotivo === "cupom" && (
+              <div>
+                <label className="block text-sm font-semibold text-ink" htmlFor="venda-codigo-cupom">Código do cupom</label>
+                <Input id="venda-codigo-cupom" value={descontoCodigo} maxLength={20} autoCapitalize="characters" autoComplete="off"
+                  onChange={(e) => setDescontoCodigo(limparCodigo(e.target.value))} className="bg-white font-mono uppercase" placeholder="Ex.: MAXIMASSAS10" />
+                <p className="mt-1 text-sm text-ink-3">Conta como o uso do cupom por este cliente (cada cliente usa uma vez).</p>
+              </div>
+            )}
+          </div>
+        )}
       </MobileSection>
 
       {/* Sale date */}
-      <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-3 py-1 md:justify-start md:rounded-xl md:border md:border-surface-line md:bg-white md:py-3">
+      <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-3 py-1 md:block md:min-h-0 md:space-y-2 md:p-0 md:pt-2">
         <span className="flex items-center gap-2.5 whitespace-nowrap text-sm font-medium text-ink">
-          <MaterialIcon icon="calendar_today" size={18} className="text-ink-3" />
+          <MaterialIcon icon="calendar_today" size={18} className="text-ink-3 md:hidden" />
           Data da venda
         </span>
         <Input
           type="date"
           value={saleDate}
           onChange={(e) => setSaleDate(e.target.value)}
-          className="w-auto border-0 bg-white px-0 text-right text-sm shadow-none md:w-40 md:border md:px-3 md:text-left"
+          className="w-auto border-0 bg-white px-0 text-right text-sm shadow-none md:h-11 md:w-full md:border md:px-3 md:text-left"
         />
       </label>
-      </div>
 
-      {/* Observações */}
-      <label className="block">
-        <span className="mb-2 flex items-center gap-2.5 text-sm font-medium text-ink">
-          <MaterialIcon icon="notes" size={18} className="text-ink-3 md:hidden" />
-          Observações
-        </span>
+      {/* Observações: 14% das vendas à mão. No celular é mais uma linha da lista. */}
+      <div className="md:col-span-2">
+      <MobileSection id="obs" label="Observações" icon="notes" summary={observacoes.trim() || "Nenhuma"}>
         <textarea
+          aria-label="Observações"
           value={observacoes}
           onChange={(e) => setObservacoes(e.target.value)}
-          placeholder="Ex: Entregar sábado até às 12h, deixar na portaria..."
+          placeholder="Ex.: entregar sábado até as 12h, deixar na portaria"
           rows={2}
           className="w-full resize-none rounded-xl border border-surface-line bg-white px-3 py-2.5 text-base focus:border-brand/30 focus:outline-none focus:ring-2 focus:ring-brand/20 md:text-sm"
         />
-      </label>
+      </MobileSection>
+      </div>
+      </div>
 
       {/* Summary: só quando há conta a mostrar. Sem desconto, frete nem taxa, repetia o total do rodapé. */}
-      {(!uiV2 || temConta) && (
+      {temConta && (
       <div className="space-y-2 rounded-xl border border-surface-line bg-white p-4">
         <div className="flex justify-between text-sm">
           <span className="text-ink-2">Subtotal</span>
@@ -2412,7 +2488,7 @@ export default function SaleForm({
               {dividido
                 ? `Taxa (${textoTaxaResumo})`
                 : `Taxa ${paymentMethod === "payment_link" ? "link" : paymentMethod === "pix" ? "PIX" : paymentMethod === "cash" ? "dinheiro" : "cartão"} (${cardFeePercent}%)`}
-              {feePassedToCustomer && <span className="text-xs text-ink-3 ml-1">(cliente paga)</span>}
+              {feePassedToCustomer && <span className="text-sm text-ink-3 ml-1">(cliente paga)</span>}
             </span>
             <span className={`font-medium font-mono-numbers ${feePassedToCustomer ? "text-ok-ink" : "text-brand"}`}>
               {feePassedToCustomer ? "+" : "-"} {formatCurrency(cardFeeAmount)}
@@ -2430,13 +2506,13 @@ export default function SaleForm({
         )}
 
         <div className="border-t border-ink-shadow/10 pt-2 flex justify-between">
-          <span className="font-medium text-ink">{uiV2 ? "Total da venda" : "Total a receber"}</span>
+          <span className="font-medium text-ink">Total da venda</span>
           <span className="font-bold text-lg text-ink font-mono-numbers">
             {formatCurrency(netValue)}
           </span>
         </div>
         {dividido && !divisaoErro && (
-          <p className="text-xs text-ink-2 text-right font-mono-numbers">
+          <p className="text-sm text-ink-2 text-right font-mono-numbers">
             {rotuloMetodo(paymentMethod)} {formatCurrency(parte1)} + {rotuloMetodo(metodo2)} {formatCurrency(parte2)}
           </p>
         )}
@@ -2445,47 +2521,18 @@ export default function SaleForm({
 
       {/* Actions — chave ligada: rodapé fixo com o total sempre à vista (S12.4). O -bottom-6/
           -mx-6 cobrem o respiro (p-6) do DialogContent, que é quem rola. */}
-      {uiV2 ? (
-        <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 px-4 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-ink-shadow/10 flex items-center gap-3">
-          <div className="flex flex-col shrink-0 min-w-0">
-            <span className="text-xs text-ink-3">Total</span>
-            <span className="font-bold text-xl text-ink font-mono-numbers leading-tight" aria-live="polite">
-              {formatCurrency(netValue)}
-            </span>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            className="hidden sm:inline-flex h-12 px-4 shrink-0"
-            disabled={isSubmitting}
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex-1 min-w-0 h-12 text-base bg-brand hover:bg-brand-dark text-white"
-          >
-            {isSubmitting ? (
-              <>
-                <MaterialIcon icon="progress_activity" size={16} className="animate-spin mr-2" />
-                Salvando...
-              </>
-            ) : isEditing ? (
-              "Salvar mudanças"
-            ) : (
-              "Registrar venda"
-            )}
-          </Button>
+      <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 px-4 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-ink-shadow/10 flex items-center gap-3">
+        <div className="flex flex-col shrink-0 min-w-0">
+          <span className="text-sm text-ink-3">Total</span>
+          <span className="whitespace-nowrap font-bold text-xl text-ink font-mono-numbers leading-tight" aria-live="polite">
+            {formatCurrency(netValue)}
+          </span>
         </div>
-      ) : (
-      <div className="flex gap-3">
         <Button
           type="button"
           variant="outline"
           onClick={onCancel}
-          className="flex-1"
+          className="hidden sm:inline-flex h-12 px-4 shrink-0"
           disabled={isSubmitting}
         >
           Cancelar
@@ -2493,7 +2540,7 @@ export default function SaleForm({
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="flex-1 bg-brand hover:bg-brand-dark text-white"
+          className="flex-1 min-w-0 h-12 text-base bg-brand hover:bg-brand-dark text-white"
         >
           {isSubmitting ? (
             <>
@@ -2501,13 +2548,12 @@ export default function SaleForm({
               Salvando...
             </>
           ) : isEditing ? (
-            "Atualizar Venda"
+            "Salvar mudanças"
           ) : (
-            "Registrar Venda"
+            "Registrar venda"
           )}
         </Button>
       </div>
-      )}
 
       {/* S12.3: aviso de venda que o robô já lançou. Não bloqueia: recompra no mesmo dia existe. */}
       <AlertDialog open={!!avisoRepetida} onOpenChange={(aberto) => !aberto && setAvisoRepetida(null)}>
@@ -2578,13 +2624,13 @@ export default function SaleForm({
 function BotoesBandeira({ bandeiras, ativa, onEscolher }) {
   return (
     <div className="flex flex-wrap items-center gap-2 -mt-1">
-      <span className="text-xs text-ink-3">Bandeira:</span>
+      <span className="text-sm text-ink-3">Bandeira:</span>
       {bandeiras.map((b) => (
         <button
           key={b.chave}
           type="button"
           onClick={() => onEscolher(b)}
-          className={`px-3 py-1.5 rounded-lg border-2 text-xs min-h-[36px] transition-colors ${
+          className={`px-3 py-1.5 rounded-lg border-2 text-sm min-h-10 transition-colors ${
             ativa === b.chave
               ? "border-brand bg-white text-brand font-bold"
               : "border-ink-shadow/10 bg-white text-ink-2 hover:border-ink-shadow/20"

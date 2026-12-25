@@ -98,7 +98,7 @@ export default function AdesaoRede({ franquias, onAbrir }) {
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${est.cor}`}>{est.rotulo}</span>
                     </p>
                     {det && <p className="mt-0.5 text-sm text-ink-2">{det}</p>}
-                    <p className="mt-0.5 text-xs text-ink-3" data-adesao-extra>{extrasAdesao(u)}</p>
+                    <p className="mt-0.5 text-sm text-ink-3" data-adesao-extra>{extrasAdesao(u)}</p>
                   </div>
                   {f && (
                     <button type="button" className={`${LINK_ACAO} -my-2 min-h-11 shrink-0`} onClick={() => onAbrir?.(f)}>

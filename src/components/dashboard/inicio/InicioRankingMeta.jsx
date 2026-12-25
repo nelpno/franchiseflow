@@ -1,6 +1,6 @@
-// S18.1 — 2º e 3º blocos da Início nova (chave ui_v2): ranking do mês (↑↓) e do dia; meta do
+// S18.1 — 2º e 3º blocos da Início nova: ranking do mês (↑↓) e do dia; meta do
 // dia + dias seguidos. Regras em src/lib/inicioMes.js (deltaRanking, metaDoDia,
-// diasSeguidosBatendoMeta) — as mesmas do RankingStreak da Início de sempre.
+// diasSeguidosBatendoMeta).
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
@@ -78,7 +78,7 @@ export function InicioRanking({ ranking, rankingDiaOk, rankingDiaFalhou = false,
   );
 }
 
-export function InicioMetaDia({ hoje, metaHoje, sequencia, resumosOk = true, onTentarDeNovo }) {
+export function InicioMetaDia({ hoje, metaHoje, sequencia, diaForte = null, resumosOk = true, onTentarDeNovo }) {
   const total = hoje.total;
   const temMeta = resumosOk && metaHoje !== null && metaHoje > 0;
   const pct = temMeta ? Math.min(100, Math.round((total / metaHoje) * 100)) : 0;
@@ -149,6 +149,8 @@ export function InicioMetaDia({ hoje, metaHoje, sequencia, resumosOk = true, onT
             <>
               <strong className="font-semibold text-ink">1 dia</strong> batendo a meta do dia
             </>
+          ) : diaForte ? (
+            diaForte
           ) : temMeta ? (
             "Bata a meta de hoje e comece uma sequência."
           ) : (

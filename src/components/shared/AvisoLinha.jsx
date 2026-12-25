@@ -15,6 +15,8 @@ const TOM = {
 
 export default function AvisoLinha({ tom = "maxi", icone, titulo, detalhe, acao, selo, to, href, onClick, solto = false }) {
   const t = TOM[tom] || TOM.maxi;
+  // Explicação comprida com ação ao lado virava uma coluna de 3 palavras por linha no celular: a ação desce.
+  const desce = !!acao && !selo && typeof detalhe === "string" && detalhe.length > 70;
   const clicavel = !!(to || href || onClick);
   const classe = [
     "flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left sm:px-5",
@@ -29,11 +31,17 @@ export default function AvisoLinha({ tom = "maxi", icone, titulo, detalhe, acao,
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold leading-snug text-ink">{titulo}</span>
-        {detalhe && <span className="mt-0.5 block text-xs leading-snug text-ink-2">{detalhe}</span>}
+        {detalhe && <span className="mt-0.5 block text-sm leading-snug text-ink-2">{detalhe}</span>}
+        {desce && (
+          <span className="mt-2 flex items-center text-sm font-semibold text-brand-dark sm:hidden">
+            {acao}
+            <MaterialIcon icon={href ? "open_in_new" : "chevron_right"} size={href ? 18 : 20} className={href ? "ml-1" : ""} aria-hidden="true" />
+          </span>
+        )}
       </span>
       {selo}
       {(acao || clicavel) && (
-        <span className="flex shrink-0 items-center text-sm font-semibold text-brand-dark">
+        <span className={`shrink-0 items-center text-sm font-semibold text-brand-dark ${desce ? "hidden sm:flex" : "flex"}`}>
           {acao}
           {clicavel && <MaterialIcon icon={href ? "open_in_new" : "chevron_right"} size={href ? 18 : 20} className={href && acao ? "ml-1" : ""} aria-hidden="true" />}
         </span>

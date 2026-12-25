@@ -21,7 +21,7 @@ const jornada = (feitas, agoraTitulo = "Fazer o primeiro pedido") => ({
       tarefas: [
         { id: "fiscal", tipo: "auto", titulo: "Confirmar os dados", feita: feitas.includes("fiscal") },
         { id: "dica_x", tipo: "dica", titulo: "Uma dica", feita: null },
-        { id: "p_whatsapp_ok", tipo: "confirmacao", titulo: "WhatsApp pronto", feita: feitas.includes("p_whatsapp_ok") },
+        { id: "cardapio", tipo: "auto", titulo: "Cardápio pronto", feita: feitas.includes("cardapio") },
       ],
     },
     {
@@ -33,8 +33,8 @@ const jornada = (feitas, agoraTitulo = "Fazer o primeiro pedido") => ({
   ],
 });
 
-test("só automáticas e confirmações contam", () => {
-  assert.deepEqual(tarefasFeitas(jornada(["fiscal", "p_whatsapp_ok"])), ["fiscal", "p_whatsapp_ok"]);
+test("só as tarefas que o dado marca contam", () => {
+  assert.deepEqual(tarefasFeitas(jornada(["fiscal", "cardapio", "dica_x"])), ["fiscal", "cardapio"]);
   assert.deepEqual(tarefasFeitas(null), []);
 });
 
@@ -70,13 +70,13 @@ test("chave por unidade", () => {
   assert.equal(chaveFeitas("maxiexemplo"), "primeiros_passos_feitas_maxiexemplo");
 });
 
-test("formato real do montarJornada: confirmação marcada entra, e o aviso usa o título dela", () => {
+test("formato real do montarJornada: o pedido enviado entra, e o aviso usa o título dele", () => {
   const antes = montarJornada({ franchise: {}, config: {}, facts: {}, items: {} });
-  const depois = montarJornada({ franchise: {}, config: {}, facts: {}, items: { p_whatsapp_ok: "2026-09-17T10:00:00Z" } });
-  assert.ok(!tarefasFeitas(antes).includes("p_whatsapp_ok"));
-  assert.ok(tarefasFeitas(depois).includes("p_whatsapp_ok"));
+  const depois = montarJornada({ franchise: {}, config: {}, facts: { first_order_at: "2026-09-17T10:00:00Z" }, items: {} });
+  assert.ok(!tarefasFeitas(antes).includes("pedido_enviado"));
+  assert.ok(tarefasFeitas(depois).includes("pedido_enviado"));
   const msg = mensagemPronto(depois, tarefasFeitas(antes));
-  assert.match(msg, /^Pronto: Meu WhatsApp Business está pronto/);
+  assert.match(msg, /^Pronto: Fazer o primeiro pedido/);
   assert.match(msg, /Próximo: /);
 });
 

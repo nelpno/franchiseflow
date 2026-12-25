@@ -17,12 +17,12 @@ import { Link } from "react-router-dom";
 import { FILTROS, nomesResumo, rotuloMesVerba, semVerba } from "@/lib/networkOverview";
 import { BTN_CONTORNO_MARCA } from "./adminUi";
 
-export default function ArrivalBanner({ origem, quantidade, unidade = ["unidade", "unidades"], oQueFazer, repare, saida, className = "" }) {
+function ArrivalBanner({ origem, quantidade, unidade = ["unidade", "unidades"], oQueFazer, repare, saida, className = "" }) {
   const temQtd = Number.isFinite(quantidade);
   return (
     <section
       aria-label="Por que você está aqui"
-      className={`flex flex-col gap-3 rounded-2xl bg-brand-soft p-5 sm:flex-row sm:items-start sm:gap-5 ${className}`}
+      className={`flex flex-col gap-3 rounded-2xl bg-brand-soft p-5 csm:flex-row csm:items-start csm:gap-5 ${className}`}
     >
       <div className="min-w-0 flex-1 space-y-1.5">
         <p className="text-xs font-bold uppercase tracking-wide text-brand-dark">

@@ -1,25 +1,23 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import MaterialIcon from "@/components/ui/MaterialIcon";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ENTRADA, ROTULO } from "@/components/vendedor/campos";
+import { BTN_PRIMARIO, BTN_SECUNDARIO } from "@/components/shared/adminUi";
 import { FranchiseInvite } from "@/entities/all";
 import { inviteFranchisee } from "@/api/functions";
 import { normalizarEmailConvite, primeiroNome } from "@/lib/convitesStatus";
 import { nomeDaUnidade } from "@/lib/franchiseUtils";
 import { invalidarFranquias } from "@/lib/franchisesCache";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
-import { getDisplayName } from "./cadastroLista";
 
 // Montado só quando há unidade a convidar; `emailInicial` evita redigitar no reenvio.
 export default function InviteDialog({ franchise, emailInicial = "", onClose, onRegistrado }) {
   const [email, setEmail] = useState(emailInicial);
+  const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
   const enviar = async () => {
-    if (!email) return;
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErro("Confira o e-mail: precisa ter @ e o final, como .com.");
     setEnviando(true);
     try {
       // Cria convite no banco (via entity: timeout de escrita + detecção de RLS)
@@ -57,33 +55,31 @@ export default function InviteDialog({ franchise, emailInicial = "", onClose, on
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-plus-jakarta">
-            <MaterialIcon icon="mail" size={20} />
-            Convidar para {getDisplayName(franchise)}
-          </DialogTitle>
+          <DialogTitle className="font-plus-jakarta">Convidar para {nomeDaUnidade(franchise)}</DialogTitle>
+          <DialogDescription className="text-sm text-ink-2">A pessoa recebe um e-mail para criar a senha e entrar no app.</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4 py-4" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
-          <div className="space-y-2">
-            <Label htmlFor="convite-email" className="text-sm font-semibold text-ink-2">E-mail do franqueado</Label>
-            <Input
+        <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+          <div>
+            <label htmlFor="convite-email" className={ROTULO}>E-mail</label>
+            <input
               id="convite-email"
               type="email"
-              placeholder="email@exemplo.com"
+              inputMode="email"
+              autoFocus
+              placeholder="nome@exemplo.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="rounded-xl border-none bg-surface-line"
+              aria-invalid={!!erro}
+              aria-describedby={erro ? "convite-erro" : undefined}
+              onChange={(e) => { setEmail(e.target.value); setErro(""); }}
+              className={ENTRADA}
             />
+            {erro && <p id="convite-erro" className="mt-1.5 text-sm text-err">{erro}</p>}
           </div>
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={!email || enviando} className="rounded-xl bg-brand font-bold text-white hover:bg-brand-dark">
-              <MaterialIcon icon="send" size={16} className="mr-2" />
-              {enviando ? "Enviando..." : "Enviar convite"}
-            </Button>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className={`${BTN_SECUNDARIO} min-h-11`}>Cancelar</button>
+            <button type="submit" disabled={enviando} className={`${BTN_PRIMARIO} min-h-11`}>{enviando ? "Enviando..." : "Enviar convite"}</button>
           </div>
         </form>
       </DialogContent>

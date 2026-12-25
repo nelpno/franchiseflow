@@ -1,18 +1,19 @@
 import React, { Suspense, lazy, useCallback, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { Skeleton } from "@/components/ui/skeleton";
 import FechamentoRede from "@/components/financeiro/FechamentoRede";
 import PageHeader from "@/components/shared/PageHeader";
 import MonthStepper from "@/components/shared/MonthStepper";
-import { PAGINA } from "@/components/shared/adminUi";
+import { PAGINA_DENSA } from "@/components/shared/adminUi";
 import { useAdminPendingCounts } from "@/hooks/useAdminPendingCounts";
 import { mesValido, somarMeses } from "@/lib/fechamentoRede";
 import { dataCurta } from "@/lib/adminFormat";
+import { voltaParaFicha } from "@/lib/networkOverview";
 
 // Só carregam no clique: o painel do ASAAS é grande e o resultado por unidade arrasta o
-// TabResultado + recharts. A aba padrão (Fechamento do mês) é 1 consulta agregada.
+// TabResultado. A aba padrão (Fechamento do mês) é 1 consulta agregada.
 const AsaasSetupPanel = lazy(() => import("@/components/financeiro/AsaasSetupPanel"));
 const FinanceiroPorUnidade = lazy(() => import("@/components/financeiro/FinanceiroPorUnidade"));
 
@@ -34,6 +35,7 @@ function Carregando() {
 }
 
 export default function Financeiro() {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { pending } = useAdminPendingCounts();
 
@@ -93,10 +95,11 @@ export default function Financeiro() {
   const situacaoHoje = `Situação de hoje, ${dataCurta(format(new Date(), "yyyy-MM-dd"))}`;
 
   return (
-    <div className={PAGINA}>
+    <div className={PAGINA_DENSA}>
       <PageHeader
-        titulo="Financeiro"
-        subtitulo="Quanto a rede vendeu, quem deve e quem precisa de atenção no mês."
+        titulo={tab === "porunidade" ? "Resultado da unidade" : "Financeiro"}
+        // aberta pela ficha, a volta é a do próprio cabeçalho
+        voltar={tab === "porunidade" && !voltaParaFicha(location) ? { onClick: () => irPara("fechamento"), label: "o fechamento do mês" } : undefined}
         mes={
           tab === "fechamento" ? (
             <MonthStepper mes={mes} min={mesMinimo} max={mesAtual} onChange={trocarMes} />
@@ -118,11 +121,11 @@ export default function Financeiro() {
                 // #19: a aba anuncia "N vencidas" — tocar nela já abre filtrado por
                 // ?situacao=vencido (achado MÉDIO 26/09: antes abria a lista inteira).
                 onClick={() => irPara(a.key, a.key === "mensalidades" && vencidas > 0 ? { situacao: "vencido" } : {})}
-                className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-sm sm:px-3 transition-colors ${
+                className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-sm csm:px-3 transition-colors ${
                   ativa ? "border-brand-dark font-semibold text-ink" : "border-transparent font-medium text-ink-3 hover:text-ink-2"
                 }`}
               >
-                <MaterialIcon icon={a.icon} size={16} className="hidden sm:inline-block" aria-hidden="true" />
+                <MaterialIcon icon={a.icon} size={16} className="hidden csm:inline-block" aria-hidden="true" />
                 {a.label}
               </button>
             );
@@ -150,7 +153,6 @@ export default function Financeiro() {
             franchiseId={franchiseId}
             initialMonth={mesValido(mesUrl, mesAtual, MESES_PARA_TRAS) ? mesUrl : null}
             onChangeFranchise={(evo) => atualizar({ franchise: evo })}
-            onVoltar={() => irPara("fechamento")}
           />
         </Suspense>
       )}

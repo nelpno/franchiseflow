@@ -1,4 +1,4 @@
-// S18.1 — 6º bloco da Início nova (chave ui_v2): "Quem chamar hoje" (o cartão de sempre,
+// S18.1 — 6º bloco da Início nova: "Quem chamar hoje" (o cartão de sempre,
 // DailyActionsList) com um CONVITE para a unidade que nunca usou (nenhuma linha em
 // contact_actions; medido 28/09: 21 de 66 unidades ativas, 17 delas vendendo).
 // O convite some sozinho no primeiro "Chamar" (a consulta roda de novo ao voltar à Início).
@@ -9,7 +9,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import DailyActionsList from "@/components/clientes/DailyActionsList";
 import { unidadeJaUsouQuemChamar } from "@/entities/inicio";
 import { cidadeDaUnidade } from "@/lib/customerActions";
-import { TOM_MAXI, BTN_PRIMARIO, LINK_ACAO } from "@/components/shared/adminUi";
+import { TOM_MAXI, LINK_ACAO } from "@/components/shared/adminUi";
 
 function Convite() {
   return (
@@ -21,18 +21,13 @@ function Convite() {
         <div className="min-w-0 space-y-1">
           <h2 className="font-plus-jakarta text-base font-bold text-ink">Conheça o “Quem chamar hoje”</h2>
           <p className="text-sm leading-relaxed text-ink-2">
-            Todo dia o app monta uma lista curta de clientes para você chamar no WhatsApp: quem quase
-            comprou, quem costuma comprar de novo e quem sumiu. A mensagem já vem pronta; é só tocar em Chamar.
+            A lista logo abaixo é nova todo dia: quem quase comprou, quem costuma repetir e quem sumiu.
+            A mensagem já vem pronta, é só tocar em Chamar.
           </p>
+          <Link to="/Tutoriais?abrir=clientes" className={LINK_ACAO}>
+            Como funciona?
+          </Link>
         </div>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link to="/MyContacts?aba=hoje" className={`${BTN_PRIMARIO} min-h-[44px]`}>
-          Ver a lista de hoje
-        </Link>
-        <Link to="/Tutoriais?abrir=clientes" className={LINK_ACAO}>
-          Como funciona?
-        </Link>
       </div>
     </section>
   );

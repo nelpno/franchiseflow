@@ -1,4 +1,4 @@
-// Período da tela Gestão › Resultado (versão nova, chave ui_v2), fora do JSX para testar.
+// Período da tela Gestão › Resultado (versão nova), fora do JSX para testar.
 // Testes: node src/lib/periodoResultado.test.mjs
 //
 // Pedido do Alex (13/10/2026): o dashboard antigo tinha "período total ou de tal a tal data" e

@@ -7,7 +7,6 @@
 import { differenceInCalendarDays, format } from "date-fns";
 import { parseDateOnly } from "./dateOnly.js";
 
-export const STATUS_ENCOMENDA = ["aberta", "pedida", "entregue", "cancelada"];
 export const ROTULO_STATUS = {
   aberta: "Aberta",
   pedida: "Pedida à fábrica",

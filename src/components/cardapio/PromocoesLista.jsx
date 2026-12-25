@@ -42,7 +42,7 @@ function Preco({ r, produtos }) {
   return (
     <>
       <span className={FORTE}>{formatBRL(r.preco)}</span>
-      {normal != null && normal > Number(r.preco) && <s className="text-xs tabular-nums text-ink-3">{formatBRL(normal)}</s>}
+      {normal != null && normal > Number(r.preco) && <s className="text-sm tabular-nums text-ink-3">{formatBRL(normal)}</s>}
     </>
   );
 }
@@ -87,7 +87,7 @@ export default function PromocoesLista({ painel, hojeISO, salvando, onAbrir, onE
             <MaterialIcon icon="add" size={20} aria-hidden="true" /> Nova
           </button>
         ) : (
-          <span className="text-xs font-semibold text-ink-3" data-promo-cheio>{MAX_PROMOS} de {MAX_PROMOS} em uso</span>
+          <span className="text-sm font-semibold text-ink-3" data-promo-cheio>{MAX_PROMOS} de {MAX_PROMOS} em uso</span>
         ))}
       </div>
 
@@ -108,13 +108,13 @@ export default function PromocoesLista({ painel, hojeISO, salvando, onAbrir, onE
                     <MaterialIcon icon="chevron_right" size={20} className="-mr-1 shrink-0 text-ink-3" aria-hidden="true" />
                   </span>
                   {p && (
-                    <span className="mt-2 flex items-start gap-2 rounded-xl bg-warn-soft px-3 py-2 text-xs font-medium leading-snug text-warn-ink" data-promo-problema>
+                    <span className="mt-2 flex items-start gap-2 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium leading-snug text-warn-ink" data-promo-problema>
                       <MaterialIcon icon="error_outline" size={16} className="shrink-0" aria-hidden="true" />{p}
                     </span>
                   )}
                   <span className="mt-1.5 block pr-20 leading-6">
                     <span className="mr-2.5 inline-flex items-baseline gap-1.5 whitespace-nowrap"><Preco r={r} produtos={produtos} /></span>
-                    <span className={`text-xs ${v.perto ? "font-semibold text-warn-ink" : "text-ink-3"}`}>{v.texto}{r.so_pix === true ? " · Só no Pix" : ""}</span>
+                    <span className={`text-sm ${v.perto ? "font-semibold text-warn-ink" : "text-ink-3"}`}>{v.texto}{r.so_pix === true ? " · Só no Pix" : ""}</span>
                   </span>
                 </button>
                 <button type="button" className={`${ENCERRAR} absolute bottom-0.5 right-4 sm:right-5`} onClick={() => setFim(i)} disabled={salvando} aria-label={`Encerrar ${r.nome}`}>Encerrar</button>
@@ -129,7 +129,7 @@ export default function PromocoesLista({ painel, hojeISO, salvando, onAbrir, onE
           <button type="button" onClick={() => onAbrir("livre")} disabled={salvando} className="block w-full touch-manipulation space-y-3 px-4 pb-1 pt-3 text-left transition-colors active:bg-surface sm:px-5 md:hover:bg-surface">
             <span className="block">
               <span className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-ink-3">O cliente lê no cardápio</span>
+                <span className="text-sm font-semibold text-ink-3">O cliente lê no cardápio</span>
                 <span className="flex items-center text-sm font-semibold text-brand-dark">Editar<MaterialIcon icon="chevron_right" size={20} aria-hidden="true" /></span>
               </span>
               {exibida
@@ -137,7 +137,7 @@ export default function PromocoesLista({ painel, hojeISO, salvando, onAbrir, onE
                 : <span className="mt-1 block rounded-xl bg-warn-soft px-3 py-2 text-sm leading-relaxed text-warn-ink" data-promo-sem-frase>Nada: falta a frase do cardápio. Toque e escreva uma, curta.</span>}
             </span>
             <span className="block">
-              <span className="block text-xs font-semibold text-ink-3">O robô oferece</span>
+              <span className="block text-sm font-semibold text-ink-3">O robô oferece</span>
               <span className="mt-1 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-ink-2">{texto || "Nada: o robô não está oferecendo promoção."}</span>
             </span>
           </button>

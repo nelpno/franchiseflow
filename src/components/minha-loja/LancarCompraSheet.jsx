@@ -116,7 +116,7 @@ function FormCompra({ franchiseId, inventoryItems, recentSuppliers, linkEstoque,
 
   const opcao = (i) => (
     <SelectItem key={i.id} value={i.id} className="min-h-10">
-      {nomeProduto(i.product_name)} <span className="text-xs text-ink-3">({numero(i.quantity)})</span>
+      {nomeProduto(i.product_name)} <span className="text-sm text-ink-3">({numero(i.quantity)})</span>
     </SelectItem>
   );
 
@@ -146,8 +146,8 @@ function FormCompra({ franchiseId, inventoryItems, recentSuppliers, linkEstoque,
           </SelectContent>
         </Select>
         {linkEstoque && !produto && (
-          <span className="text-xs font-normal text-ink-3">
-            Não está na lista? <Link to="/Gestao?tab=estoque" className={`${LINK_ACAO} !min-h-0 !text-xs`}>Cadastre no Estoque</Link>
+          <span className="text-sm font-normal text-ink-3">
+            Não está na lista? <Link to="/Gestao?tab=estoque" className={`${LINK_ACAO} !min-h-0 !text-sm`}>Cadastre no Estoque</Link>
           </span>
         )}
       </div>
@@ -171,7 +171,7 @@ function FormCompra({ franchiseId, inventoryItems, recentSuppliers, linkEstoque,
             Total da compra <strong className="font-plus-jakarta tabular-nums text-ink">{formatBRL(total)}</strong>
           </p>
           {medio !== null && (
-            <p className="mt-1 flex items-baseline justify-between gap-3 text-xs text-ink-3">
+            <p className="mt-1 flex items-baseline justify-between gap-3 text-sm text-ink-3">
               Custo médio, com os {numero(tinha)} que você já tem <span className="tabular-nums">{formatBRL(medio)}</span>
             </p>
           )}

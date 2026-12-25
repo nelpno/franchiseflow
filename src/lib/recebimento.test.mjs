@@ -9,22 +9,17 @@ function test(name, fn) {
   console.log(`ok - ${name}`);
 }
 
-test("chave desligada: nada muda, venda nasce a receber", () => {
-  assert.equal(nasceRecebida({ uiV2: false, isEditing: false, aindaVouReceber: false }), false);
-  assert.equal(nasceRecebida({ uiV2: false, isEditing: false, aindaVouReceber: true }), false);
-});
-
-test("chave ligada: venda nova nasce recebida", () => {
-  assert.equal(nasceRecebida({ uiV2: true, isEditing: false, aindaVouReceber: false }), true);
+test("venda nova nasce recebida", () => {
+  assert.equal(nasceRecebida({ isEditing: false, aindaVouReceber: false }), true);
 });
 
 test("'ainda vou receber' segura a venda como a receber", () => {
-  assert.equal(nasceRecebida({ uiV2: true, isEditing: false, aindaVouReceber: true }), false);
+  assert.equal(nasceRecebida({ isEditing: false, aindaVouReceber: true }), false);
 });
 
 test("editar nunca mexe no recebimento", () => {
-  assert.equal(nasceRecebida({ uiV2: true, isEditing: true, aindaVouReceber: false }), false);
-  assert.equal(nasceRecebida({ uiV2: true, isEditing: true, aindaVouReceber: true }), false);
+  assert.equal(nasceRecebida({ isEditing: true, aindaVouReceber: false }), false);
+  assert.equal(nasceRecebida({ isEditing: true, aindaVouReceber: true }), false);
 });
 
 test("patch de recebido e de estorno", () => {

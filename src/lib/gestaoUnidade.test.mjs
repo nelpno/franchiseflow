@@ -1,14 +1,14 @@
 // node src/lib/gestaoUnidade.test.mjs
 import assert from "node:assert/strict";
-import { mesesDaGestao, nomeProduto, pontosDaGestao, posicaoFechada } from "./gestaoUnidade.js";
+import { mesesDaGestao, nomeProduto, pontosDaGestao, posicaoFechada, retornoDoAnuncio } from "./gestaoUnidade.js";
 
 let n = 0;
 const test = (nome, fn) => { fn(); n++; };
 
 const rel = {
   meses: [
-    { mes: "2026-11", dias: 30, faturamento: 4000, vendas: 28, ticket_medio: 128.5, compras_a_fabrica: 0, verba_anuncio_bruta: 350, pessoas_que_escreveram: 100, vieram_do_anuncio: { compraram: 9 }, escreveram_por_conta: { compraram: 16 }, parcial_ate_ontem: false },
-    { mes: "2026-12", dias: 23, faturamento: 2000, vendas: 25, pessoas_que_escreveram: 0, parcial_ate_ontem: true, robo_disse_que_acabou: 60, chegaram_ao_pagamento_e_nao_compraram: 3 },
+    { mes: "2026-11", faturamento: 4000, vendas: 28, ticket_medio: 128.5, compras_a_fabrica: 0, verba_anuncio_bruta: 350, pessoas_que_escreveram: 100, vieram_do_anuncio: { compraram: 9 }, escreveram_por_conta: { compraram: 16 }, parcial: false },
+    { mes: "2026-12", faturamento: 2000, vendas: 25, pessoas_que_escreveram: 0, parcial: true, robo_disse_que_acabou: 60, chegaram_ao_pagamento_e_nao_compraram: 3 },
   ],
   estoque: { campeoes_de_venda_zerados: [{ produto: "Sofioli 4 Queijos - 700g", vendidos_60d: 18 }, { produto: "Nhoque - 1kg", vendidos_60d: 9 }] },
   comprovantes: { imagens_depois_do_pix_sem_venda_lancada: 2, datas: ["23/12", "23/12", "22/12"] },
@@ -53,6 +53,28 @@ test("pontosDaGestao: unidade sem problema não inventa ponto", () => {
   assert.deepEqual(pontosDaGestao({ meses: [{ mes: "2026-12", faturamento: 9000 }] }), []);
   assert.deepEqual(pontosDaGestao(null), []);
   assert.equal(nomeProduto("Massa de Pastel - 1kg (rolo)"), "Massa de Pastel 1kg (rolo)");
+});
+
+test("retornoDoAnuncio: verba líquida, igual ao quadro Retorno do anúncio; sem verba não inventa número", () => {
+  const r = retornoDoAnuncio({ verba_anuncio_bruta: 1000, anuncio: { vendas: 40, receita: 4300 } });
+  assert.equal(r.texto, "voltou 5,0×");
+  assert.ok(r.dica.includes("Cada venda custou R$ 21,50"));
+  assert.equal(retornoDoAnuncio({ verba_anuncio_bruta: null, anuncio: { vendas: 3, receita: 300 } }), null);
+  assert.equal(retornoDoAnuncio({ verba_anuncio_bruta: 350, anuncio: { vendas: 0, receita: 0 } }).custoPorVenda, null);
+  assert.equal(mesesDaGestao(rel)[0].retorno, null);
+});
+
+test("pontosDaGestao: anúncio, variedade e margem só quando fogem do normal", () => {
+  const m = { mes: "2026-11", faturamento: 9000, verba_anuncio_bruta: 1000, anuncio: { vendas: 10, receita: 860 } };
+  const base = { meses: [m], retorno_rede: { mes: "2026-11", mediana_por_real_bruto: 3.44 } };
+  const [p] = pontosDaGestao(base);
+  assert.equal(p.chave, "anuncio");
+  assert.equal(p.titulo, "Cada R$ 1 de anúncio voltou R$ 1,00 em venda");
+  assert.ok(p.texto.includes("R$ 4,00 ou mais"));
+  assert.deepEqual(pontosDaGestao({ ...base, meses: [{ ...m, anuncio: { vendas: 30, receita: 2000 } }] }), []);
+  const chaves = (sinais) => pontosDaGestao({ meses: [{ mes: "2026-12" }] }, { sinais }).map((x) => x.chave);
+  assert.deepEqual(chaves({ mix_distinct_30d: 8, mix_distinct_prev: 15, gross_margin_pct_30d: 77.5 }), ["variedade", "margem"]);
+  assert.deepEqual(chaves({ mix_distinct_30d: 0, mix_distinct_prev: 24, gross_margin_pct_30d: 49.8 }), []);
 });
 
 console.log(`gestaoUnidade.test.mjs: ${n} testes OK`);

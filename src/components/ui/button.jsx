@@ -8,7 +8,7 @@ const buttonVariants = cva(
   // Toque: 44px de altura no celular (area minima recomendada), compacto a partir de md:.
   // touch-manipulation tira o delay de 300ms do tap; active:scale da o feedback de toque
   // (perceptivel so no celular — no mouse o :active de clique e instantaneo).
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors touch-manipulation active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors touch-manipulation active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -24,10 +24,10 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-11 px-4 py-2 md:h-9",
-        sm: "h-11 rounded-md px-3 text-xs md:h-8",
-        lg: "h-12 rounded-md px-8 md:h-10",
-        icon: "h-11 w-11 md:h-9 md:w-9",
+        default: "h-11 px-4 py-2 md:h-10 toque:min-h-11",
+        sm: "h-11 rounded-md px-3 md:h-10 toque:min-h-11",
+        lg: "h-12 rounded-md px-8 md:h-11",
+        icon: "h-11 w-11 md:h-10 md:w-10",
       },
     },
     defaultVariants: {

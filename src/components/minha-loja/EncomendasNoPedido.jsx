@@ -68,7 +68,7 @@ export default function EncomendasNoPedido({ franchiseId, produtosDoPedido, soma
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block text-pretty text-sm font-semibold leading-snug text-ink">{e.cliente_nome}</span>
-                  <span className="block text-xs text-ink-2">
+                  <span className="block text-sm text-ink-2">
                     {formatDateOnly(e.entregar_em, "EEE, dd/MM")} · {rotuloPrazo(dias)} · {totalUnidades(e)} un.
                   </span>
                 </span>

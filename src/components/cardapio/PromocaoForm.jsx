@@ -1,4 +1,4 @@
-// Criar ou editar UMA promoção do Cardápio digital (ESPEC § 4.5–4.6; junção Meu robô × Cardápio 10/11/2026: ela mora aqui).
+// Criar ou editar UMA promoção do Cardápio digital (ESPEC  4.5–4.6; junção Meu robô × Cardápio 10/11/2026: ela mora aqui).
 // "Kit com preço fechado", "Leve N e ganhe %" e "Compre N, ganhe 1 brinde": o banco valida e gera o texto que o robô lê
 // (promotions_combo), com a mesma regra e o mesmo texto em lib/promocaoRegras.js para a prévia. "Escrever do meu jeito" =
 // a frase que o cliente lê (promocao_cliente, ≤ 160) + detalhes para o robô: só existe SEM kit/leve N/brinde ativo.
@@ -75,7 +75,7 @@ function PreviaKit({ regra, normal, produtos, onEscolha }) {
           const rot = todos.length > 1 ? `${String(i.rotulo || "").trim()}${ord ? ` (${ord})` : ""}` : ord ? `${ord} escolha` : "Escolha";
           const op = opcaoMaisCara(i, produtos);
           return (
-            <button key={`${k}-${u}`} type="button" className={`${TOQUE} flex min-h-11 items-center gap-2 px-4 py-1 text-xs text-ink-2`} onClick={() => onEscolha(k)} data-previa-escolha>
+            <button key={`${k}-${u}`} type="button" className={`${TOQUE} flex min-h-11 items-center gap-2 px-4 py-1 text-sm text-ink-2`} onClick={() => onEscolha(k)} data-previa-escolha>
               <span className="max-w-[45%] shrink-0">{rot}</span>
               <span className="flex min-w-0 flex-1 items-center justify-between gap-1 rounded-lg border border-surface-line px-2.5 py-1.5">
                 <span className="min-w-0 truncate">{op ? nomeCurtoProduto(op.produto) : "Escolha os sabores"}</span>
@@ -90,7 +90,7 @@ function PreviaKit({ regra, normal, produtos, onEscolha }) {
           {normal != null && <s className="mr-1 tabular-nums text-ink-3">{formatBRL(normal)}</s>}
           <b className="font-plus-jakarta text-xl font-extrabold tabular-nums text-brand-dark">{Number(regra.preco) > 0 ? formatBRL(regra.preco) : "R$ —"}</b>
         </span>
-        <span className="shrink-0 rounded-xl border border-dashed border-brand/50 px-3 py-2 text-xs font-semibold text-brand-dark" aria-hidden="true">Pôr o kit no pedido</span>
+        <span className="shrink-0 rounded-xl border border-dashed border-brand/50 px-3 py-2 text-sm font-semibold text-brand-dark" aria-hidden="true">Pôr o kit no pedido</span>
       </button>
     </div>
   );
@@ -241,12 +241,12 @@ export default function PromocaoForm({ painel, hojeISO, aberto, salvando, inicia
                 {ehEscolha(i) ? (
                   <button type="button" className="min-w-0 flex-1 touch-manipulation py-1 text-left active:text-brand-dark" onClick={() => setJanela({ escolha: k })} data-promo-escolha>
                     <span className="block text-sm font-semibold leading-snug text-ink">{nome}</span>
-                    <span className="mt-0.5 flex items-center text-xs font-semibold text-brand-dark">{nomesDoItem(i).length} sabores, mudar<MaterialIcon icon="chevron_right" size={16} aria-hidden="true" /></span>
+                    <span className="mt-0.5 flex items-center text-sm font-semibold text-brand-dark">{nomesDoItem(i).length} sabores, mudar<MaterialIcon icon="chevron_right" size={16} aria-hidden="true" /></span>
                   </button>
                 ) : (
                   <span className="min-w-0 flex-1 py-1">
                     <span className="block text-sm font-semibold leading-snug text-ink">{nome}</span>
-                    <span className="mt-0.5 block text-xs leading-snug text-ink-2">
+                    <span className="mt-0.5 block text-sm leading-snug text-ink-2">
                       {p ? <span className="tabular-nums">{formatBRL(p.preco)}</span> : <span className="font-semibold text-warn-ink">Saiu do Estoque</span>}
                       {p?.zerado && <span className="font-semibold text-warn-ink"> · Em falta</span>}
                     </span>
@@ -276,7 +276,7 @@ export default function PromocaoForm({ painel, hojeISO, aberto, salvando, inicia
     <button type="button" onClick={() => setJanela("produtos")} className="flex min-h-14 w-full touch-manipulation items-center gap-3 rounded-xl border border-surface-line px-3 py-2 text-left active:bg-surface md:hover:bg-surface" data-promo-add-produto>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-ink">{regra.itens.length === 1 ? "1 produto" : `${regra.itens.length} produtos`}</span>
-        <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-ink-2">{fixos.map(nomeCurtoProduto).join(", ")}</span>
+        <span className="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-2">{fixos.map(nomeCurtoProduto).join(", ")}</span>
       </span>
       <span className="flex shrink-0 items-center text-sm font-semibold text-brand-dark">Mudar<MaterialIcon icon="chevron_right" size={20} aria-hidden="true" /></span>
     </button>
@@ -307,7 +307,7 @@ export default function PromocaoForm({ painel, hojeISO, aberto, salvando, inicia
               <button key={s.preco} type="button" aria-pressed={preco === s.preco} onClick={() => por({ preco: comCentavos(s.preco) })} data-promo-sugestao
                 className={`${CHIP} min-h-12 flex-col justify-center gap-0 !rounded-xl px-1 leading-tight ${preco === s.preco ? CHIP_ATIVO : CHIP_INATIVO}`}>
                 <span className="font-semibold tabular-nums">{formatBRL(s.preco)}</span>
-                <span className="text-xs opacity-80">−{s.pct}%</span>
+                <span className="text-sm opacity-80">−{s.pct}%</span>
               </button>
             ))}
           </div>
@@ -359,7 +359,7 @@ export default function PromocaoForm({ painel, hojeISO, aberto, salvando, inicia
             <>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold leading-snug text-ink">{nomeCurtoProduto(nomeDoBrinde(regra))}</span>
-                {brinde && <span className="mt-0.5 block text-xs tabular-nums text-ink-2">{formatBRL(brinde.preco)}</span>}
+                {brinde && <span className="mt-0.5 block text-sm tabular-nums text-ink-2">{formatBRL(brinde.preco)}</span>}
               </span>
               <span className="flex shrink-0 items-center text-sm font-semibold text-brand-dark">Mudar<MaterialIcon icon="chevron_right" size={20} aria-hidden="true" /></span>
             </>

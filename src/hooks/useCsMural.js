@@ -1,9 +1,10 @@
 // Dados do CS compartilhados pelo Mural e pela Ficha: os DOIS leem o mesmo cartão, então o assunto, a
 // mensagem e o registro são iguais nas duas telas (Celso, 16/12/2026) e a troca de tela não baixa de novo.
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/AuthContext";
 import { getCsMural } from "@/entities/csMural";
-import { getConversasDaUnidade, getRelatorioUnidade } from "@/entities/csConversas";
+import { getConversasDaUnidade, getGestaoComprovantes, getGestaoRede, getGestaoUnidade } from "@/entities/csConversas";
 import { ADMIN_OVERVIEW_KEY } from "@/hooks/useAdminNetworkOverview";
 
 const PAPEIS = new Set(["admin", "manager", "customer_success"]);
@@ -34,16 +35,17 @@ export function useConversasDaUnidade(evo) {
 }
 
 // O relatório é refeito uma vez por noite (cron 07:40 UTC): 10 minutos de cache não envelhecem nada.
-export function useRelatorioUnidade(evo) {
+export function useGestaoUnidade(evo) {
   const { user } = useAuth();
-  return useQuery({
-    queryKey: ["cs-relatorio", evo],
-    queryFn: ({ signal }) => getRelatorioUnidade(evo, { signal }),
-    enabled: !!evo && PAPEIS.has(user?.role),
-    staleTime: 10 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
-    retry: 1,
-  });
+  const enabled = !!evo && PAPEIS.has(user?.role);
+  const cache = { staleTime: 10 * 60 * 1000, gcTime: 30 * 60 * 1000 };
+  const gestao = useQuery({ queryKey: ["gestao-unidade", evo], queryFn: ({ signal }) => getGestaoUnidade(evo, { signal }), enabled, retry: 1, ...cache });
+  // Igual para todas as fichas e muda uma vez por mês: um pedido por sessão, sem travar a tela se falhar.
+  const rede = useQuery({ queryKey: ["gestao-rede"], queryFn: ({ signal }) => getGestaoRede({ signal }), enabled: enabled && gestao.isSuccess, retry: false, staleTime: 12 * 60 * 60 * 1000, gcTime: 12 * 60 * 60 * 1000 });
+  // Só depois dos números e sem insistir: se falhar, some apenas o ponto do comprovante.
+  const comprovantes = useQuery({ queryKey: ["gestao-comprovantes", evo], queryFn: ({ signal }) => getGestaoComprovantes(evo, { signal }), enabled: enabled && gestao.isSuccess, retry: false, ...cache });
+  const data = useMemo(() => (gestao.data ? { ...gestao.data, retorno_rede: rede.data || null, comprovantes: comprovantes.data || null } : gestao.data), [gestao.data, rede.data, comprovantes.data]);
+  return { ...gestao, data };
 }
 
 /** Depois de registrar, concluir ou mandar para o Nelson: Mural, histórico e números se atualizam juntos. */

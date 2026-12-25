@@ -1,13 +1,16 @@
-// Unidades — lista de toda a rede com filtro/busca na URL. Fase 1B do redesenho do
-// admin (~/.claude/plans/admin-redesign-2026-09-26.md). Chegada pelo alerta "sem venda"
-// já cai filtrada aqui (princípio 2: chegada filtrada + "o que fazer" + "ver todas").
-import { useMemo } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+// Unidades: a lista de toda a rede, com filtro e busca na URL. É a única lista de unidades do admin desde 24/12/2026
+// ("Cadastro e convites" saiu do menu): daqui se abre a ficha, cria unidade (?nova=1) e cuida da equipe.
+import { lazy, Suspense, useMemo } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { createPageUrl } from "@/utils";
 import { useAuth } from "@/lib/AuthContext";
 import { useAdminNetworkOverview } from "@/hooks/useAdminNetworkOverview";
+import { useConvites } from "@/hooks/useCadastroUnidade";
+import { comConvites } from "@/lib/acessosUnidade";
+import { CHAVE_FRANQUIAS, listarFranquias } from "@/lib/franchisesCache";
 import {
   aplicarFiltro,
   buscar,
@@ -15,6 +18,7 @@ import {
   direcaoPadraoOrdem,
   isFiltroValido,
   isOrdemValida,
+  nomeCurto,
   ordenarPor,
   rotuloMesVerba,
 } from "@/lib/networkOverview";
@@ -29,16 +33,22 @@ import EmptyState from "@/components/shared/EmptyState";
 import ErrorState from "@/components/shared/ErrorState";
 import { CABECALHO_LISTA, LISTA, PAGINA } from "@/components/shared/adminUi";
 
+const NovaUnidade = lazy(() => import("@/components/unidades/NovaUnidade"));
+const EquipeSection = lazy(() => import("@/components/franchises/EquipeSection"));
+
 export default function Unidades() {
   const { user } = useAuth();
-  // CS vê a lista, mas o cadastro (Franchises) é só admin/gerente: sem botão que devolve para Hoje
+  // CS vê a lista; criar e abrir cadastro é de admin e gerente
   const podeCriar = user?.role === "admin" || user?.role === "manager";
   const location = useLocation();
   const veioDeHoje = location.state?.from === "hoje";
   const [searchParams, setSearchParams] = useSearchParams();
   // Mesma consulta e cache da Hoje (react-query, queryKey ['admin-overview']) — trocar
   // de tela não rebaixa os ~50 KB de novo.
-  const { overview: rows, isLoading: loading, error: loadError, refetch } = useAdminNetworkOverview();
+  const { overview, isLoading: loading, error: loadError, refetch } = useAdminNetworkOverview();
+  // o convite chega depois e só acende um filtro: a lista não espera por ele
+  const { data: convites } = useConvites({ enabled: podeCriar });
+  const rows = useMemo(() => comConvites(overview, convites), [overview, convites]);
   const error = loadError ? safeErrorMessage(loadError, "Não foi possível carregar as unidades.") : null;
 
   const filtroParam = searchParams.get("filtro");
@@ -66,6 +76,13 @@ export default function Unidades() {
     if (k === "todas") next.delete("filtro");
     else next.set("filtro", k);
     setSearchParams(next, { replace: true });
+  };
+
+  const abrirNova = (sim) => {
+    const next = new URLSearchParams(searchParams);
+    if (sim) next.set("nova", "1");
+    else next.delete("nova");
+    setSearchParams(next, { replace: true, state: location.state });
   };
 
   const irParaBusca = (v) => {
@@ -114,7 +131,7 @@ export default function Unidades() {
               placeholder="Buscar unidade ou pessoa"
               rotulo="Buscar unidade, franqueado ou cidade"
             />
-            {podeCriar && <AcaoPrincipal icone="add" rotulo="Nova unidade" to={`${createPageUrl("Franchises")}?novo=1`} />}
+            {podeCriar && <AcaoPrincipal icone="add" rotulo="Nova unidade" onClick={() => abrirNova(true)} />}
           </>
         }
       />
@@ -147,7 +164,7 @@ export default function Unidades() {
               />
             ) : (
               <>
-                <div className={`hidden ${GRID_COLS} gap-3 border-b border-surface-line md:grid ${CABECALHO_LISTA}`}>
+                <div className={`hidden ${GRID_COLS} gap-3 border-b border-surface-line clg:grid ${CABECALHO_LISTA}`}>
                   <OrdenarBotao chave="unidade" rotulo="Unidade" ativo={ordem === "unidade"} direcao={direcao} onClick={irParaOrdem} />
                   <div className="flex flex-col items-start gap-0.5">
                     <OrdenarBotao
@@ -181,18 +198,43 @@ export default function Unidades() {
                 </div>
                 <div className="divide-y divide-surface-line">
                   {visiveis.map((row) => (
-                    <UnidadeRow key={row.franchise_id} row={row} filtro={filtro} />
+                    <UnidadeRow key={row.franchise_id} row={row} filtro={filtro} podeCadastrar={podeCriar} />
                   ))}
                 </div>
               </>
             )}
           </div>
 
-          <p className="px-1 text-xs text-ink-3">
-            Unidades com menos de 30 dias ficam em &quot;Novas na trilha&quot;.
-          </p>
+          {podeCriar && <UnidadesDeTeste />}
+          {user?.role === "admin" && (
+            <Suspense fallback={null}>
+              <EquipeSection currentUser={user} />
+            </Suspense>
+          )}
         </>
       )}
+      {podeCriar && searchParams.get("nova") === "1" && (
+        <Suspense fallback={null}>
+          <NovaUnidade onClose={() => abrirNova(false)} />
+        </Suspense>
+      )}
     </div>
+  );
+}
+
+// As unidades de teste ficam fora dos números da rede; sem este atalho não haveria como chegar nelas.
+function UnidadesDeTeste() {
+  const { data } = useQuery({ queryKey: [...CHAVE_FRANQUIAS, "lista"], queryFn: () => listarFranquias(), staleTime: 60 * 1000 });
+  const teste = (data || []).filter((f) => f.is_test);
+  if (!teste.length) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 px-1 text-sm text-ink-3">
+      Unidades de teste:
+      {teste.map((f) => (
+        <Link key={f.id} to={`/Unidade?id=${encodeURIComponent(f.evolution_instance_id)}&aba=cadastro`} className="inline-flex min-h-10 items-center font-semibold text-brand-dark hover:underline">
+          {nomeCurto(f.name)}
+        </Link>
+      ))}
+    </p>
   );
 }

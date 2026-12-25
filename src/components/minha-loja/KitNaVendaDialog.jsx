@@ -79,7 +79,7 @@ export default function KitNaVendaDialog({ open, onOpenChange, kits, inventoryIt
                       <span className="min-w-0 font-semibold text-ink truncate">{String(k.nome || "Kit").trim()}</span>
                       <span className="shrink-0 font-mono-numbers font-semibold text-brand">{formatCurrency(Number(k.preco) || 0)}</span>
                     </span>
-                    {!m.ok && <span className="mt-1 block text-xs text-[#92400e]">{m.motivo} Arrume no Estoque ou no Cardápio digital.</span>}
+                    {!m.ok && <span className="mt-1 block text-sm text-warn-ink">{m.motivo} Arrume no Estoque ou no Cardápio digital.</span>}
                   </button>
                 </li>
               );
@@ -88,7 +88,7 @@ export default function KitNaVendaDialog({ open, onOpenChange, kits, inventoryIt
         )}
 
         {regra && montado && !montado.ok && (
-          <p className="rounded-xl bg-[#fffbeb] px-3 py-2 text-sm text-[#92400e]">{montado.motivo} Arrume no Estoque ou no Cardápio digital.</p>
+          <p className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn-ink">{montado.motivo} Arrume no Estoque ou no Cardápio digital.</p>
         )}
 
         {regra && montado?.ok && (
@@ -133,15 +133,15 @@ export default function KitNaVendaDialog({ open, onOpenChange, kits, inventoryIt
                 {conta.desconto > 0 ? (
                   <p className="flex justify-between font-semibold text-ok-ink"><span>Desconto (Promoção)</span><span className="font-mono-numbers">−{formatCurrency(conta.desconto)}</span></p>
                 ) : (
-                  <p className="text-xs text-[#92400e]">Com essas escolhas os produtos já saem por menos que o kit: entram pelo preço normal, sem desconto.</p>
+                  <p className="text-sm text-warn-ink">Com essas escolhas os produtos já saem por menos que o kit: entram pelo preço normal, sem desconto.</p>
                 )}
               </div>
             )}
 
             {falta.length > 0 && (
-              <div className="flex gap-1.5 rounded-xl bg-[#fffbeb] px-3 py-2">
+              <div className="flex gap-1.5 rounded-xl bg-warn-soft px-3 py-2">
                 <MaterialIcon icon="warning" size={16} className="mt-0.5 shrink-0 text-brand-gold" />
-                <p className="text-xs text-[#92400e]">
+                <p className="text-sm text-warn-ink">
                   Estoque não cobre: {falta.map((f) => `${f.nome} (tem ${f.tem}, o kit leva ${f.precisa})`).join("; ")}. A venda entra mesmo assim; confira o estoque.
                 </p>
               </div>

@@ -1,4 +1,4 @@
-// S18.1 — 4º bloco da Início nova (chave ui_v2): faturamento dos últimos 6 meses, pelas
+// S18.1 — 4º bloco da Início nova: faturamento dos últimos 6 meses, pelas
 // VENDAS (montarEvolucao em src/lib/inicioMes.js), nunca por daily_summaries.
 // 29/09: aba "7 dias" (montarUltimosDias) — as barras dia a dia da Início antiga (pedido de Santos).
 import React, { useState } from "react";
@@ -25,7 +25,7 @@ function Barras({ itens }) {
         return (
           <div key={m.chave} className="flex min-w-0 flex-col items-center gap-1" title={formatBRLInteger(m.valor)}>
             <div className="flex h-[112px] w-full flex-col items-center justify-end gap-1">
-              <span className={`text-[11px] tabular-nums ${m.atual ? "font-bold text-brand" : "text-ink-3"}`}>
+              <span className={`text-xs tabular-nums ${m.atual ? "font-bold text-brand" : "text-ink-3"}`}>
                 {m.valor > 0 ? formatBRLCompact(m.valor).replace("R$ ", "") : "—"}
               </span>
               <div
@@ -33,7 +33,7 @@ function Barras({ itens }) {
                 style={{ height: altura }}
               />
             </div>
-            <span className={`text-xs capitalize ${m.atual ? "font-bold text-ink" : "text-ink-2"}`}>{m.rotulo}</span>
+            <span className={`text-sm capitalize ${m.atual ? "font-bold text-ink" : "text-ink-2"}`}>{m.rotulo}</span>
           </div>
         );
       })}
@@ -73,7 +73,7 @@ export default function InicioEvolucao({ meses, dias, status, mediana, nomeMes, 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className={H3_CARTAO}>Evolução</h2>
-          <p className="text-xs text-ink-3">{emDias ? "faturamento por dia, em R$" : "faturamento por mês, em R$"}</p>
+          <p className="text-sm text-ink-3">{emDias ? "faturamento por dia, em R$" : "faturamento por mês, em R$"}</p>
         </div>
         <div className="flex gap-1.5" role="group" aria-label="Ver por">
           <button type="button" aria-pressed={!emDias} onClick={() => escolher("meses")} className={`${CHIP} ${!emDias ? CHIP_ATIVO : CHIP_INATIVO}`}>
@@ -93,7 +93,7 @@ export default function InicioEvolucao({ meses, dias, status, mediana, nomeMes, 
             <p className="mt-4 text-sm text-ink-2">Nenhuma venda nos últimos 7 dias.</p>
           )}
           {temDias && (
-            <p className="mt-3 text-xs text-ink-3">
+            <p className="mt-3 text-sm text-ink-3">
               Últimos 7 dias: {formatBRLInteger(totalDias)}, média de {formatBRLInteger(totalDias / dias.length)} por dia. A barra vermelha é hoje.
             </p>
           )}
@@ -105,9 +105,9 @@ export default function InicioEvolucao({ meses, dias, status, mediana, nomeMes, 
           ) : (
             <p className="mt-4 text-sm text-ink-2">Ainda sem vendas nos últimos meses.</p>
           )}
-          <p className="mt-3 text-xs text-ink-3">
+          <p className="mt-3 text-sm text-ink-3">
             {nomeMes ? `${nomeMes.charAt(0).toUpperCase()}${nomeMes.slice(1)} vai até hoje.` : "O mês atual vai até hoje."}
-            {mediana !== null && mediana !== undefined && ` Sua mediana dos 3 meses anteriores: ${formatBRLInteger(mediana)}.`}
+            {mediana !== null && mediana !== undefined && ` O seu normal nos 3 meses anteriores: ${formatBRLInteger(mediana)}.`}
             {status === "erro" && " Os meses mais antigos não carregaram agora."}
           </p>
           {status === "erro" && onTentarDeNovo && (

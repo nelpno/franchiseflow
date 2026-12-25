@@ -134,7 +134,3 @@ export async function marcarTodasComoLidas() {
   }
 }
 
-/** Só para teste: devolve o estado interno sem assinar. */
-export function _estadoAtual() {
-  return estado;
-}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { PurchaseOrder, getProductWeightMap } from "@/entities/all";
 import { supabase } from "@/api/supabaseClient";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,14 +41,14 @@ function linhaEntrega(order) {
   return linha.charAt(0).toUpperCase() + linha.slice(1);
 }
 
-export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChanged, uiV2 = false, franchiseName = null }) {
+export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChanged, franchiseName = null }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [orderItems, setOrderItems] = useState({});
   const [cancellingId, setCancellingId] = useState(null);
   const [confirmCancelId, setConfirmCancelId] = useState(null);
-  // S14.4 (chave ui_v2): imprimir o pedido para conferir a chegada.
+  // S14.4: imprimir o pedido para conferir a chegada.
   const [printMenuId, setPrintMenuId] = useState(null);
   const [printingId, setPrintingId] = useState(null);
 
@@ -167,7 +167,7 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
         <h4 className="text-sm font-medium text-ink mb-1 font-plus-jakarta">
           Nenhum pedido realizado ainda.
         </h4>
-        <p className="text-xs text-ink-2">
+        <p className="text-sm text-ink-2">
           Faça seu primeiro pedido tocando em &quot;Novo pedido&quot; acima.
         </p>
       </div>
@@ -219,7 +219,7 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
                           <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                             <span className="min-w-0">
                               <span className="block text-pretty text-ink">{nomeProduto(item.product_name)}</span>
-                              <span className="block text-xs tabular-nums text-ink-2">
+                              <span className="block text-sm tabular-nums text-ink-2">
                                 {qtdTexto(item.product_name, qtdValor)} x {formatBRL(precoDaUnidade(item.product_name, item.unit_price))}
                               </span>
                             </span>
@@ -238,7 +238,7 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
                     </p>
                   )}
 
-                  {uiV2 && items.length > 0 && order.status !== "cancelado" && (
+                  {items.length > 0 && order.status !== "cancelado" && (
                     printMenuId === order.id ? (
                       <div className="space-y-2">
                         <p className="text-sm text-ink-2">Imprimir para conferir a chegada. Escolha a versão:</p>
@@ -255,7 +255,7 @@ export default function PurchaseOrderHistory({ franchiseId, refreshKey, onChange
                               className="flex min-h-14 flex-col items-start justify-center rounded-xl border border-surface-line bg-white px-4 py-2 text-left touch-manipulation active:bg-surface-2 disabled:opacity-50 md:hover:border-ink-4"
                             >
                               <span className="text-sm font-semibold text-ink">{v.titulo}</span>
-                              <span className="text-xs text-ink-2">{v.apoio}</span>
+                              <span className="text-sm text-ink-2">{v.apoio}</span>
                             </button>
                           ))}
                         </div>

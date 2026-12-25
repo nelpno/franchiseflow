@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
 import { FranchiseConfiguration } from "@/entities/all";
-import { Card, CardContent } from "@/components/ui/card";
-import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import FranchiseForm from "@/components/franchises/FranchiseForm";
 import { saveFiscalData, missingFiscalFields } from "@/lib/saveFiscalData";
 
-// Gate do onboarding: se a franquia não tem todos os dados fiscais (email, CPF, endereço completo),
-// bloqueia o acesso ao checklist e pede que o franqueado complete.
-// Reusa FranchiseForm no modo "fiscal-only".
+// Formulário do passo 1 da trilha, dentro da tarefa "Conferir os dados": só aparece quando falta algum dado
+// fiscal (e-mail, CPF/CNPJ, endereço). Não trava os outros passos. O título e o porquê moram no FranchiseForm
+// (modo "fiscal-only"); o cartão dourado que repetia os dois saiu em 24/12/2026.
 //
 // Props:
 //   franchise: objeto da franquia (já carregado pelo Onboarding.jsx)
@@ -72,36 +70,21 @@ export default function FiscalDataGate({ franchise, onReady }) {
         cep: addressExtras?.cep,
         street_address: addressExtras?.street_address,
       });
-      toast.success("Dados fiscais salvos!");
+      toast.success("Dados salvos.");
       onReady?.();
     } catch (err) {
-      toast.error(safeErrorMessage(err, "Erro ao salvar. Tente novamente."));
+      toast.error(safeErrorMessage(err, "Não deu para salvar. Tente de novo."));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="space-y-4">
-      <Card className="bg-brand-gold/10 border-brand-gold/30">
-        <CardContent className="p-4 flex items-start gap-3">
-          <MaterialIcon icon="info" size={20} className="text-brand-gold-ink mt-0.5 shrink-0" />
-          <div className="text-sm text-brand-gold-ink">
-            <p className="font-semibold">Antes de começar, precisamos dos seus dados fiscais.</p>
-            <p className="mt-1">
-              São usados na mensalidade (ASAAS) e na emissão de notas fiscais.
-              Complete para seguir para os próximos passos.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <FranchiseForm
-        mode="fiscal-only"
-        initialData={initialData}
-        onSubmit={handleSubmit}
-        isSubmitting={saving}
-      />
-    </div>
+    <FranchiseForm
+      mode="fiscal-only"
+      initialData={initialData}
+      onSubmit={handleSubmit}
+      isSubmitting={saving}
+    />
   );
 }

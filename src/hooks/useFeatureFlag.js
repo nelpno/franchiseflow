@@ -3,6 +3,17 @@ import { getFeatureFlags } from '@/entities/all';
 import { useAuth } from '@/lib/AuthContext';
 import { isFeatureOn } from '@/lib/featureFlags';
 
+// Última resposta do banco para a unidade, guardada no aparelho (24/12/2026). Vale só até a de agora chegar
+// (~0,3 s): sem isto toda abertura desenhava primeiro a tela antiga, pulava para a nova e ainda pedia ao banco dados
+// que só a antiga usa. Desligar em emergência continua valendo na mesma abertura, assim que a resposta chega.
+const chaveLocal = (franchiseId) => `ff:chaves:${franchiseId}`;
+function chavesGuardadas(franchiseId) {
+  try { return JSON.parse(localStorage.getItem(chaveLocal(franchiseId))) || undefined; } catch { return undefined; }
+}
+function guardarChaves(franchiseId, chaves) {
+  try { localStorage.setItem(chaveLocal(franchiseId), JSON.stringify(chaves)); } catch { /* storage bloqueado */ }
+}
+
 /**
  * Estado bruto da query da chave (S9 P3, 28/09/2026, 2ª passada). Quem só quer o
  * booleano usa `useFeatureFlag` abaixo.
@@ -19,7 +30,7 @@ import { isFeatureOn } from '@/lib/featureFlags';
  * (qualquer "carregando" virava esqueleto, inclusive pra quem nunca vai ligar,
  * atrasando o menu de quem está OFF, que é a esmagadora maioria da rede).
  *
- *   const { value, isLoading } = useFeatureFlagState(FEATURE_KEYS.UI_V2);
+ *   const { value, isLoading } = useFeatureFlagState(FEATURE_KEYS.CARDAPIO_DIGITAL);
  */
 // `franchiseIdExplicito` (S17 P3, opcional): tela que mostra OUTRA unidade que não a do
 // contexto (admin em Financeiro › Por unidade) passa o evolution_instance_id exibido. Sem ele,
@@ -30,9 +41,14 @@ export function useFeatureFlagState(key, franchiseIdExplicito) {
   const queryClient = useQueryClient();
   const queryKey = ['feature-flags', franchiseId];
 
-  const { data, isError, isFetching } = useQuery({
+  const { data, isError, isFetching, isPlaceholderData } = useQuery({
     queryKey,
-    queryFn: ({ signal }) => getFeatureFlags(franchiseId, { signal }),
+    queryFn: async ({ signal }) => {
+      const chaves = await getFeatureFlags(franchiseId, { signal });
+      guardarChaves(franchiseId, chaves);
+      return chaves;
+    },
+    placeholderData: () => chavesGuardadas(franchiseId),
     enabled: !!franchiseId,
     staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000, // aba aberta o dia todo também obedece ao desligar
@@ -54,7 +70,7 @@ export function useFeatureFlagState(key, franchiseIdExplicito) {
   const eraLigadaAntes = isFeatureOn(queryClient.getQueryData(queryKey), key);
   const isLoading = isFetching && eraLigadaAntes && !value;
 
-  return { value, isLoading, resolved: data !== undefined };
+  return { value, isLoading, resolved: data !== undefined && !isPlaceholderData };
 }
 
 /**
@@ -62,7 +78,7 @@ export function useFeatureFlagState(key, franchiseIdExplicito) {
  * unidade = DESLIGADA (comportamento atual). Cache de 5 min: desligar em emergência vale
  * no próximo carregamento/foco da janela.
  *
- *   const uiV2 = useFeatureFlag(FEATURE_KEYS.UI_V2);
+ *   const uberLigado = useFeatureFlag(FEATURE_KEYS.CHAMAR_UBER);
  */
 export function useFeatureFlag(key, franchiseIdExplicito) {
   return useFeatureFlagState(key, franchiseIdExplicito).value;

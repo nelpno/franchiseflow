@@ -113,13 +113,13 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
     <div className="space-y-4">
       {semHorarioSalvo && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-warn-soft border border-warn/30">
-          <p className="text-xs text-warn-ink flex-1">
+          <p className="text-sm text-warn-ink flex-1">
             Ainda não há horário de entrega salvo. O de baixo é só uma sugestão: ajuste ou use como está.
           </p>
           <button
             type="button"
             onClick={() => onChange(ranges)}
-            className="px-3 py-2 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand-dark whitespace-nowrap"
+            className="px-3 py-2 rounded-lg bg-brand text-white text-sm font-bold hover:bg-brand-dark whitespace-nowrap"
           >
             Usar este horário
           </button>
@@ -128,14 +128,14 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
       {ranges.map((range, index) => (
         <div key={index} className="bg-white rounded-xl p-3 sm:p-4 border border-surface-line/10 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-2">
+            <span className="text-sm font-semibold text-ink-2">
               {generateLabel(range.days) || `Faixa ${index + 1}`}
             </span>
             {ranges.length > 1 && (
               <button
                 type="button"
                 onClick={() => removeRange(index)}
-                className="text-xs text-brand hover:underline flex items-center gap-1"
+                className="text-sm text-brand hover:underline flex items-center gap-1"
               >
                 <MaterialIcon icon="close" size={14} />
                 Remover
@@ -171,7 +171,7 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
 
           {/* Time selects */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-ink-2/60">Entrega das</span>
+            <span className="text-sm text-ink-3">Entrega das</span>
             <select
               className={inputClass}
               value={range.delivery_start || ""}
@@ -182,7 +182,7 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>
-            <span className="text-xs text-ink-2/60">às</span>
+            <span className="text-sm text-ink-3">às</span>
             <select
               className={inputClass}
               value={range.delivery_end || ""}
@@ -207,7 +207,7 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
               <div className="w-9 h-5 bg-surface-line rounded-full peer-checked:bg-brand transition-colors" />
               <div className="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow-sm peer-checked:translate-x-4 transition-transform" />
             </div>
-            <span className="text-xs font-semibold text-ink-2">Cobro taxa de entrega</span>
+            <span className="text-sm font-semibold text-ink-2">Cobro taxa de entrega</span>
           </label>
 
           {/* Fee rules */}
@@ -225,7 +225,7 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
 
           {/* Horário limite para pedidos */}
           <div className="space-y-2 mt-2 p-3 rounded-xl bg-surface">
-            <p className="text-xs font-semibold text-ink-2">
+            <p className="text-sm font-semibold text-ink-2">
               Quando você aceita pedidos para essa faixa?
             </p>
 
@@ -239,7 +239,7 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
               />
               <div>
                 <span className="text-sm font-medium text-ink-2">Pedido chegou, eu entrego</span>
-                <p className="text-[10px] text-ink-2/50">Aceito pedidos a qualquer hora dentro do horário da faixa</p>
+                <p className="text-xs text-ink-3">Aceito pedidos a qualquer hora dentro do horário da faixa</p>
               </div>
             </label>
 
@@ -255,7 +255,7 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
                 <span className="text-sm font-medium text-ink-2">Só entrego pedidos feitos até um horário</span>
                 {range.order_cutoff && (
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className="text-xs text-ink-2/60">Pedidos até:</span>
+                    <span className="text-sm text-ink-3">Pedidos até:</span>
                     <select
                       className={inputClass}
                       value={range.order_cutoff}
@@ -273,7 +273,7 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
             {range.order_cutoff && (
               <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-warn-soft border border-warn/30">
                 <MaterialIcon icon="info" size={14} className="text-warn-ink shrink-0" />
-                <p className="text-[10px] text-warn-ink">
+                <p className="text-xs text-warn-ink">
                   Pedidos após {range.order_cutoff} serão entregues no próximo dia disponível desta faixa
                 </p>
               </div>
@@ -297,10 +297,10 @@ export default function DeliveryScheduleEditor({ value = [], onChange }) {
       {/* Preview */}
       {ranges.length > 0 && (
         <div className="bg-surface rounded-xl p-3">
-          <p className="text-[10px] uppercase tracking-widest font-bold text-ink-2/50 mb-1">
+          <p className="text-xs uppercase tracking-widest font-bold text-ink-3 mb-1">
             O vendedor vai dizer:
           </p>
-          <p className="text-xs text-ink-2 italic">
+          <p className="text-sm text-ink-2 italic">
             "Entregamos {formatPreview()}"
           </p>
         </div>

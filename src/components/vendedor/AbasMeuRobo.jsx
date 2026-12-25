@@ -14,7 +14,7 @@ export const ABAS = [
 /** aConferir = números das abas com aviso; prontas = as completas (só aparece com a unidade em montagem). */
 export default function AbasMeuRobo({ aConferir = [], prontas = null }) {
   return (
-    <TabsList className="flex h-auto w-full justify-start gap-0 overflow-visible rounded-none border-b border-surface-line bg-transparent p-0 xl:gap-1">
+    <TabsList className="flex h-auto w-full justify-start gap-0 overflow-x-auto overflow-y-hidden rounded-none border-b border-surface-line bg-transparent p-0 xl:gap-1">
       {ABAS.map((a) => {
         const avisa = aConferir.includes(a.n);
         const pronta = !avisa && prontas?.includes(a.n);
@@ -22,7 +22,7 @@ export default function AbasMeuRobo({ aConferir = [], prontas = null }) {
           <TabsTrigger
             key={a.n}
             value={String(a.n)}
-            className="relative -mb-px min-h-14 min-w-0 flex-1 flex-col gap-0.5 rounded-none border-b-2 border-transparent px-0.5 pb-1.5 pt-1.5 text-xs font-medium text-ink-2 shadow-none data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-ink data-[state=active]:shadow-none md:min-h-14 xl:min-h-11 xl:flex-none xl:flex-row xl:gap-1.5 xl:px-3 xl:pb-2.5 xl:pt-2 xl:text-sm"
+            className="relative min-h-14 min-w-fit flex-1 flex-col gap-0.5 rounded-none border-b-2 border-transparent px-0 pb-1.5 pt-1.5 text-xs font-medium sm:text-sm text-ink-2 shadow-none data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-ink data-[state=active]:shadow-none md:min-h-14 xl:min-h-11 xl:flex-none xl:flex-row xl:gap-1.5 xl:px-3 xl:pb-2.5 xl:pt-2 xl:text-sm"
           >
             <span className="relative inline-flex">
               <MaterialIcon icon={a.icone} size={20} aria-hidden="true" />

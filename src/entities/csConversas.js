@@ -20,11 +20,19 @@ export async function getConversasDaUnidade(franchiseId, { signal, limite = 30 }
   return data || [];
 }
 
-/** Relatório de gestão da unidade (6 meses, estoque, produtos, posição na rede). ~3 s: carregar à parte. */
-export async function getRelatorioUnidade(franchiseId, { signal } = {}) {
-  let query = supabase.rpc("get_cs_relatorio_unidade", { p_evo: franchiseId });
+async function lerRpc(nome, franchiseId, signal) {
+  let query = franchiseId ? supabase.rpc(nome, { p_evo: franchiseId }) : supabase.rpc(nome);
   if (signal) query = query.abortSignal(signal);
   const { data, error } = await query;
   if (error) throw error;
   return data ?? null;
 }
+
+/** Gestão da unidade: 6 meses, retorno do anúncio, estoque, produtos e posição na rede. Só tabelas pequenas. */
+export const getGestaoUnidade = (franchiseId, { signal } = {}) => lerRpc("get_gestao_unidade", franchiseId, signal);
+
+/** Metade da rede no retorno do anúncio do último mês fechado: { mes, mediana_por_real_bruto }. Igual para todas as fichas. */
+export const getGestaoRede = ({ signal } = {}) => lerRpc("get_gestao_rede", null, signal);
+
+/** Imagens depois do Pix sem venda lançada. Lê conversas: pode demorar, por isso vem à parte. */
+export const getGestaoComprovantes = (franchiseId, { signal } = {}) => lerRpc("get_gestao_comprovantes", franchiseId, signal);

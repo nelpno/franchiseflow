@@ -3,8 +3,8 @@
 // `contact_id`; `event_id = purchase_manual_<sale_id>` (o Meta descarta o repetido).
 // Fire-and-forget: falha calada para não travar a tela.
 //
-// Quem chama (S6.2, 28/09/2026): o "Recebido" da lista (TabLancar, 1 venda ou em lote) e
-// a venda que já NASCE recebida no formulário (SaleForm, com a chave ui_v2). Estorno
+// Quem chama (S6.2, 28/09/2026): o "Recebido" da lista (TabLancar) e
+// a venda que já NASCE recebida no formulário (SaleForm). Estorno
 // (desmarcar) não desfaz o evento, e remarcar não manda de novo (capi_sent continua true).
 export async function fireCapiOnConfirm(saleId) {
   try {
@@ -21,16 +21,5 @@ export async function fireCapiOnConfirm(saleId) {
     });
   } catch {
     /* fail silent */
-  }
-}
-
-// Lote (confirmar várias): blocos de 5 com 200 ms entre eles.
-export async function fireCapiBatch(saleIds, batchSize = 5, gapMs = 200) {
-  for (let i = 0; i < saleIds.length; i += batchSize) {
-    const chunk = saleIds.slice(i, i + batchSize);
-    await Promise.all(chunk.map((id) => fireCapiOnConfirm(id)));
-    if (i + batchSize < saleIds.length) {
-      await new Promise((r) => setTimeout(r, gapMs));
-    }
   }
 }

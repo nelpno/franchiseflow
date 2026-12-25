@@ -4,26 +4,28 @@
 // Cada constante cita a regra do padrão. Mudar aqui muda todas as telas que usam.
 
 // P1 / P2 — invólucro da página (o fundo vem do Layout: a página não repinta bg-surface).
-export const PAGINA = "mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8";
+export const PAGINA = "mx-auto max-w-6xl space-y-6 px-4 py-6 csm:px-6 clg:px-8";
+
+// Tela de trabalho (lista longa, usada todo dia): menos ar entre os blocos.
+export const PAGINA_DENSA = "mx-auto max-w-6xl space-y-4 px-4 pb-6 pt-4 csm:px-6 csm:pt-6 clg:px-8";
 
 // C2 / C3 / C4 — cabeçalho.
-export const H1 = "font-plus-jakarta text-2xl font-extrabold tracking-tight text-ink sm:text-3xl";
+export const H1 = "font-plus-jakarta text-2xl font-extrabold tracking-tight text-ink csm:text-3xl";
 export const SUBTITULO = "mt-1 max-w-2xl text-sm text-ink-2";
 export const LINK_VOLTAR = "inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline";
 
 // K1 / K2 — cartão plano; K11 — título dentro do cartão.
-export const CARTAO = "rounded-2xl border border-surface-line bg-white p-4 sm:p-5";
+export const CARTAO = "rounded-2xl border border-surface-line bg-white p-4 csm:p-5";
 export const CARTAO_CLICAVEL = `${CARTAO} transition-colors hover:bg-surface`;
 export const H3_CARTAO = "font-plus-jakarta text-base font-bold text-ink";
 
 // K5 — os 3 cartões de tom permitidos.
-export const TOM_MAXI = "rounded-2xl border border-brand-gold-line bg-brand-gold-soft p-4 sm:p-5";
-export const TOM_CHEGADA = "rounded-2xl bg-brand-soft p-4 sm:p-5";
-export const TOM_ATENCAO = "rounded-2xl border border-warn/40 bg-warn-soft p-4 sm:p-5";
+export const TOM_MAXI = "rounded-2xl border border-brand-gold-line bg-brand-gold-soft p-4 csm:p-5";
+export const TOM_CHEGADA = "rounded-2xl bg-brand-soft p-4 csm:p-5";
+export const TOM_ATENCAO = "rounded-2xl border border-warn/40 bg-warn-soft p-4 csm:p-5";
 
 // K6 — indicador (número grande).
 export const ROTULO = "text-xs font-bold uppercase tracking-wide text-ink-3";
-export const NUMERO_GRANDE = "mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink sm:text-3xl";
 export const COMPARACAO = "mt-1 text-sm text-ink-2";
 
 // S1 / S2 — h2 fora de cartão.

@@ -12,7 +12,7 @@ import { classifySubscription, SITUACAO } from "@/lib/subscriptionStatus";
 
 const mesPorExtenso = (data) => format(data, "MMMM", { locale: ptBR });
 
-// S18 (P3 #7): a Início nova (chave ui_v2) já mostra a mensalidade no "Agora" (faixa perto do
+// S18 (P3 #7): a Início nova já mostra a mensalidade no "Agora" (faixa perto do
 // vencimento, ação prioritária quando vencida) e passa `ocultarMensalidade` para não repetir; e
 // `ocultarMarketing` quando a leitura do marketing falhou (o vazio viraria "registre a verba").
 // 24/12/2026: linhas iguais às do "Agora" (AvisoLinha); a verba leva direto ao quadro dela.

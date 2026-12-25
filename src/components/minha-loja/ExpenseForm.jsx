@@ -177,7 +177,7 @@ export default function ExpenseForm({ expense, franchiseId, currentUser, gastos 
 
       {atalhos.length > 0 && (
         <div role="group" aria-label="Gastos que você costuma lançar" className="!mt-2.5">
-          <p className="mb-1.5 text-xs text-ink-3">Você costuma lançar</p>
+          <p className="mb-1.5 text-sm text-ink-3">Você costuma lançar</p>
           <div className="flex flex-wrap gap-1.5">
             {atalhos.map((a) => {
               const ativo = porAtalho && a.descricao === descricao;
@@ -198,7 +198,7 @@ export default function ExpenseForm({ expense, franchiseId, currentUser, gastos 
           <Input ref={descricaoRef} value={descricao} onChange={(e) => escrever(e.target.value)} maxLength={200}
             placeholder="Ex.: conta de luz" autoComplete="off" enterKeyHint="next" className={CAMPO} />
         </label>
-        {entraSozinho && <p role="status" className="text-xs text-brand-gold-ink">{entraSozinho} Veja em Gastos do mês antes de lançar.</p>}
+        {entraSozinho && <p role="status" className="text-sm text-brand-gold-ink">{entraSozinho} Veja em Gastos do mês antes de lançar.</p>}
       </div>
 
       <div className={PAR_DE_CAMPOS}>
@@ -236,7 +236,7 @@ export default function ExpenseForm({ expense, franchiseId, currentUser, gastos 
             ))}
           </SelectContent>
         </Select>
-        {meta.help && categoria !== "outros" && <span className="text-xs font-normal text-ink-3">{meta.help}</span>}
+        {meta.help && categoria !== "outros" && <span className="text-sm font-normal text-ink-3">{meta.help}</span>}
       </div>
 
       <label className={ROTULO_CAMPO}>

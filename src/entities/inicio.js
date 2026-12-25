@@ -1,4 +1,4 @@
-// S18.1 (28/09/2026): leituras próprias da Início nova (chave ui_v2).
+// S18.1 (28/09/2026): leituras próprias da Início nova.
 // Arquivo à parte (como csMural.js/faturamentoDia.js) para não mexer no entities/all.js.
 import { supabase } from "@/api/supabaseClient";
 

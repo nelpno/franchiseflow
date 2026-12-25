@@ -12,7 +12,7 @@ export const ENTRADA = `h-11 ${BASE}`;
 export const AREA = `min-h-24 resize-y py-2.5 leading-relaxed ${BASE}`;
 export const INVALIDO = "!border-err ring-1 ring-err";
 export const ROTULO = "flex min-h-5 items-center gap-0.5 text-sm font-semibold text-ink-2";
-export const DICA = "text-xs leading-relaxed text-ink-3";
+export const DICA = "text-sm leading-relaxed text-ink-3";
 export const ACRESCENTAR = "inline-flex min-h-10 items-center gap-1.5 self-start rounded-xl text-sm font-semibold text-brand-dark hover:underline";
 
 /** Rótulo em cima, campo embaixo, dica no pé. `ajuda` = chave de helpTips.js (o "?"). */
@@ -54,7 +54,7 @@ export function Chave({ titulo, texto, ajuda, checked, onChange, disabled, child
             <label htmlFor={id} className="min-w-0 cursor-pointer text-sm font-semibold leading-snug text-ink">{titulo}</label>
             {ajuda && <HelpTip tip={ajuda} />}
           </span>
-          {texto && <label htmlFor={id} className="mt-0.5 block cursor-pointer text-xs leading-relaxed text-ink-2">{texto}</label>}
+          {texto && <label htmlFor={id} className="mt-0.5 block cursor-pointer text-sm leading-relaxed text-ink-2">{texto}</label>}
         </div>
         <BotaoChave id={id} checked={!!checked} disabled={disabled} onCheckedChange={onChange} />
       </div>
@@ -85,7 +85,7 @@ export function Escolha({ rotulo, ajuda, opcoes, valor, onChange }) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold leading-snug text-ink">{o.titulo}</span>
-                {o.texto && <span className="mt-0.5 block text-xs leading-relaxed text-ink-2">{o.texto}</span>}
+                {o.texto && <span className="mt-0.5 block text-sm leading-relaxed text-ink-2">{o.texto}</span>}
               </span>
             </label>
           );

@@ -26,7 +26,7 @@ module.exports = {
   			ink: {
   				DEFAULT: '#1b1c1d',   // texto principal
   				2: '#4a3d3d',         // secundario
-  				3: '#7a6d6d',         // terciario
+  				3: '#6b5f5f',         // apoio: 6:1 no branco e 5,4:1 nos fundos claros (era #7a6d6d, 4,48 na faixa cinza)
   				4: '#cac0c0',         // desabilitado/placeholder — nunca em icone clicavel
   				shadow: '#291715'     // so em opacidade baixa: borda e sombra dos cards
   			},
@@ -37,7 +37,7 @@ module.exports = {
   			},
   			ok: { DEFAULT: '#16a34a', ink: '#15803d', soft: '#f0fdf4' },
   			warn: { DEFAULT: '#d4af37', ink: '#92400e', soft: '#fef3c7' },
-  			err: { DEFAULT: '#dc2626', soft: '#fef2f2' },
+  			err: { DEFAULT: '#c81e1e', soft: '#fef2f2' },
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
@@ -113,5 +113,18 @@ module.exports = {
   		}
   	}
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // csm / cmd / clg: os mesmos 640 / 768 / 1024 de sm / md / lg, mas medidos no CONTEÚDO da página.
+    // De 768 px para cima o menu lateral fica aberto e come 256 px (Layout), então "md:" numa página
+    // liga a tabela do computador com só 512 px de espaço: era o que espremia as telas no tablet.
+    // Em página (fora de diálogo, que ocupa a janela toda) use estes no lugar de sm/md/lg.
+    ({ addVariant }) => {
+      addVariant("csm", "@media (min-width: 640px) and (max-width: 767.98px), (min-width: 896px)");
+      addVariant("cmd", "@media (min-width: 1024px)");
+      addVariant("clg", "@media (min-width: 1280px)");
+      // toque: tela de dedo de qualquer largura. O tablet entra no "md:" e ficava com botão de 36 px.
+      addVariant("toque", "@media (pointer: coarse)");
+    },
+  ],
 }

@@ -63,14 +63,9 @@ export default function CampoFrete({ order, rascunho, sugerir, status, onRascunh
     dica = <span className="font-semibold text-err">{invalido ? "valor inválido" : "não salvou"}</span>;
   } else if (origem === "acrescimo") {
     dica = <span className="text-ink-3">sem frete: acréscimo do pedido de {dataPedidoBase || "outra data"}</span>;
-  } else if (origem === "sugerido") {
-    dica = (
-      <span className="text-ink-3">
-        {local
-          ? `regra local: ${formatBRL(sugestao)} (último desta unidade em ${new Date(ultimoFrete.data).toLocaleDateString("pt-BR")})`
-          : `regra: ${formatBRL(sugestao)} por pedido`}
-      </span>
-    );
+  } else if (origem === "sugerido" && local) {
+    // A regra geral (tracejado = sugestão) está escrita uma vez no alto da lista; aqui só o que foge dela.
+    dica = <span className="text-ink-3">frete desta unidade: {formatBRL(sugestao)} em {new Date(ultimoFrete.data).toLocaleDateString("pt-BR")}</span>;
   } else if (semFrete || origem === "vazio") {
     dica = <span className="text-ink-3">sem frete</span>;
   }
@@ -78,7 +73,7 @@ export default function CampoFrete({ order, rascunho, sugerir, status, onRascunh
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-2">
-        <label className="relative block min-w-0 flex-1 sm:w-28 sm:flex-none">
+        <label className="relative block w-28 shrink-0">
           <span className="sr-only">Frete de {nomeUnidade}</span>
           <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-3">
             R$
@@ -103,7 +98,7 @@ export default function CampoFrete({ order, rascunho, sugerir, status, onRascunh
               }
             }}
             aria-invalid={invalido || undefined}
-            className={`h-11 w-full rounded-xl border bg-white pl-9 pr-2 text-right text-base font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/20 sm:h-10 sm:text-sm ${
+            className={`h-11 w-full rounded-xl border bg-white pl-9 pr-2 text-right text-base font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/20 csm:text-sm ${
               invalido || status === "erro"
                 ? "border-err text-err"
                 : origem === "sugerido" || origem === "acrescimo"
@@ -112,12 +107,12 @@ export default function CampoFrete({ order, rascunho, sugerir, status, onRascunh
             }`}
           />
         </label>
-        {semFrete || origem === "vazio" ? (
+        {!sugerir ? null : semFrete || origem === "vazio" ? (
           <button
             type="button"
             onMouseDown={manterFoco}
             onClick={() => usarValor(String(sugestao))}
-            className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-xs font-semibold text-brand-dark hover:bg-brand-soft sm:min-h-10"
+            className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-xs font-semibold text-brand-dark hover:bg-brand-soft"
           >
             Usar R$ {sugestao}
           </button>
@@ -126,14 +121,14 @@ export default function CampoFrete({ order, rascunho, sugerir, status, onRascunh
             type="button"
             onMouseDown={manterFoco}
             onClick={() => usarValor("0")}
-            className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-xs font-semibold text-ink-2 hover:bg-surface sm:min-h-10"
+            className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-xs font-semibold text-ink-2 hover:bg-surface"
             title="Acréscimo de outro pedido ou retirada na fábrica"
           >
             Sem frete
           </button>
         )}
       </div>
-      <div className="min-h-4 text-xs leading-4" aria-live="polite">{dica}</div>
+      <div className={`text-xs leading-4 ${dica ? "" : "sr-only"}`} aria-live="polite">{dica}</div>
     </div>
   );
 }

@@ -7,14 +7,16 @@ import { FILTROS, ORDEM_FILTROS, rotuloMesVerba } from "@/lib/networkOverview";
 // que já nomeia o mês em Hoje/Marketing/Ficha).
 export default function FiltroChips({ contagens, ativo, onSelect, rows = [] }) {
   const mes = rotuloMesVerba(rows);
+  // convite parado é caso raro: sem nenhum (ou para quem não vê convites) o chip não ocupa lugar
+  const isConviteVisivel = ativo === "convite" || contagens.convite > 0;
   const chipLabel = (k) => (k === "sem_verba" && mes ? `Sem verba de ${mes}` : FILTROS[k].chip);
   return (
     <div
       role="group"
       aria-label="Filtros"
-      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
+      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 csm:flex-wrap csm:overflow-visible"
     >
-      {ORDEM_FILTROS.map((k) => {
+      {ORDEM_FILTROS.filter((k) => k !== "convite" || isConviteVisivel).map((k) => {
         const isAtivo = ativo === k;
         return (
           <button

@@ -4,6 +4,7 @@
 //     voltar={{ to: "/Dashboard", label: "Hoje" }}      // opcional: "← Voltar para Hoje" (C4)
 //                                                      //   aceita { to, state, label } ou { onClick, label }
 //                                                      //   ou o retorno de voltarDaFicha(location) ({ to, label })
+//                                                      //   sem ele, tela aberta pela ficha da unidade ganha a volta sozinha
 //     acima="Sábado, 26 de setembro"                   // opcional: linha acima do h1 (só a saudação do Hoje, C10)
 //     titulo="Financeiro"                              // h1 sem ícone (C2)
 //     subtitulo="Quanto a rede vendeu no mês."         // uma frase, sem dica de teclado (C3)
@@ -21,8 +22,9 @@
 //     placeholder="Buscar unidade ou pessoa" rotulo="Buscar por unidade, franqueado ou cidade" />
 //   <AcaoPrincipal icone="add" rotulo="Nova unidade" onClick={…} />   // vira ícone de 44 px no celular
 //   <AcaoPrincipal icone="add" rotulo="Novo cartão" onClick={…} sempreComTexto />
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { voltaParaFicha } from "@/lib/networkOverview";
 import { BTN_PRIMARIO, H1, LINK_VOLTAR, SUBTITULO } from "./adminUi";
 
 function Voltar({ voltar }) {
@@ -42,11 +44,13 @@ function Voltar({ voltar }) {
 }
 
 export default function PageHeader({ voltar, acima, titulo, subtitulo, mes, situacao, acao, acaoNaLinha = false, className = "" }) {
+  const location = useLocation();
+  const volta = voltar || voltaParaFicha(location);
   const direita = mes || situacao || acao;
   return (
     <header className={`space-y-1 ${className}`}>
-      {voltar && <Voltar voltar={voltar} />}
-      <div className={acaoNaLinha ? "flex min-h-11 items-center justify-between gap-3" : "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"}>
+      {volta && <Voltar voltar={volta} />}
+      <div className={acaoNaLinha ? "flex min-h-11 items-center justify-between gap-3" : "flex flex-col gap-4 csm:flex-row csm:items-end csm:justify-between"}>
         <div className="min-w-0">
           {acima && <p className="text-sm text-ink-3">{acima}</p>}
           <h1 className={H1}>{titulo}</h1>
@@ -54,9 +58,9 @@ export default function PageHeader({ voltar, acima, titulo, subtitulo, mes, situ
         </div>
         {acaoNaLinha && acao}
         {direita && !acaoNaLinha && (
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap sm:justify-end">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 csm:w-auto csm:shrink-0 csm:flex-nowrap csm:justify-end">
             {mes || (situacao && <p className="text-sm text-ink-3">{situacao}</p>)}
-            {acao && <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">{acao}</div>}
+            {acao && <div className="flex w-full min-w-0 items-center gap-2 csm:w-auto">{acao}</div>}
           </div>
         )}
       </div>
@@ -68,7 +72,7 @@ export default function PageHeader({ voltar, acima, titulo, subtitulo, mes, situ
 // `placeholder` curto (até ~24 caracteres); a frase completa vai em `rotulo` (sr-only).
 export function BuscaCabecalho({ id, value, onChange, placeholder = "Buscar", rotulo, className = "" }) {
   return (
-    <div className={`relative min-w-0 flex-1 sm:w-72 sm:flex-none ${className}`}>
+    <div className={`relative min-w-0 flex-1 csm:w-72 csm:flex-none ${className}`}>
       <label htmlFor={id} className="sr-only">
         {rotulo || placeholder}
       </label>
@@ -94,11 +98,11 @@ export function BuscaCabecalho({ id, value, onChange, placeholder = "Buscar", ro
 // vira só o ícone num quadrado de 44 px (C6), com o rótulo no aria-label.
 export function AcaoPrincipal({ icone, rotulo, onClick, to, state, sempreComTexto = false, disabled, className = "" }) {
   const compacta = icone && !sempreComTexto;
-  const classe = `${BTN_PRIMARIO} h-11 shrink-0 ${compacta ? "w-11 px-0 sm:w-auto sm:px-4" : ""} ${className}`;
+  const classe = `${BTN_PRIMARIO} h-11 shrink-0 ${compacta ? "w-11 px-0 csm:w-auto csm:px-4" : ""} ${className}`;
   const conteudo = (
     <>
       {icone && <MaterialIcon icon={icone} size={18} aria-hidden="true" />}
-      <span className={compacta ? "sr-only sm:not-sr-only" : ""}>{rotulo}</span>
+      <span className={compacta ? "sr-only csm:not-sr-only" : ""}>{rotulo}</span>
     </>
   );
   if (to) {

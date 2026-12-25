@@ -43,6 +43,22 @@ export function linhaDaSemana(x) {
   ].join(", ");
 }
 
+const TIPO_IMPACTO = { reuniao: "reunião", mensagem: "mensagem" };
+
+/** Últimos 60 dias: menos que isso quase não há unidade com "depois" para medir. */
+export function trechoDoImpacto(agora = new Date()) {
+  const fim = hojeSP(agora);
+  return { ini: somarDias(fim, -60), fim };
+}
+
+/** "Depois de mensagem, 9 de 23 unidades venderam mais que as não chamadas." Com menos de 5 casos, diz que é pouco. */
+export function linhasDoImpacto(impacto) {
+  return (impacto?.grupos || []).filter((g) => num(g.n) > 0).map((g) => ({
+    tipo: g.tipo,
+    texto: `Depois de ${TIPO_IMPACTO[g.tipo] || g.tipo}, ${num(g.acima_do_controle)} de ${num(g.n)} ${num(g.n) === 1 ? "unidade vendeu" : "unidades venderam"} mais que as não chamadas${num(g.n) < 5 ? " (poucos casos para concluir)" : ""}.`,
+  }));
+}
+
 const DESFECHOS = [
   ["resolvido", "resolvido", "resolvidos"],
   ["combinado_feito", "combinado feito", "combinados feitos"],

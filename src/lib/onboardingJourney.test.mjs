@@ -4,7 +4,7 @@
 // completos em todas as unidades novas, então FRANCHISE_OK/CONFIG_COMPLETA valem para
 // todos os cenários abaixo (só o que muda é `facts`/`items`/completude do wizard).
 import assert from "node:assert/strict";
-import { montarJornada, CHAVES_CONFIRMACAO, CHAVES_MAXI_V2 } from "./onboardingJourney.js";
+import { montarJornada, proximoGanho, CHAVES_MAXI_V2 } from "./onboardingJourney.js";
 
 let passed = 0;
 function test(name, fn) {
@@ -53,10 +53,8 @@ const CONFIG_SO_FISCAL = {
   city: "Teste - SP",
 };
 
-test("CHAVES_CONFIRMACAO e CHAVES_MAXI_V2 batem com journeySteps.js", () => {
-  assert.deepEqual(CHAVES_CONFIRMACAO, ["p_whatsapp_ok", "p_espaco_ok", "p_pedido_ok"]);
+test("CHAVES_MAXI_V2 batem com journeySteps.js", () => {
   assert.deepEqual(CHAVES_MAXI_V2, [
-    "maxi_contrato", "maxi_kickoff",
     "maxi_redes", "maxi_grupo", "maxi_validacao",
     "maxi_anuncios",
   ]);
@@ -75,16 +73,15 @@ test("Santa Isabel: robô respondeu e cardápio prontos, sem pedido -> agora = 1
       first_sale_at: null,
       first_sale_with_contact_at: null,
     },
-    items: {}, // sem p_whatsapp_ok
+    items: {},
   });
 
   const passoRobo = jornada.passos.find((p) => p.id === "robo");
   const cardapio = passoRobo.tarefas.find((t) => t.id === "cardapio");
   const roboRespondeu = passoRobo.tarefas.find((t) => t.id === "robo_respondeu");
-  const pWhatsappOk = passoRobo.tarefas.find((t) => t.id === "p_whatsapp_ok");
   assert.equal(cardapio.feita, true);
   assert.equal(roboRespondeu.feita, true);
-  assert.equal(pWhatsappOk.feita, false);
+  assert.equal(passoRobo.pronto, true, "robô atendendo fecha o passo sem nenhum toque");
 
   const passoPedido = jornada.passos.find((p) => p.id === "pedido");
   assert.equal(passoPedido.tarefas.find((t) => t.id === "pedido_enviado").feita, false);
@@ -113,11 +110,12 @@ test("Robô e espaço prontos, pedido a caminho: agora = esperar a entrega (pass
     franchise: FRANCHISE_OK,
     config: CONFIG_COMPLETA,
     facts: { has_catalog: true, first_bot_reply_at: "2026-11-30T12:00:00Z", first_order_at: "2026-11-29T20:00:00Z" },
-    items: { p_whatsapp_ok: true, p_espaco_ok: true },
+    items: {},
   });
   assert.equal(jornada.agora.passoId, "espaco");
   assert.equal(jornada.agora.passoNumero, 4);
   assert.equal(jornada.agora.tarefaId, "pedido_entregue");
+  assert.equal(jornada.agora.espera, true);
 });
 
 test("ordem dos passos: dados, pedido, robô, espaço e chegada, lançamento", () => {
@@ -223,32 +221,18 @@ test("legado: maxi_grupo entra pela chave antiga 4-4, marcado como legado", () =
   assert.equal(maxiRedes.feito, false);
 });
 
-test("legado: '1-1' não migra para maxi_contrato (era automático falso)", () => {
-  const jornada = montarJornada({
-    franchise: FRANCHISE_OK,
-    config: CONFIG_COMPLETA,
-    facts: {},
-    items: { "1-1": true, "1-2": true },
-  });
-  const passoDados = jornada.passos.find((p) => p.id === "dados");
-  const maxiContrato = passoDados.maxi.find((m) => m.id === "maxi_contrato");
-  const maxiKickoff = passoDados.maxi.find((m) => m.id === "maxi_kickoff");
-  assert.equal(maxiContrato.feito, false);
-  assert.equal(maxiKickoff.feito, false);
-});
-
 test("maxi direto (chave nova) marca feito com data, sem legado", () => {
   const jornada = montarJornada({
     franchise: FRANCHISE_OK,
     config: CONFIG_COMPLETA,
     facts: {},
-    items: { maxi_contrato: "2026-09-01T10:00:00Z" },
+    items: { maxi_redes: "2026-09-01T10:00:00Z" },
   });
-  const passoDados = jornada.passos.find((p) => p.id === "dados");
-  const maxiContrato = passoDados.maxi.find((m) => m.id === "maxi_contrato");
-  assert.equal(maxiContrato.feito, true);
-  assert.equal(maxiContrato.legado, false);
-  assert.equal(maxiContrato.feitoEm, "2026-09-01T10:00:00Z");
+  const passoRobo = jornada.passos.find((p) => p.id === "robo");
+  const maxiRedes = passoRobo.maxi.find((m) => m.id === "maxi_redes");
+  assert.equal(maxiRedes.feito, true);
+  assert.equal(maxiRedes.legado, false);
+  assert.equal(maxiRedes.feitoEm, "2026-09-01T10:00:00Z");
 });
 
 test("tudo feito: completo=true, agora=null, porcentagem=100, sem aviso", () => {
@@ -264,17 +248,7 @@ test("tudo feito: completo=true, agora=null, porcentagem=100, sem aviso", () => 
       first_sale_at: "2026-09-15T14:01:26Z",
       first_sale_with_contact_at: "2026-09-15T14:05:00Z",
     },
-    items: {
-      p_whatsapp_ok: true,
-      p_espaco_ok: true,
-      p_pedido_ok: true,
-      maxi_contrato: true,
-      maxi_kickoff: true,
-      maxi_redes: true,
-      maxi_grupo: true,
-      maxi_validacao: true,
-      maxi_anuncios: true,
-    },
+    items: {},
   });
 
   assert.equal(jornada.completo, true);
@@ -294,6 +268,34 @@ test("cardápio digital (11/12/2026): só conta ligado E com o link na bio", () 
   const lanc = montarJornada({ ...base, config: CONFIG_SO_FISCAL }).passos.find((p) => p.id === "lancamento");
   assert.deepEqual(lanc.tarefas.map((t) => t.id), ["meta_business", "posts_do_mes", "cardapio_digital", "avise_conhecidos", "primeira_venda"]);
   assert.equal(lanc.total, 2);
+});
+
+test("cardápio ligado sem o link na bio: a trilha pede só a bio", () => {
+  const cardapio = (config) =>
+    montarJornada({ franchise: FRANCHISE_OK, facts: {}, items: {}, config }).passos.find((p) => p.id === "lancamento").tarefas.find((t) => t.id === "cardapio_digital");
+  const soBio = cardapio({ ...CONFIG_COMPLETA, cardapio_link_bio_em: null });
+  assert.match(soBio.titulo, /bio/);
+  assert.equal(soBio.destinos[0].rotulo, "Pegar o meu link");
+  assert.equal(soBio.destinos[0].href, "/CardapioDigital?de=primeiros-passos");
+  assert.match(cardapio({ ...CONFIG_COMPLETA, cardapio_digital_ativo: false }).titulo, /^Ligar/);
+  assert.match(cardapio(CONFIG_COMPLETA).titulo, /^Ligar/);
+});
+
+test("nenhuma tarefa depende de toque: só o dado do sistema marca, e p_* gravado não muda nada", () => {
+  const base = { franchise: FRANCHISE_OK, config: CONFIG_SO_FISCAL, facts: {} };
+  const semToque = montarJornada({ ...base, items: {} });
+  const comToque = montarJornada({ ...base, items: { p_whatsapp_ok: "2026-12-01T10:00:00Z", p_espaco_ok: true, p_pedido_ok: true } });
+  assert.deepEqual(comToque, semToque);
+  assert.equal(semToque.passos.reduce((n, p) => n + p.total, 0), 8);
+});
+
+test("próximo ganho: singular, plural e vazio", () => {
+  const robo = montarJornada({ franchise: FRANCHISE_OK, config: CONFIG_SO_FISCAL, facts: { first_order_at: "2026-11-29T20:00:00Z" }, items: {} });
+  assert.equal(proximoGanho(robo), "Faltam 3 tarefas para o robô atender.");
+  const quase = montarJornada({ franchise: FRANCHISE_OK, config: CONFIG_COMPLETA, facts: { first_order_at: "2026-11-29T20:00:00Z" }, items: {} });
+  assert.equal(proximoGanho(quase), "Falta 1 tarefa para o robô atender.");
+  assert.equal(proximoGanho({ passos: [], agora: null }), "");
+  assert.equal(proximoGanho(null), "");
 });
 
 test("toda tarefa tem resumo curto (a tela mostra só ele; o texto longo fica em Como fazer)", () => {

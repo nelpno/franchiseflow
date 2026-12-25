@@ -48,7 +48,7 @@ export default function PaymentMatrix({ methods, entrega, retirada, onChangeEntr
                   <MaterialIcon icon={m.icon} size={20} className="shrink-0 text-ink-3" aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block font-semibold leading-snug text-ink">{m.label}</span>
-                    {COMO_PAGA[m.value] && <span className="block text-xs leading-snug text-ink-3">{COMO_PAGA[m.value]}</span>}
+                    {COMO_PAGA[m.value] && <span className="block text-sm leading-snug text-ink-3">{COMO_PAGA[m.value]}</span>}
                   </span>
                 </span>
               </td>

@@ -10,7 +10,7 @@ export function useAdminPendingCounts() {
   const { user } = useAuth();
   const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-pending-counts"],
     queryFn: () => getAdminPendingCounts(),
     enabled: isAdminOrManager,
@@ -18,5 +18,5 @@ export function useAdminPendingCounts() {
     refetchOnWindowFocus: true,
   });
 
-  return { pending: isAdminOrManager ? (data ?? null) : null, isLoading: isAdminOrManager && isLoading, error };
+  return { pending: isAdminOrManager ? (data ?? null) : null, isLoading: isAdminOrManager && isLoading, error, refetch };
 }

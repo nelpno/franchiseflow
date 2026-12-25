@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { nomeDaUnidade } from "@/lib/franchiseUtils";
@@ -13,15 +14,21 @@ export default function FranchiseSelector({ franchises }) {
 
   if (!franchises || franchises.length === 0) return null;
 
-  // Single franchise — show name only
+  // Uma unidade só: o nome leva à Início; na própria Início, volta ao topo
+  // (dez/2026: 74 toques sem resposta aqui em 14 dias).
   if (franchises.length === 1) {
     return (
-      <div className="min-w-0 flex h-10 items-center gap-2 px-3 rounded-xl bg-brand/5 text-sm font-medium text-brand">
+      <Link
+        to="/Dashboard"
+        aria-label={`${nomeDaUnidade(franchises[0])}: ir para a Início`}
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        className="min-w-0 flex h-11 items-center gap-2 px-3 rounded-xl bg-brand/5 text-sm font-medium text-brand transition-colors active:bg-brand/10 md:h-10 md:hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
         <MaterialIcon icon="storefront" size={16} className="shrink-0" />
         <span className="min-w-0 truncate max-w-[160px]">
           {nomeDaUnidade(franchises[0])}
         </span>
-      </div>
+      </Link>
     );
   }
 
@@ -41,7 +48,7 @@ export default function FranchiseSelector({ franchises }) {
         value={selectedFranchise?.id || ""}
         onChange={handleChange}
         aria-label="Selecionar unidade"
-        className="min-w-0 h-10 w-full max-w-[220px] cursor-pointer appearance-none truncate rounded-xl border-none bg-brand/5 pl-9 pr-8 text-sm font-medium text-brand outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        className="min-w-0 h-11 w-full max-w-[220px] md:h-10 cursor-pointer appearance-none truncate rounded-xl border-none bg-brand/5 pl-9 pr-8 text-sm font-medium text-brand outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         style={{ WebkitAppearance: "none" }}
       >
         {franchises.map((f) => (

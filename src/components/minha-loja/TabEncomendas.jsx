@@ -193,7 +193,7 @@ export default function TabEncomendas({
                   <span className="rounded-full bg-brand-gold-soft px-2 py-0.5 text-xs font-semibold text-brand-gold-ink">{ROTULO_STATUS.pedida}</span>
                 )}
               </p>
-              {tel && <p className="font-mono-numbers text-xs text-ink-2">{formatPhone(tel)}</p>}
+              {tel && <p className="font-mono-numbers text-sm text-ink-2">{formatPhone(tel)}</p>}
             </div>
             <ul className="space-y-0.5 text-sm text-ink">
               {itensValidos(enc.itens).map((it, i) => (
@@ -204,7 +204,7 @@ export default function TabEncomendas({
               ))}
             </ul>
             {enc.obs?.trim() && (
-              <p className="w-fit max-w-full whitespace-pre-wrap break-words rounded-md bg-warn-soft/50 px-2 py-1 text-xs text-warn-ink">
+              <p className="w-fit max-w-full whitespace-pre-wrap break-words rounded-md bg-warn-soft/50 px-2 py-1 text-sm text-warn-ink">
                 {enc.obs.trim()}
               </p>
             )}
@@ -248,7 +248,7 @@ export default function TabEncomendas({
           </div>
         )}
         {ativa && enc.sale_id && (
-          <p className="mt-2 flex items-center gap-1 text-xs text-ok-ink">
+          <p className="mt-2 flex items-center gap-1 text-sm text-ok-ink">
             <MaterialIcon icon="check_circle" size={16} />
             Venda já registrada
           </p>
@@ -294,7 +294,7 @@ export default function TabEncomendas({
           <MaterialIcon icon="add_circle" size={18} />
           Nova encomenda
         </Button>
-        <div role="group" aria-label="Situação" className="grid h-12 grid-cols-3 gap-0.5 rounded-xl border border-surface-line bg-white p-[3px] md:h-11 md:w-[26rem]">
+        <div role="group" aria-label="Situação" className="grid h-12 grid-cols-3 gap-0.5 rounded-xl border border-surface-line bg-white p-[3px] md:w-[26rem]">
           {FILTROS.map((f) => {
             const ativo = filtro === f.value;
             return (
@@ -320,7 +320,7 @@ export default function TabEncomendas({
             );
           })}
         </div>
-        <p className="text-xs text-ink-2 md:ml-auto md:max-w-xs md:text-right">
+        <p className="text-sm text-ink-2 md:ml-auto md:max-w-xs md:text-right">
           Só baixa o estoque e entra no faturamento quando você toca em <strong className="font-semibold">Já entreguei</strong>.
         </p>
       </div>
@@ -349,7 +349,7 @@ export default function TabEncomendas({
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-ink-2">
+              <p className="text-sm text-ink-2">
                 Soma de {abertas.length === 1 ? "1 encomenda ainda não pedida" : `${abertas.length} encomendas ainda não pedidas`}. Na{" "}
                 <Link to="/Gestao?tab=reposicao" className="font-semibold text-brand-dark underline underline-offset-2">Reposição</Link>{" "}
                 um toque soma isso ao seu pedido.
@@ -441,7 +441,7 @@ export default function TabEncomendas({
               <button
                 type="button"
                 onClick={soMarcarEntregue}
-                className="w-fit text-left text-xs font-semibold text-brand-dark underline underline-offset-2 min-h-[32px]"
+                className="w-fit text-left text-sm font-semibold text-brand-dark underline underline-offset-2 min-h-[32px]"
               >
                 Já lancei esta venda por fora
               </button>
@@ -656,13 +656,13 @@ function FormEncomenda({ onFechar, encomenda, franchiseId, currentUser, contacts
                       className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-surface min-h-[44px]"
                     >
                       <span className="text-sm font-medium text-ink">{c.nome || "Sem nome"}</span>
-                      <span className="text-xs text-ink-2">{c.telefone ? formatPhone(c.telefone) : "sem telefone"}</span>
+                      <span className="text-sm text-ink-2">{c.telefone ? formatPhone(c.telefone) : "sem telefone"}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-            {contactId && <p className="text-xs text-ok-ink">Cliente da sua lista.</p>}
+            {contactId && <p className="text-sm text-ok-ink">Cliente da sua lista.</p>}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

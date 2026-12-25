@@ -4,7 +4,7 @@
 // Controle positivo: sem este mapa, /MinhaLoja?tab=estoque cairia no fallback
 // /Vendas (era o bug que este teste trava) — comentado abaixo, ao lado do caso real.
 import assert from "node:assert";
-import { resolveMinhaLojaRedirect } from "./navRedirects.js";
+import { resolveFranchisesRedirect, resolveMinhaLojaRedirect } from "./navRedirects.js";
 
 // ── As 3 abas antigas da Gestão continuam indo pra Gestão (nunca some) ──
 assert.equal(resolveMinhaLojaRedirect({ tab: "resultado" }), "/Gestao?tab=resultado");
@@ -47,4 +47,12 @@ assert.equal(
   "/Vendas?phone=5511999998888"
 );
 
-console.log("navRedirects.test.mjs: OK (%d asserts)", 9);
+// ── cadastro antigo (/Franchises): avisos do sino e favoritos continuam chegando ──
+assert.equal(resolveFranchisesRedirect({ id: "franquia a", openSheet: "1" }), "/Unidade?id=franquia%20a&aba=cadastro");
+assert.equal(resolveFranchisesRedirect({ novo: "1" }), "/Unidades?nova=1");
+assert.equal(resolveFranchisesRedirect({ filtro: "convite" }), "/Unidades?filtro=convite");
+assert.equal(resolveFranchisesRedirect({ filtro: "sem_email" }), "/Unidades?filtro=convite");
+assert.equal(resolveFranchisesRedirect({ filtro: "passos" }), "/Unidades?filtro=novas");
+assert.equal(resolveFranchisesRedirect(), "/Unidades");
+
+console.log("navRedirects.test.mjs: OK");

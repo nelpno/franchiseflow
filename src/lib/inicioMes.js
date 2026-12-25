@@ -1,4 +1,4 @@
-// S18.1 (28/09/2026): números da Início nova (chave ui_v2), fora do JSX para testar.
+// S18.1 (28/09/2026): números da Início nova, fora do JSX para testar.
 // Testes: node src/lib/inicioMes.test.mjs
 //
 // - "O mês — você contra você": faturamento do mês até HOJE (Brasília) contra o MESMO trecho do
@@ -10,7 +10,7 @@
 //   linha de daily_summaries por data, dias sem venda contam como zero) + 10%, com pelo menos 7
 //   dias de base. Cada dia passado é comparado com a meta DAQUELE dia — até 28/09 a sequência
 //   comparava todos os dias passados com a meta de hoje (defeito corrigido para todas as
-//   unidades, com a chave ligada ou não: RankingStreak.jsx usa diasSeguidosBatendoMeta).
+//   unidades: o cartão de ranking e meta usa diasSeguidosBatendoMeta).
 // - Evolução: faturamento por mês, 6 meses, sempre pelas vendas (nunca daily_summaries).
 // - A receber: o MESMO recorte da caixa "A receber" da tela Vendas (6 meses, vendasAReceber).
 import { format, getDate, getDaysInMonth, parseISO, startOfMonth, subDays, subMonths } from "date-fns";
@@ -142,7 +142,7 @@ export function arredondarPerto(v) {
  * Textos do cartão do mês (tom de cuidado: comparar com ela mesma e mostrar o próximo passo).
  * `brl` = formatador de reais (a tela passa formatBRLInteger).
  */
-export function textosInicioMes(m, brl) {
+export function textosInicioMes(m, brl, { melhorDe = null } = {}) {
   if (!m) return null;
   const titulo = `${capitalizar(m.nomeMes)} até hoje`;
   const c = m.comparacao;
@@ -157,17 +157,17 @@ export function textosInicioMes(m, brl) {
   let comparacao = null;
   if (c) {
     comparacao = c.mesInteiro
-      ? `Até o dia ${m.dia}: ${brl(m.faturamento)}, contra ${brl(c.antes)} em ${c.mesAnterior} inteiro.`
-      : `Até o dia ${m.dia}: ${brl(m.faturamento)}, contra ${brl(c.antes)} no mesmo trecho de ${c.mesAnterior}.`;
+      ? `Em ${c.mesAnterior} inteiro: ${brl(c.antes)}.`
+      : `Em ${c.mesAnterior}, até o dia ${m.dia}: ${brl(c.antes)}.`;
   }
 
   let ritmo = null;
   if (m.ritmo && m.mediana !== null) {
-    ritmo = `No ritmo de agora, ${m.nomeMes} fecha perto de ${brl(arredondarPerto(m.ritmo.projecao))}. Sua mediana dos últimos 3 meses é ${brl(m.mediana)}.`;
+    ritmo = `No ritmo de agora, ${m.nomeMes} fecha perto de ${brl(arredondarPerto(m.ritmo.projecao))}. Nos últimos 3 meses, o seu normal foi ${brl(m.mediana)}.`;
   } else if (m.ritmo) {
     ritmo = `No ritmo de agora, ${m.nomeMes} fecha perto de ${brl(arredondarPerto(m.ritmo.projecao))}.`;
   } else if (m.mediana !== null) {
-    ritmo = `Sua mediana dos últimos 3 meses é ${brl(m.mediana)}.`;
+    ritmo = `Nos últimos 3 meses, o seu normal foi ${brl(m.mediana)}.`;
   }
 
   // P3 S18 #8: cada mensagem leva o seu tom — "ok" (conquista, verde) ou "acao" (próximo passo).
@@ -177,14 +177,17 @@ export function textosInicioMes(m, brl) {
     proximoPasso = {
       tom: "acao",
       texto: p.diasRestantes > 1
-        ? `Para chegar na sua mediana faltam ${brl(p.falta)}: cerca de ${brl(Math.ceil(p.porDia))} por dia até o fim do mês.`
-        : `Para chegar na sua mediana faltam ${brl(p.falta)} hoje.`,
+        ? `Para chegar no seu normal faltam ${brl(p.falta)}: cerca de ${brl(Math.ceil(p.porDia))} por dia até o fim do mês.`
+        : `Para chegar no seu normal faltam ${brl(p.falta)} hoje.`,
     };
   } else if (p && p.falta > 0) {
-    proximoPasso = { tom: "acao", texto: "Um bom próximo passo para hoje: chamar os clientes do “Quem chamar hoje”, aqui na Início." };
+    proximoPasso = { tom: "acao", texto: "Próximo passo de hoje: chamar quem já comprou.", link: { rotulo: "Ver quem chamar", para: "/MyContacts?aba=hoje" } };
   } else if (p && p.passou >= 0 && m.faturamento > 0) {
-    proximoPasso = { tom: "ok", texto: "Você já passou da sua mediana dos últimos 3 meses. Parabéns!" };
+    proximoPasso = { tom: "ok", texto: "Você já passou do seu normal dos últimos 3 meses. Parabéns!" };
   }
+
+  // Vitória real: o mês já passou todos os meses comparados (vitorias.js, melhorMesDe).
+  if (melhorDe) proximoPasso = { tom: "ok", texto: `Já é o seu melhor mês dos últimos ${melhorDe}. Parabéns!` };
 
   return { titulo, selo, comparacao, ritmo, proximoPasso };
 }

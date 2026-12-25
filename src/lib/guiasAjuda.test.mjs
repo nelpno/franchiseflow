@@ -226,11 +226,11 @@ t("rota do guia: tela que existe no app, com rótulo 'Abrir ...'; guia da equipe
     if (g.publico === "equipe") { assert.equal(g.rota, undefined, g.slug); continue; }
     if (!g.rota) continue;
     const pagina = g.rota.url.match(/^\/([A-Za-z]+)(\?|$)/)?.[1];
-    assert.ok(pagina && new RegExp(`"${pagina}":`).test(PAGINAS), `${g.slug}: ${g.rota.url}`);
+    assert.ok(pagina && new RegExp(`^\\s*["']?${pagina}["']?\\s*[:,]`, "m").test(PAGINAS), `${g.slug}: ${g.rota.url}`);
     assert.match(g.rota.rotulo, /^Abrir /, g.slug);
   }
   const semRota = guiasParaPapel("franchisee").filter((g) => !g.rota).map((g) => g.slug);
-  assert.deepEqual(semRota, ["esqueci-senha", "trocar-unidade", "nonna", "falar-com-maxi"]);
+  assert.deepEqual(semRota, ["primeiros-passos", "esqueci-senha", "trocar-unidade", "nonna", "falar-com-maxi"]);
 });
 
 // Tela Ajuda v2 (S10.1, 28/09/2026): busca, "Comece por aqui", por área e FAQ.
@@ -262,11 +262,17 @@ t("busca: as palavras das perguntas reais acham o guia certo, em frase ou solta"
 });
 
 t("busca: desligar e pausar o robô não têm guia, quem responde é a pergunta frequente", () => {
-  for (const termo of ["desligar o robô", "pausar o robô", "como desligo o robô"]) {
+  for (const termo of ["desligar o robô", "pausar o robô", "como desligo o robô", "desativar robô", "silenciar"]) {
     assert.ok(buscarPerguntas(termo).some((f) => f.pergunta === "Como eu desligo o robô?"), termo);
   }
   assert.deepEqual(buscarPerguntas(""), []);
   assert.deepEqual(buscarPerguntas("xyz-nao-existe"), []);
+});
+
+t("busca: cashback, nota fiscal e Uber não têm guia próprio, quem responde é a pergunta frequente", () => {
+  for (const [termo, trecho] of [["cashback", "cashback"], ["fidelidade", "cashback"], ["nota fiscal", "nota fiscal"], ["nfce", "nota fiscal"], ["uber", "Uber"], ["chamar uber", "Uber"]]) {
+    assert.ok(buscarPerguntas(termo)[0]?.pergunta.includes(trecho), termo);
+  }
 });
 
 t("vizinhosDoGuia: anterior e próximo da mesma área, respeitando o papel", () => {

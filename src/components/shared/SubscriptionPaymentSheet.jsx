@@ -70,7 +70,7 @@ export default function SubscriptionPaymentSheet({ open, onOpenChange, subscript
           {pix_qr_code_url && (
             <div className="flex flex-col items-center gap-2 rounded-xl bg-surface p-4 md:order-1">
               <img src={pix_qr_code_url} alt="QR Code do Pix" width={176} height={176} className="rounded-lg bg-white p-2" />
-              <p className="text-center text-xs text-ink-2">Leia com o celular do banco.</p>
+              <p className="text-center text-sm text-ink-2">Leia com o celular do banco.</p>
             </div>
           )}
 
@@ -87,7 +87,7 @@ export default function SubscriptionPaymentSheet({ open, onOpenChange, subscript
             </button>
           </div>
 
-          <p className="text-center text-xs text-ink-2 md:order-4">No Pix, o app confirma sozinho em poucos minutos.</p>
+          <p className="text-center text-sm text-ink-2 md:order-4">No Pix, o app confirma sozinho em poucos minutos.</p>
         </div>
       </SheetContent>
     </Sheet>

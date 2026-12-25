@@ -1,15 +1,13 @@
 // Pedidos à fábrica (admin) — Fase 3 do redesenho (~/.claude/plans/admin-redesign-2026-09-26.md).
-// 3 seções por status (Para confirmar / Para separar e entregar / Entregues), sem "Em rota"
-// (decisão Nelson 26/09: 0 pedidos nesse status).
+// Três abas por status: Para confirmar / Para entregar / Entregues. Com busca (ou vindo da ficha, ?unidade=)
+// as três aparecem juntas e Entregues procura em todos os meses. Sem "Em rota" (Nelson 26/09: 0 pedidos nesse status).
 //
-// Fluxo em lote (26/09, pedido do Nelson: "o que for mais prático e fácil"): a rotina
-// acontece NA LISTA, sem abrir pedido por pedido. Todos vêm marcados; o frete se digita na
-// própria linha (Enter pula para o próximo, salva sozinho) e já vem com a sugestão da regra
-// em "Para confirmar"; UMA ação por seção resolve tudo: "Confirmar N e gerar fichas" e
-// "Marcar N como entregues". O detalhe ("Ver itens →") fica para exceção: mudar quantidade,
-// previsão de entrega, cancelar.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+// Fluxo em lote: a rotina acontece NA LISTA. O frete se digita na linha (Enter pula para o próximo, salva sozinho)
+// e já vem com a sugestão da regra em "Para confirmar"; a ação dos marcados fica presa embaixo. "Para entregar"
+// tem "Entregue" em cada linha, porque a baixa quase sempre é de 1 a 3 pedidos. Tocar na unidade abre os itens
+// (mudar quantidade, previsão, cancelar).
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { PurchaseOrder, PurchaseOrderItem, FranchiseConfiguration, getProductWeightMap } from "@/entities/all";
 import { supabase } from "@/api/supabaseClient";
@@ -25,10 +23,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { toast } from "sonner";
 import { listarFranquias } from "@/lib/franchisesCache";
-import { nomeCurto, linkFicha, mensalidadeVencida } from "@/lib/networkOverview";
+import { nomeCurto, mensalidadeVencida } from "@/lib/networkOverview";
 import { useAdminNetworkOverview, invalidarAdmin } from "@/hooks/useAdminNetworkOverview";
 import PageHeader, { BuscaCabecalho } from "@/components/shared/PageHeader";
-import { PAGINA } from "@/components/shared/adminUi";
+import { H1, PAGINA_DENSA } from "@/components/shared/adminUi";
 import MaisAcoesMenu from "@/components/shared/MaisAcoesMenu";
 import ErrorState from "@/components/shared/ErrorState";
 import NovoProdutoDialog from "@/components/pedidos/NovoProdutoDialog";
@@ -77,11 +75,11 @@ export default function PurchaseOrders() {
   const [confirmarEntrega, setConfirmarEntrega] = useState(null);
   const [confirmarExclusao, setConfirmarExclusao] = useState(null);
   const [excluindoLote, setExcluindoLote] = useState(false);
-  const [entreguesAberto, setEntreguesAberto] = useState(false);
   const [entreguesAba, setEntreguesAba] = useState("entregue");
-  // Marcação de "Para confirmar" — sobe pra cá (em vez de ficar interna ao SecaoLote) pra
-  // que "Excluir pedidos marcados" do cabeçalho (Mais ações) opere na MESMA seleção da lista.
+  // As marcas moram aqui: trocar de aba não perde o que foi marcado, e "Excluir pedidos marcados"
+  // (Mais ações) opera na MESMA seleção da lista. Confirmar guarda os desmarcados; entregar, os marcados.
   const [desmarcadosConfirmar, setDesmarcadosConfirmar] = useState(() => new Set());
+  const [marcadosEntregar, setMarcadosEntregar] = useState(() => new Set());
   // Data em BRT ("yyyy-MM-dd") pro campo "Entregue em" do diálogo de entrega em lote.
   const [dataEntrega, setDataEntrega] = useState(() => dataBRT());
   // "Avisar entrega": pedidos marcados + data que vai na mensagem (padrão: amanhã).
@@ -109,12 +107,6 @@ export default function PurchaseOrders() {
   const secao = SECOES_VALIDAS.has(secaoParam) ? secaoParam : null;
   const unidadeParam = searchParams.get("unidade") || "";
 
-  const refConfirmar = useRef(null);
-  const refEntregar = useRef(null);
-  const refEntregues = useRef(null);
-  // ?secao= só rola/abre na PRIMEIRA carga.
-  const jaRolouRef = useRef(false);
-
   useEffect(() => {
     mountedRef.current = true;
     loadData();
@@ -124,15 +116,6 @@ export default function PurchaseOrders() {
       Object.values(timers).forEach(clearTimeout);
     };
   }, []);
-
-  useEffect(() => {
-    if (loading || !secao || jaRolouRef.current) return;
-    jaRolouRef.current = true;
-    if (secao === "entregues") setEntreguesAberto(true);
-    const alvo = { confirmar: refConfirmar, entregar: refEntregar, entregues: refEntregues }[secao];
-    const id = setTimeout(() => alvo.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-    return () => clearTimeout(id);
-  }, [loading, secao]);
 
   // silent=true: recarrega SEM o Skeleton de página inteira (usado após mutações).
   // Só pendente/confirmado, sem teto: o histórico a EntreguesSection busca sozinha.
@@ -248,6 +231,27 @@ export default function PurchaseOrders() {
     () => ordenarPorEsperaAsc(baseOrders.filter((o) => o.status === "confirmado")),
     [baseOrders]
   );
+
+  // Com busca ou unidade escolhida, as três seções aparecem juntas (achar um pedido em qualquer etapa).
+  const termo = useDeferredValue(searchTerm.trim());
+  const tudoJunto = !!searchTerm.trim() || !!unidadeParam;
+  // Sem ?secao= abre na primeira aba que tem trabalho.
+  const aba = secao || (paraConfirmar.length > 0 ? "confirmar" : paraEntregar.length > 0 ? "entregar" : "entregues");
+  const irParaAba = (k) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("secao", k);
+    setSearchParams(next, { replace: true });
+  };
+  // Unidades da busca, para Entregues procurar no histórico inteiro (null = mês a mês).
+  const idsBusca = useMemo(() => {
+    if (unidadeParam) return [unidadeParam];
+    if (!termo) return null;
+    return filtrarPorTermo(
+      franchises.filter((f) => !f.is_test && f.evolution_instance_id).map((f) => ({ franchise_id: f.evolution_instance_id })),
+      termo,
+      getFranchiseName
+    ).map((x) => x.franchise_id);
+  }, [unidadeParam, termo, franchises, getFranchiseName]);
 
   // franchise_id -> pedido pendente/confirmado mais antigo da unidade, entre TODOS os
   // pedidos abertos carregados (não só os da busca/filtro), pra "acréscimo" não depender do
@@ -521,6 +525,7 @@ export default function PurchaseOrders() {
       if (!mountedRef.current) return;
       ok.forEach((o) => notifyFranchisee(o, "entregue"));
       limparRascunhos(ok.map((o) => o.id));
+      setMarcadosEntregar((prev) => new Set([...prev].filter((id) => !ok.some((o) => o.id === id))));
       if (ok.length > 0) toast.success(`${ok.length === 1 ? "1 pedido entregue" : `${ok.length} pedidos entregues`}. Estoque das unidades atualizado.`);
       if (falhou.length > 0) toast.error(`Não marcou como entregue: ${nomesDe(falhou)}. Tente de novo.`);
       // P12: pedido de Pix (só unidade com a chave pix_na_baixa); o valor é o da linha salva.
@@ -653,12 +658,12 @@ export default function PurchaseOrders() {
 
   if (loading) {
     return (
-      <div className={PAGINA}>
+      <div className={PAGINA_DENSA}>
         <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-64" />
+          <h1 className={H1}>Pedidos</h1>
           <Skeleton className="h-11 w-32 rounded-xl" />
         </div>
-        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-11 rounded-xl" />
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
         </div>
@@ -668,7 +673,7 @@ export default function PurchaseOrders() {
 
   if (loadError) {
     return (
-      <div className={PAGINA}>
+      <div className={PAGINA_DENSA}>
         <ErrorState texto={loadError} onTentarNovamente={() => loadData()} />
       </div>
     );
@@ -679,16 +684,18 @@ export default function PurchaseOrders() {
 
   const selecionadosParaConfirmar = paraConfirmar.filter((o) => !desmarcadosConfirmar.has(o.id));
 
+  const ABAS = [
+    { k: "confirmar", rotulo: "Para confirmar", n: paraConfirmar.length },
+    { k: "entregar", rotulo: "Para entregar", n: paraEntregar.length },
+    { k: "entregues", rotulo: "Entregues" },
+  ];
+  const mostra = (k) => tudoJunto || aba === k;
+  const temBarraFixa = !tudoJunto && (aba === "confirmar" ? selecionadosParaConfirmar.length > 0 : aba === "entregar" && paraEntregar.some((o) => marcadosEntregar.has(o.id)));
+
   return (
-    <div className={PAGINA}>
+    <div className={`${PAGINA_DENSA} ${temBarraFixa ? "pb-36 cmd:pb-28" : ""}`}>
       <PageHeader
-        titulo="Pedidos à fábrica"
-        subtitulo={
-          <>
-            Confira o frete, confirme e as fichas saem na hora. Marcar como entregue soma no estoque da unidade e lança a despesa dela.
-            <span className="hidden sm:inline"> Enter pula para o próximo frete.</span>
-          </>
-        }
+        titulo="Pedidos"
         acao={
           <>
             <BuscaCabecalho
@@ -697,7 +704,7 @@ export default function PurchaseOrders() {
               onChange={setSearchTerm}
               placeholder="Buscar unidade"
               rotulo="Buscar unidade"
-              className="sm:w-56"
+              className="csm:w-56"
             />
             <MaisAcoesMenu
               actions={[
@@ -708,8 +715,9 @@ export default function PurchaseOrders() {
                   // habilitado ao abrir o menu e o 1º clique apaga TODOS os pendentes visíveis.
                   // Só habilita depois de uma escolha explícita na seção 1.
                   label: desmarcadosConfirmar.size > 0
-                    ? `Excluir ${pedidosLabel(selecionadosParaConfirmar.length)} marcados em Para confirmar`
-                    : "Excluir pedidos marcados em Para confirmar (desmarque algum na lista para habilitar)",
+                    ? `Excluir ${selecionadosParaConfirmar.length === 1 ? "o pedido marcado" : `os ${selecionadosParaConfirmar.length} marcados`}`
+                    : "Excluir pedidos marcados",
+                  detalhe: desmarcadosConfirmar.size > 0 ? "Só os de Para confirmar" : "Antes, desmarque na lista os que ficam",
                   icon: "delete",
                   perigo: true,
                   disabled: selecionadosParaConfirmar.length === 0 || desmarcadosConfirmar.size === 0 || excluindoLote || !!loteOcupado,
@@ -721,97 +729,123 @@ export default function PurchaseOrders() {
         }
       />
 
-      {/* Único lugar que aponta pra cá com ?unidade= é o card "Último pedido à fábrica" da
-          Ficha (RoutineGrid) — por isso o link de volta pode assumir a origem (decisão 7). */}
+      {/* ?unidade= vem da ficha; a volta para ela é a do cabeçalho (PageHeader). */}
       {unidadeParam && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-soft px-5 py-3.5">
-          <Link to={linkFicha(unidadeParam).to} className="text-sm font-semibold text-brand-dark hover:underline">
-            ← Voltar para a ficha de {unidadeNome}
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-brand-soft px-4 py-1.5 text-sm csm:px-5">
+          <span className="text-ink-2">Mostrando só <strong className="text-ink">{unidadeNome}</strong></span>
           <button type="button" onClick={limparUnidade} className="min-h-10 text-sm font-semibold text-brand-dark hover:underline">
             Ver pedidos de todas →
           </button>
         </div>
       )}
 
-      <SecaoLote
-        ref={refConfirmar}
-        numero={1}
-        titulo="Para confirmar"
-        vazio="Nenhum pedido esperando confirmação."
-        orders={paraConfirmar}
-        getFranchiseName={getFranchiseName}
-        onVerItens={abrirDetalhe}
-        sugerirFrete
-        rascunhos={rascunhos}
-        statusFrete={statusFrete}
-        onRascunho={definirRascunho}
-        onSalvarFrete={salvarFrete}
-        freteDoLote={freteNaSecao1}
-        destacarAtraso
-        ocupado={!!loteOcupado || excluindoLote}
-        maisAntigoPorUnidade={maisAntigoPorUnidade}
-        ultimoFretePorUnidade={ultimoFretePorUnidadeMap}
-        mensalidadeAtrasadaSet={mensalidadeAtrasadaSet}
-        getContato={getContato}
-        desmarcadosControlado={desmarcadosConfirmar}
-        onDesmarcadosChange={setDesmarcadosConfirmar}
-        acaoPrincipal={{
-          label: (n) => (n === 1 ? "Confirmar 1 e gerar a ficha" : `Confirmar ${n} e gerar as fichas`),
-          icon: "check_circle",
-          cor: "bg-brand hover:bg-brand-dark",
-          onClick: (sel) => confirmarLote(sel, { gerarFichas: true }),
-        }}
-        acoesSecundarias={[
-          { label: "Só confirmar", icon: "check", onClick: (sel) => confirmarLote(sel, { gerarFichas: false }) },
-        ]}
-      />
+      {!tudoJunto && (
+        <div role="tablist" aria-label="Etapas do pedido" className="flex border-b border-surface-line csm:gap-2">
+          {ABAS.map((x) => (
+            <button
+              key={x.k}
+              type="button"
+              role="tab"
+              aria-selected={aba === x.k}
+              onClick={() => irParaAba(x.k)}
+              className={`-mb-px inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-1 text-sm csm:flex-none csm:px-4 ${
+                aba === x.k ? "border-brand-dark font-semibold text-ink" : "border-transparent font-medium text-ink-3 hover:text-ink-2"
+              }`}
+            >
+              {x.rotulo}
+              {x.n > 0 && (
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${aba === x.k ? "bg-brand-soft text-brand-dark" : "bg-surface-2 text-ink-2"}`}>
+                  {x.n}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <SecaoLote
-        ref={refEntregar}
-        numero={2}
-        titulo="Para separar e entregar"
-        vazio="Nenhum pedido para separar agora."
-        orders={paraEntregar}
-        getFranchiseName={getFranchiseName}
-        onVerItens={abrirDetalhe}
-        sugerirFrete={false}
-        rascunhos={rascunhos}
-        statusFrete={statusFrete}
-        onRascunho={definirRascunho}
-        onSalvarFrete={salvarFrete}
-        freteDoLote={freteNaSecao2}
-        destacarAtraso
-        ocupado={!!loteOcupado || excluindoLote}
-        mensalidadeAtrasadaSet={mensalidadeAtrasadaSet}
-        getContato={getContato}
-        acaoPrincipal={{
-          label: (n) => (n === 1 ? "Marcar 1 como entregue" : `Marcar ${n} como entregues`),
-          icon: "inventory",
-          cor: "bg-ok-ink hover:bg-ok-ink/90",
-          onClick: (sel) => { setDataEntrega(dataBRT()); setConfirmarEntrega(sel); },
-        }}
-        acoesSecundarias={[
-          { label: "Imprimir fichas", icon: "print", onClick: (sel) => imprimirLote(sel) },
-          { label: "Avisar entrega", icon: "send", onClick: (sel) => { setDataAviso(dataBRT(1)); setAvisoEntrega(sel); } },
-        ]}
-      />
+      {mostra("confirmar") && (!tudoJunto || paraConfirmar.length > 0) && (
+        <SecaoLote
+          titulo="Para confirmar"
+          mostrarTitulo={tudoJunto}
+          barraFixa={!tudoJunto}
+          vazio="Nenhum pedido esperando confirmação."
+          orders={paraConfirmar}
+          getFranchiseName={getFranchiseName}
+          onVerItens={abrirDetalhe}
+          sugerirFrete
+          rascunhos={rascunhos}
+          statusFrete={statusFrete}
+          onRascunho={definirRascunho}
+          onSalvarFrete={salvarFrete}
+          freteDoLote={freteNaSecao1}
+          ocupado={!!loteOcupado || excluindoLote}
+          maisAntigoPorUnidade={maisAntigoPorUnidade}
+          ultimoFretePorUnidade={ultimoFretePorUnidadeMap}
+          mensalidadeAtrasadaSet={mensalidadeAtrasadaSet}
+          getContato={getContato}
+          comecaMarcado
+          excecoes={desmarcadosConfirmar}
+          onExcecoesChange={setDesmarcadosConfirmar}
+          acaoPrincipal={{
+            label: (n) => (n === 1 ? "Confirmar 1 com ficha" : `Confirmar ${n} com fichas`),
+            icon: "check_circle",
+            cor: "bg-brand hover:bg-brand-dark",
+            onClick: (sel) => confirmarLote(sel, { gerarFichas: true }),
+          }}
+          acoesSecundarias={[
+            { label: "Só confirmar", icon: "check", onClick: (sel) => confirmarLote(sel, { gerarFichas: false }) },
+          ]}
+        />
+      )}
 
-      <EntreguesSection
-        ref={refEntregues}
-        getFranchiseName={getFranchiseName}
-        onVerItens={abrirDetalhe}
-        onExcluirLote={excluirPedidos}
-        excluindo={excluindoLote}
-        aberto={entreguesAberto}
-        onAbrirChange={setEntreguesAberto}
-        statusAba={entreguesAba}
-        onStatusAbaChange={setEntreguesAba}
-        unidadeParam={unidadeParam}
-        searchTerm={searchTerm}
-        testFranchiseIds={testFranchiseIds}
-        versao={versao}
-      />
+      {mostra("entregar") && (!tudoJunto || paraEntregar.length > 0) && (
+        <SecaoLote
+          titulo="Para entregar"
+          mostrarTitulo={tudoJunto}
+          barraFixa={!tudoJunto}
+          vazio="Nenhum pedido para entregar agora."
+          orders={paraEntregar}
+          getFranchiseName={getFranchiseName}
+          onVerItens={abrirDetalhe}
+          sugerirFrete={false}
+          rascunhos={rascunhos}
+          statusFrete={statusFrete}
+          onRascunho={definirRascunho}
+          onSalvarFrete={salvarFrete}
+          freteDoLote={freteNaSecao2}
+          ocupado={!!loteOcupado || excluindoLote}
+          mensalidadeAtrasadaSet={mensalidadeAtrasadaSet}
+          getContato={getContato}
+          comecaMarcado={false}
+          excecoes={marcadosEntregar}
+          onExcecoesChange={setMarcadosEntregar}
+          acaoDaLinha={{ label: "Entregue", onClick: (o) => { setDataEntrega(dataBRT()); setConfirmarEntrega([o]); } }}
+          acaoPrincipal={{
+            label: (n) => (n === 1 ? "Marcar 1 entregue" : `Marcar ${n} entregues`),
+            icon: "check_circle",
+            cor: "bg-ok-ink hover:bg-ok-ink/90",
+            onClick: (sel) => { setDataEntrega(dataBRT()); setConfirmarEntrega(sel); },
+          }}
+          acoesSecundarias={[
+            { label: "Fichas", icon: "print", onClick: (sel) => imprimirLote(sel) },
+            { label: "Avisar", icon: "send", onClick: (sel) => { setDataAviso(dataBRT(1)); setAvisoEntrega(sel); } },
+          ]}
+        />
+      )}
+
+      {mostra("entregues") && (
+        <EntreguesSection
+          getFranchiseName={getFranchiseName}
+          onVerItens={abrirDetalhe}
+          onExcluirLote={excluirPedidos}
+          excluindo={excluindoLote}
+          statusAba={entreguesAba}
+          onStatusAbaChange={setEntreguesAba}
+          idsBusca={idsBusca}
+          testFranchiseIds={testFranchiseIds}
+          versao={versao}
+        />
+      )}
 
       <OrderDetailDialog
         order={selectedOrder}

@@ -28,6 +28,7 @@ import {
   dataBRT,
   meioDiaBRT,
   resumoLote,
+  ehRetirada,
   pedidosLabel,
   mesAtualBRT,
   limitesMesBRT,
@@ -75,7 +76,7 @@ assert.strictEqual(diasDesdeConfirmacao({ ordered_at: diasAtras(9) }), 9); // fa
 assert.strictEqual(diasDesdeConfirmacao({}), null);
 assert.strictEqual(
   linhaEsperaLabel({ status: "confirmado", confirmed_at: diasAtras(2), ordered_at: diasAtras(6) }),
-  `confirmado há 2 dias · pedido em ${new Date(diasAtras(6)).toLocaleDateString("pt-BR")}`
+  `confirmado há 2 dias · pedido em ${new Date(diasAtras(6)).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}`
 );
 assert.ok(linhaEsperaLabel({ status: "pendente", ordered_at: diasAtras(3) }).startsWith("pedido há 3 dias"));
 
@@ -117,6 +118,14 @@ const filtrado = filtrarPorTermo(
 assert.strictEqual(filtrado.length, 1);
 assert.strictEqual(filtrado[0].franchise_id, "f1");
 assert.strictEqual(filtrarPorTermo([{ franchise_id: "f1" }], "", nomeFn).length, 1);
+// sem acento acha nome com acento
+assert.strictEqual(filtrarPorTermo([{ franchise_id: "f1" }], "tatuape", () => "Tatuapé").length, 1);
+
+// ehRetirada: só alerta; não confunde com outras palavras
+assert.strictEqual(ehRetirada({ notes: "Retirada na fábrica em 28/12" }), true);
+assert.strictEqual(ehRetirada({ notes: "se puder retirar no sábado" }), true);
+assert.strictEqual(ehRetirada({ notes: "entregar junto com a outra unidade" }), false);
+assert.strictEqual(ehRetirada({ notes: null }), false);
 
 // isDeletable
 assert.strictEqual(isDeletable({ status: "pendente" }), true);
@@ -216,10 +225,11 @@ const lote = [
   { total_amount: "3001.30", total_weight_kg: "1100", freight_cost: "0" },
 ];
 const r1 = resumoLote(lote);
-assert.deepStrictEqual(r1, { qtd: 3, total: 14686.3, frete: 250, kg: 1525, caminhoes: 2 });
+assert.deepStrictEqual(r1, { qtd: 3, total: 14686.3, frete: 250, kg: 1525, caminhoes: 2, semPeso: 0 });
 const r2 = resumoLote(lote, (o) => freteNaConfirmacao(o, undefined));
 assert.strictEqual(r2.frete, 350 + 250 + 0);
-assert.deepStrictEqual(resumoLote([]), { qtd: 0, total: 0, frete: 0, kg: 0, caminhoes: 0 });
+assert.deepStrictEqual(resumoLote([]), { qtd: 0, total: 0, frete: 0, kg: 0, caminhoes: 0, semPeso: 0 });
+assert.strictEqual(resumoLote([{ total_weight_kg: null }, { total_weight_kg: "0" }, { total_weight_kg: "12.5" }]).semPeso, 2);
 assert.strictEqual(resumoLote([{ total_amount: 100, total_weight_kg: 1500 }]).caminhoes, 1);
 
 assert.strictEqual(pedidosLabel(1), "1 pedido");

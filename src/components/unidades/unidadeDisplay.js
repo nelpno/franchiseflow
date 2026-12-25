@@ -20,7 +20,7 @@ import {
 // quebravam em 2-4 linhas); Ação e Sem venda encolheram para compensar (texto curto e fixo).
 // minmax(0,fr) + ação em largura fixa: cabeçalho e linhas são grades separadas, e fr puro
 // cresce com o conteúdo de cada linha (colunas desalinhadas, 30/09).
-export const GRID_COLS = "md:grid-cols-[minmax(0,1.45fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.6fr)_minmax(0,0.85fr)_minmax(0,1.05fr)_9.5rem]";
+export const GRID_COLS = "clg:grid-cols-[minmax(0,1.45fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.6fr)_minmax(0,0.85fr)_minmax(0,1.05fr)_4.5rem]";
 
 const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
 

@@ -2,7 +2,7 @@
 // no guia certo. Dado puro (sem React), testável com `node`. Chave = pageName (o mesmo
 // nome que `createPageUrl`/Layout usam) e, quando a página tem abas, `pageName:tab`.
 //
-// Cobre só as telas do FRANQUEADO (o "?" só aparece pra ele, atrás de ui_v2 — ver
+// Cobre só as telas do FRANQUEADO (o "?" só aparece pra ele — ver
 // Layout.jsx). Tela sem guia próprio ainda (ex.: Onboarding, que já tem a trilha
 // dentro dela) fica de fora do mapa: `guiaDaRota` devolve null e o "?" não aparece.
 export const ROTA_PARA_GUIA = {

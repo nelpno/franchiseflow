@@ -1,11 +1,12 @@
 import PostagensDoMesCard from "./PostagensDoMesCard";
+import RetornoDoAnuncio from "./RetornoDoAnuncio";
 import VerbaAlvoPanel from "./VerbaAlvoPanel";
 import { FILTRO_LABELS } from "./verbaHelpers";
 import { useAdminNetworkOverview } from "@/hooks/useAdminNetworkOverview";
 import { mesesVerba } from "@/lib/networkOverview";
 
 // Página "Painel" do admin em Marketing — duas tarefas em primeiro plano (postagens do mês
-// e verba do mês-alvo). Composição fina: cada peça carrega os próprios dados.
+// e verba do mês-alvo) e o que o anúncio devolveu. Composição fina: cada peça carrega os próprios dados.
 export default function MarketingAdminHome({
   files,
   filesLoading,
@@ -24,7 +25,7 @@ export default function MarketingAdminHome({
   const meses = mesesVerba(overview);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {!filtroValido && (
         <PostagensDoMesCard
           files={files}
@@ -38,6 +39,7 @@ export default function MarketingAdminHome({
         />
       )}
       <VerbaAlvoPanel franchises={franchises} filtro={filtroValido} onClearFiltro={onClearFiltro} />
+      {!filtroValido && meses?.mes && <RetornoDoAnuncio mesAtual={meses.mes} />}
     </div>
   );
 }

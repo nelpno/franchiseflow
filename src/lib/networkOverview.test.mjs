@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   FILTROS, aplicarFiltro, buscar, contarFiltros, isFiltroValido, nomeCurto, nomesResumo, resumoRede,
   caiu, subiu, deltaVendas, semVenda, semVerba, ehNova, novaNaTrilha, mesesVerba, rotuloMesVerba,
-  infoMesSeguinte, textoSemVerba, linhaDaFicha, sinaisUnidade, linkFicha, voltarDaFicha,
+  infoMesSeguinte, textoSemVerba, linhaDaFicha, sinaisUnidade, linkFicha, voltarDaFicha, voltaParaFicha,
   LIMITE_QUEDA_PCT, PISO_BASE_QUEDA, DIAS_SEM_VENDA,
   OPCOES_ORDEM, ORDEM_OPCOES_LISTA, ordenarPor, isOrdemValida, direcaoPadraoOrdem, FILTROS_REV_90D,
 } from "./networkOverview.js";
@@ -380,6 +380,15 @@ test("isOrdemValida / direcaoPadraoOrdem / listas", () => {
   assert.equal(direcaoPadraoOrdem("robo"), "desc");
   for (const k of ORDEM_OPCOES_LISTA) assert.ok(OPCOES_ORDEM[k], k);
   assert.deepEqual(FILTROS_REV_90D, new Set(["sem_venda", "robo_parado"]));
+});
+
+test("tela aberta pela ficha sabe voltar e devolve a origem da ficha", () => {
+  const volta = { from: "/CustomerSuccess", label: "o Mural" };
+  assert.deepEqual(voltaParaFicha({ state: { from: "/Unidade?id=x&aba=cadastro", label: "a ficha de Leme", volta } }), { to: "/Unidade?id=x&aba=cadastro", label: "a ficha de Leme", state: volta });
+  assert.equal(voltaParaFicha({ state: { from: "/Unidades?filtro=novas" } }), undefined); // lista não é ficha
+  assert.equal(voltaParaFicha({ state: { from: "hoje" } }), undefined);
+  assert.equal(voltaParaFicha({ state: { from: "//mal.com/Unidade?id=x" } }), undefined);
+  assert.equal(voltaParaFicha({ state: null }), undefined);
 });
 
 console.log(`networkOverview: ${passed} testes ok`);

@@ -1,4 +1,4 @@
-// "Cardápio digital" (10/11/2026, ESPEC do cardápio § 4; piloto Imirim). Área da franqueada, fora do Meu robô.
+// "Cardápio digital" (10/11/2026, ESPEC do cardápio  4; piloto Imirim). Área da franqueada, fora do Meu robô.
 // Ordem no celular = o que mais se faz aqui (24/12/2026, uso de 30 dias): link (270 cópias) · o que atrapalha a venda ·
 // promoções (244 salvas) · resultado · entrega de hoje (5 pausas) e cupom fechados · produtos fechado · atalho do Meu robô.
 // No computador (xl) são duas colunas: à esquerda link, avisos e promoções; à direita resultado, entrega, cupom e atalho. Junção com o Meu robô (10/11/2026, docs/2026-11-10-juncao-meu-robo-cardapio.md): aqui é "vender pelo

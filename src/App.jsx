@@ -1,20 +1,23 @@
-import './App.css'
 import { Suspense, useEffect, useRef } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { pagesConfig } from './pages.config'
+import { baixarTela, tela } from '@/lib/telas'
 import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { ligarTelemetria, registrarEvento, definirFranquiaTelemetria, telaDe } from '@/lib/telemetria';
 import { entradaDe } from '@/lib/menuApp';
-import Login from './pages/Login';
-import SetPassword from './pages/SetPassword';
+import { anteciparTelas } from '@/lib/aquecer';
 import ErrorBoundary from './components/ErrorBoundary';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import MaterialIcon from '@/components/ui/MaterialIcon';
 import Avisos from '@/components/shared/Avisos';
 import { Button } from '@/components/ui/button';
+
+// Só quem está fora baixa as telas de entrar e de criar senha.
+const Login = tela('Login');
+const SetPassword = tela('SetPassword');
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -67,7 +70,9 @@ function Entrada({ children }) {
 
 const AuthenticatedApp = () => {
   const location = useLocation();
-  const { selectedFranchise } = useAuth();
+  const { selectedFranchise, user } = useAuth();
+  // Vendas, Estoque e as outras telas de todo dia chegam com o aparelho parado: o toque no menu abre na hora.
+  useEffect(() => anteciparTelas(user?.role, baixarTela), [user?.role]);
   // Telemetria no nosso banco (src/lib/telemetria.js): tela aberta + clique sem resposta.
   useEffect(() => { ligarTelemetria(); }, []);
   useEffect(() => { definirFranquiaTelemetria(selectedFranchise?.id); }, [selectedFranchise?.id]);
@@ -142,17 +147,17 @@ function ProfileRetryScreen({ onRetry, onLogout }) {
   );
 }
 
+const Girando = () => (
+  <div className="fixed inset-0 flex items-center justify-center">
+    <div className="w-8 h-8 border-4 border-surface-line border-t-brand rounded-full animate-spin"></div>
+  </div>
+);
+
 function AppRoutes() {
   const { isAuthenticated, isLoading, needsPasswordSetup, profileLoadFailed, retryProfile, logout } = useAuth();
 
   // Show spinner while checking auth — prevents flash of login page
-  if (isLoading) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-surface-line border-t-brand rounded-full animate-spin"></div>
-      </div>
-    );
-  }
+  if (isLoading) return <Girando />;
 
   // Profile failed to load — show retry instead of broken app
   if (profileLoadFailed) {
@@ -160,6 +165,8 @@ function AppRoutes() {
   }
 
   return (
+    <ErrorBoundary>
+    <Suspense fallback={<Girando />}>
     <Routes>
       <Route path="/login" element={
         isAuthenticated ? <Navigate to="/" replace /> : <Login />
@@ -173,9 +180,11 @@ function AppRoutes() {
       <Route path="/*" element={
         !isAuthenticated ? <Navigate to="/login" replace /> :
         needsPasswordSetup ? <Navigate to="/set-password" replace /> :
-        <ErrorBoundary><AuthenticatedApp /></ErrorBoundary>
+        <AuthenticatedApp />
       } />
     </Routes>
+    </Suspense>
+    </ErrorBoundary>
   );
 }
 

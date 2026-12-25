@@ -287,7 +287,7 @@ function DailyActionsContent({ franchiseId, cidade = "", variant = "full", onVer
             <MaterialIcon icon="check_circle" size={22} filled className="text-ok" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-ok-ink">Tudo em dia por hoje</p>
-              <MonthSummary summary={data?.resumo_mes} className="text-xs" />
+              <MonthSummary summary={data?.resumo_mes} className="text-sm" />
             </div>
           </div>
         )}

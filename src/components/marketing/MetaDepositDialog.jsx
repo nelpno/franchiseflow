@@ -26,7 +26,7 @@ export default function MetaDepositDialog({ open, onOpenChange, referenceMonth, 
   const handleSave = async () => {
     const numAmount = parseFloat(amount);
     if (!numAmount || numAmount <= 0) {
-      toast.error("Informe um valor valido");
+      toast.error("Informe um valor válido");
       return;
     }
 
@@ -38,7 +38,7 @@ export default function MetaDepositDialog({ open, onOpenChange, referenceMonth, 
         deposit_date: depositDate,
         notes: notes.trim() || null,
       });
-      toast.success("Deposito registrado!");
+      toast.success("Depósito registrado!");
       setAmount("");
       setNotes("");
       setDepositDate(format(new Date(), "yyyy-MM-dd"));
@@ -56,9 +56,9 @@ export default function MetaDepositDialog({ open, onOpenChange, referenceMonth, 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Registrar Deposito Meta</DialogTitle>
+          <DialogTitle>Registrar depósito no Meta</DialogTitle>
           <DialogDescription>
-            Registre o valor depositado na conta Meta Ads
+            Valor que entrou na conta de anúncios
           </DialogDescription>
         </DialogHeader>
 
@@ -79,7 +79,7 @@ export default function MetaDepositDialog({ open, onOpenChange, referenceMonth, 
           </div>
 
           <div>
-            <Label className="text-sm">Data do deposito</Label>
+            <Label className="text-sm">Data do depósito</Label>
             <Input
               type="date"
               value={depositDate}
@@ -89,9 +89,9 @@ export default function MetaDepositDialog({ open, onOpenChange, referenceMonth, 
           </div>
 
           <div>
-            <Label className="text-sm">Observacao (opcional)</Label>
+            <Label className="text-sm">Observação (opcional)</Label>
             <Textarea
-              placeholder="Ex: Primeiro lote do mes"
+              placeholder="Ex: Primeiro lote do mês"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}

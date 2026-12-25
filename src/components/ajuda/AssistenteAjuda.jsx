@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import MarkdownSimples from "@/components/customer-success/MarkdownSimples";
+import MarcaNonna from "@/components/ajuda/MarcaNonna";
 import { acharGuia, ehEquipe } from "@/lib/guiasAjuda";
 import { registrarEvento } from "@/lib/telemetria";
 import { listarFranquias } from "@/lib/franchisesCache";
@@ -37,18 +38,6 @@ function lerConversa(chave) {
 }
 const semMovimento = () =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-export function MarcaNonna({ tamanho = "md" }) {
-  const t = tamanho === "lg" ? "h-14 w-14 text-2xl" : tamanho === "sm" ? "h-7 w-7 text-xs" : "h-10 w-10 text-base";
-  return (
-    <span
-      aria-hidden="true"
-      className={`${t} flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-gold font-plus-jakarta font-extrabold text-white shadow-sm`}
-    >
-      N
-    </span>
-  );
-}
 
 // Texto que aparece aos poucos (só na resposta que acabou de chegar).
 function useRevelar(texto, ativo) {
@@ -199,6 +188,7 @@ function Pensando() {
 
 export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", tela = "Ajuda", guiaTela = null, rodape = null, pedido = null, onPedidoFeito }) {
   const gaveta = variante === "gaveta";
+  const guia = guiaTela ? acharGuia(guiaTela, role) : null; // `guiaTela` é o slug: quem chama não carrega os guias
   const origem = useRef(Math.random().toString(36).slice(2)); // ignora o próprio aviso de conversa mudada
   const { user, selectedFranchise } = useAuth();
   const location = useLocation();
@@ -329,6 +319,14 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
   }, [texto]);
+
+  // Gaveta no computador: o cursor já vai para a caixa (no celular o teclado cobriria as sugestões). Fica aqui porque a
+  // caixa só existe depois que este código baixa.
+  useEffect(() => {
+    if (!gaveta || !window.matchMedia?.("(pointer: fine)").matches) return undefined;
+    const id = setTimeout(() => caixaRef.current?.focus(), 50);
+    return () => clearTimeout(id);
+  }, [gaveta]);
 
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
@@ -504,11 +502,11 @@ export default function AssistenteAjuda({ role, onAbrir, variante = "cartao", te
                   ? `Pergunte sobre os números de ${nomeDaUnidade(unidadeAtual)}, o app ou as regras da rede.`
                   : "Escolha a unidade acima para ver os números dela. Dúvida do app ou da rede não precisa de unidade."}
             </p>
-            {guiaTela && (
-              <button type="button" onClick={() => onAbrir(guiaTela.slug)}
+            {guia && (
+              <button type="button" onClick={() => onAbrir(guia.slug)}
                 className="mt-4 flex min-h-11 items-center gap-2 rounded-full border border-brand/25 bg-brand-soft/60 px-4 text-sm font-semibold text-brand transition-colors hover:bg-brand-soft">
                 <MaterialIcon icon="menu_book" size={17} />
-                <span className="text-left">Guia desta tela: {guiaTela.titulo}</span>
+                <span className="text-left">Guia desta tela: {guia.titulo}</span>
               </button>
             )}
             <div className="mt-6 w-full max-w-md">{listaDeSugestoes}</div>

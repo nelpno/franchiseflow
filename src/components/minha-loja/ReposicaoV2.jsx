@@ -1,4 +1,4 @@
-// S25 (29/09/2026, chave ui_v2): Reposição num bloco só. Antes eram dois cartões repetindo a
+// S25 (29/09/2026): Reposição num bloco só. Antes eram dois cartões repetindo a
 // mesma lista ("Acabando (24)" com 24 botões "Repor N" + "Sugestão de reposição"). Agora: um
 // cartão com a sugestão do próximo pedido, o porquê de cada linha e UMA ação principal, que abre
 // o Novo Pedido já preenchido. A conta é a mesma do Estoque e do formulário

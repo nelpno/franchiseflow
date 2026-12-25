@@ -1,4 +1,4 @@
-// Peças pequenas da tela Canais de venda (cartão do Hoje e página CanaisVenda).
+// Peças pequenas da tela Canais de venda.
 import { formatBRLInteger } from "@/lib/formatters";
 import { baseComparacao, comparacaoCurta } from "@/lib/canaisVenda";
 
@@ -40,16 +40,17 @@ const COR_COMPARACAO = { ok: "text-ok-ink", err: "text-err", neutro: "text-ink" 
 
 /**
  * K7: só o número ganha cor. Curta: "+16% vs. semana anterior"; sem base: "novo" (agora tem) ou "—".
+ * `apoio` troca o "vs. ..." por outro dado, quando a base já está dita no cartão ao lado.
  * As datas exatas vão no `title` (dica ao passar o mouse) e na letra miúda do cabeçalho.
  */
-export function Comparacao({ atual, anterior, dados, className = "mt-1 text-sm text-ink-2" }) {
+export function Comparacao({ atual, anterior, dados, apoio = null, className = "mt-1 text-sm text-ink-2" }) {
   const c = comparacaoCurta(atual, anterior);
   const base = baseComparacao(dados);
   const semBase = c.texto === "novo" || c.texto === "—";
   return (
     <p className={className} title={detalhePeriodo(dados)}>
       <span className={`font-semibold ${COR_COMPARACAO[c.tom]}`}>{c.texto}</span>
-      {!semBase && base ? ` vs. ${base}` : ""}
+      {apoio ? ` · ${apoio}` : !semBase && base ? ` vs. ${base}` : ""}
     </p>
   );
 }

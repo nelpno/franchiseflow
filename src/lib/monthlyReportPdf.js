@@ -33,7 +33,7 @@ async function carregarLibs() {
 // avisoFabrica (S17.2): { aCaminho: {n, valor}, semGasto: {n, valor} } de avaliarComprasFabrica,
 // { naoConferido: true } quando a leitura dos pedidos falhou, ou null/undefined = nada a avisar.
 export async function gerarRelatorioMensalPdf({ relatorio, anuncio, avisoFabrica, textoNovo = true, nomeUnidade, mesSelecionado, hoje = new Date() }) {
-  // textoNovo (S17.2, chave ui_v2, ligada na rede inteira): "Sobrou", a palavra da tela; sem ela, "Lucro em caixa".
+  // textoNovo (S17.2, ligada na rede inteira): "Sobrou", a palavra da tela; sem ela, "Lucro em caixa".
   const SOBROU = textoNovo ? "Sobrou" : "Lucro em caixa";
   const { jsPDF, autoTable } = await carregarLibs();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });

@@ -156,7 +156,7 @@ export function comPrecoDaTabela(itens, precos) {
 }
 
 // ============================================================================================
-// S25 (29/09/2026, chave ui_v2): a mesma regra nova (stockSuggestion.sugestaoDeCompra) para a
+// S25 (29/09/2026): a mesma regra nova (stockSuggestion.sugestaoDeCompra) para a
 // Reposição, o Estoque, o selo "Repor" e o Novo Pedido.
 // ============================================================================================
 

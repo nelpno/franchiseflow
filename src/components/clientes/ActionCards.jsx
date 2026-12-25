@@ -49,7 +49,7 @@ export function DayProgress({ items }) {
           </span>
         ))}
       </div>
-      <span className="text-xs font-medium text-ink-2">
+      <span className="text-sm font-medium text-ink-2">
         <span className="font-mono-numbers">{feitos}</span> de{" "}
         <span className="font-mono-numbers">{items.length}</span> feitos
       </span>
@@ -78,7 +78,7 @@ export function CallButton({ item, message, onCall, compact = false, espera = 0 
         role="status"
         aria-label={`Próximo cliente em ${textoEspera(espera)}`}
         className={`flex shrink-0 cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-surface-2 font-semibold text-ink-3 ${
-          compact ? "h-11 px-3 text-sm" : "h-12 w-full px-3 text-[15px]"
+          compact ? "h-11 px-3 text-sm" : "h-12 w-full px-3 text-base"
         }`}
       >
         <MaterialIcon icon="schedule" size={18} />
@@ -97,7 +97,7 @@ export function CallButton({ item, message, onCall, compact = false, espera = 0 
       rel="noopener noreferrer"
       onClick={() => onCall(item)}
       className={`flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-ok-ink font-semibold text-white transition-colors hover:bg-ok-ink/90 active:scale-[0.98] ${
-        compact ? "h-11 px-3 text-sm" : "h-12 w-full px-3 text-[15px]"
+        compact ? "h-11 px-3 text-sm" : "h-12 w-full px-3 text-base"
       }`}
     >
       <MaterialIcon icon="chat" size={18} />
@@ -125,7 +125,7 @@ export function ActionCard({ item, message, onCall, onSkip, animationDelay, espe
         animar ? "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2" : ""
       }`}
     >
-      <p className={`flex items-center gap-1 text-xs font-bold ${tipo.tom === "quente" ? "text-brand" : "text-ink-3"}`}>
+      <p className={`flex items-center gap-1 text-sm font-bold ${tipo.tom === "quente" ? "text-brand" : "text-ink-3"}`}>
         <MaterialIcon icon={tipo.icone} size={16} aria-hidden="true" />
         {tipo.titulo}
       </p>
@@ -146,7 +146,7 @@ export function ActionCard({ item, message, onCall, onSkip, animationDelay, espe
       <p className="mt-3 whitespace-pre-line break-words rounded-2xl rounded-tr-sm bg-ok-soft px-3 py-2 text-sm leading-relaxed text-ink">
         {message}
       </p>
-      {explicar && <p className="mt-1 text-xs text-ink-3">Mensagem pronta. Dá para mudar no WhatsApp antes de enviar.</p>}
+      {explicar && <p className="mt-1 text-sm text-ink-3">Mensagem pronta. Dá para mudar no WhatsApp antes de enviar.</p>}
 
       <div className="mt-auto flex items-center gap-2 pt-3">
         <div className="min-w-0 flex-1">
@@ -178,7 +178,7 @@ export function HandledRow({ item, onUndo }) {
       />
       <p className="min-w-0 flex-1 text-sm leading-snug">
         <span className="font-medium text-ink">{nomeExibicao(item)}</span>
-        <span className="block text-xs text-ink-2">{chamado ? "Chamado hoje" : "Pulado hoje"}</span>
+        <span className="block text-sm text-ink-2">{chamado ? "Chamado hoje" : "Pulado hoje"}</span>
       </p>
       <button type="button" onClick={() => onUndo(item)} className={`${LINK_ACAO} min-h-11 shrink-0`}>
         Desfazer
@@ -200,7 +200,7 @@ export function CompactRow({ item, message, onCall, espera = 0 }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-plus-jakarta font-semibold text-ink">{nomeExibicao(item)}</p>
-        <p className="line-clamp-2 text-xs text-ink-2">{tipo.motivo(item)}</p>
+        <p className="line-clamp-2 text-sm text-ink-2">{tipo.motivo(item)}</p>
       </div>
       <CallButton item={item} message={message} onCall={onCall} compact espera={espera} />
     </div>

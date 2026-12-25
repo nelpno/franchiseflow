@@ -120,6 +120,22 @@ export function mensagemDaFicha(unit, opcoes) {
   return mensagemParaUnidade(linhaDaFicha(unit), opcoes);
 }
 
+// Unidade sem alerta: a conversa sai do que os números mostram (pontosDaGestao), no lugar de "posso ajudar em algo?".
+// Primeiro o campeão de venda zerado, depois o produto que disparou. Sem nenhum dos dois: null (fica a mensagem padrão).
+export function mensagemPelosPontos(pontos, { nome } = {}) {
+  const oi = primeiroNome(nome) ? `Oi, ${primeiroNome(nome)}!` : "Oi!";
+  const estoque = (pontos || []).find((p) => p.chave === "estoque" && p.produtos?.length);
+  if (estoque) {
+    const [a, b] = estoque.produtos;
+    return b
+      ? `${oi} Vi no app que ${a} e ${b} estão zerados, e são dos que você mais vende. Acabaram mesmo ou falta acertar a contagem?`
+      : `${oi} Vi no app que ${a} está zerado, e é um dos que você mais vende. Acabou mesmo ou falta acertar a contagem?`;
+  }
+  const bom = (pontos || []).find((p) => p.chave === "bom" && p.produto);
+  if (bom) return `${oi} Vi que ${bom.produto} subiu de ${bom.antes} para ${bom.agora} vendidos no último mês. Parabéns! O que você fez de diferente?`;
+  return null;
+}
+
 // Confere a mensagem contra a lista compartilhada. Devolve a palavra achada ou null.
 export function temPalavraProibida(texto) {
   const alvo = String(texto || "").toLowerCase();

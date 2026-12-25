@@ -9,7 +9,7 @@ import { Franchise, SystemSubscription } from "@/entities/all";
 import { resumirExclusao, totalDeLinhas, separarUsuarios, limparStorageDaFranquia } from "@/lib/franchiseTeardown";
 import { invalidarFranquias } from "@/lib/franchisesCache";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
-import { getDisplayName } from "./cadastroLista";
+import { nomeDaUnidade } from "@/lib/franchiseUtils";
 
 // Montado só quando há unidade a excluir.
 export default function DeleteFranchiseDialog({ franchise, onClose, onExcluida }) {
@@ -41,7 +41,7 @@ export default function DeleteFranchiseDialog({ franchise, onClose, onExcluida }
     }
     setExcluindo(true);
     const evoId = franchise.evolution_instance_id;
-    const nome = getDisplayName(franchise);
+    const nome = nomeDaUnidade(franchise);
     try {
       // Cancela a cobrança ASAAS ANTES de apagar (a linha some no cascade do banco, então
       // não dá pra cancelar depois). Aborta a exclusão se o cancelamento falhar: assim
@@ -96,7 +96,7 @@ export default function DeleteFranchiseDialog({ franchise, onClose, onExcluida }
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-plus-jakarta text-err">
             <MaterialIcon icon="warning" size={20} />
@@ -105,7 +105,7 @@ export default function DeleteFranchiseDialog({ franchise, onClose, onExcluida }
         </DialogHeader>
         <div className="py-4">
           <p className="text-sm text-ink-2">
-            Excluir a unidade <strong>{getDisplayName(franchise)}</strong>? Não dá para desfazer.
+            Excluir a unidade <strong>{nomeDaUnidade(franchise)}</strong>? Não dá para desfazer.
           </p>
 
           {/* O que some. Conferido no banco antes de qualquer efeito. */}

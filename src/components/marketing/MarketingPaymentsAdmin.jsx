@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { MarketingPayment, MarketingMetaDeposit } from "@/entities/all";
 import ComprovanteLink from "@/components/marketing/ComprovanteLink";
 import { caminhoDoComprovante, BUCKET_COMPROVANTES } from "@/lib/comprovantes";
-import MarketingRetornoPanel from "@/components/marketing/MarketingRetornoPanel";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -74,11 +73,9 @@ const STATUS_CONFIG = {
 // `onChanged` (opcional): avisa quem mostra este painel dentro de "Mais ações" — o
 // VerbaAlvoPanel passa a própria recarga (overview + filas), senão confirmar/recusar/cancelar
 // por aqui deixava as filas do painel principal congeladas (achado Codex 26/09).
-// `modoHistorico` (opcional): usado dentro da VerbaAlvoPanel — "Arrecadado" e "Não pagaram"
-// já estão no painel principal (achado "media" 26/09: os dois lugares mostravam o mesmo
-// número), então aqui escondemos esses dois e o filtro correspondente, deixando só o que É
-// exclusivo daqui: depósitos no Meta, retorno de anúncio, falta subir e cancelar pagamento.
-export default function MarketingPaymentsAdmin({ franchises = [], onChanged, modoHistorico = false }) {
+// "Arrecadado" e "Não pagaram" estão no painel principal; aqui fica só o que é exclusivo daqui: depósitos no Meta,
+// falta subir e cancelar pagamento.
+export default function MarketingPaymentsAdmin({ franchises = [], onChanged }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const mountedRef = useRef(true);
@@ -145,7 +142,6 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
   const totalLiquid = marketingLiquid(totalCollected);
   const totalDeposited = deposits.reduce((sum, d) => sum + (parseFloat(d.amount) || 0), 0);
   const balance = totalCollected - totalDeposited;
-  const paidCount = payments.filter((p) => p.status !== "rejected" && p.kind !== "complemento").length;
 
   // A fila do mes: pagou e a campanha AINDA nao foi subida no Meta.
   //
@@ -159,7 +155,6 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
   const liquidoFaltaSubir = marketingLiquid(
     faltaSubir.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0)
   );
-  const naoPagaramCount = franchises.length - paidCount;
 
   // ─── Merge franquias + pagamentos ───
   const franchiseRows = franchises.map((f) => {
@@ -285,7 +280,7 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
   if (loading) {
     return (
       <div className="space-y-4 mt-4">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 cmd:grid-cols-4 gap-3">
           {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
         </div>
         <Skeleton className="h-64 rounded-xl" />
@@ -316,74 +311,53 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
             <SelectItem value="all">Todos</SelectItem>
             <SelectItem value="pending">Pendentes</SelectItem>
             <SelectItem value="confirmed">Confirmados</SelectItem>
-            <SelectItem value="falta_subir">Pagos — falta subir</SelectItem>
-            {!modoHistorico && <SelectItem value="not_paid">Nao pagaram</SelectItem>}
+            <SelectItem value="falta_subir">Pagos, falta subir</SelectItem>
             <SelectItem value="rejected">Recusados</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       {/* ─── Resumo do Mes ─── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {/* "Arrecadado" some no modo histórico: o mesmo número já está no painel principal
-            (VerbaAlvoPanel) — repeti-lo aqui é o que a revisão de 26/09 achou "dado_sobrando". */}
-        {!modoHistorico && (
-          <Card className="border-0 shadow-sm">
-            <CardContent className="p-4">
-              <p className="text-xs text-ink-3 mb-1">Arrecadado</p>
-              <p className="text-lg font-bold text-ink">{formatBRL(totalCollected)}</p>
-              <p className="text-xs text-ink-3 mt-1">{paidCount} de {franchises.length} pagaram</p>
-              {naoPagaramCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFilterStatus("not_paid")}
-                  className="mt-1 text-xs font-semibold text-brand hover:underline min-h-[24px]"
-                >
-                  ver {naoPagaramCount} que não pagaram
-                </button>
-              )}
-            </CardContent>
-          </Card>
-        )}
+      <div className="grid grid-cols-2 cmd:grid-cols-4 gap-3">
         {/* O card do liquido e o lugar semanticamente certo para a fila de subida: ele JA e
             sobre quanto vai para campanha. Por isso nao entra card novo — a tela continua com
             os mesmos 4. */}
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-xs text-ink-3 mb-1">Liquido Campanha</p>
+        <Card className="rounded-2xl border-surface-line shadow-none">
+          <CardContent className="p-3 csm:p-4">
+            <p className="text-sm text-ink-3 mb-1">Líquido para anúncio</p>
             <p className="text-lg font-bold text-ink">{formatBRL(totalLiquid)}</p>
             {confirmedPayments.length === 0 ? (
-              <p className="text-xs text-ink-3 mt-1">-{MARKETING_TAX_PCT}% imposto</p>
+              <p className="text-sm text-ink-3 mt-1">-{MARKETING_TAX_PCT}% imposto</p>
             ) : faltaSubir.length === 0 ? (
               <p className="text-xs text-ok-ink mt-1 font-medium">
-                {subidas.length} subidas — nenhuma na fila
+                {subidas.length} subidas, nenhuma na fila
               </p>
             ) : (
               <button
                 type="button"
                 onClick={() => setFilterStatus("falta_subir")}
-                className="mt-1 text-left min-h-[24px]"
+                className="mt-1 text-left min-h-10"
               >
-                <span className="text-xs font-semibold text-brand hover:underline">
+                <span className="text-sm font-semibold text-brand hover:underline">
                   falta subir {faltaSubir.length}
                 </span>
-                <span className="block text-xs text-ink-3">
+                <span className="block text-sm text-ink-3">
                   {formatBRL(liquidoFaltaSubir)} esperando
                 </span>
               </button>
             )}
           </CardContent>
         </Card>
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-xs text-ink-3 mb-1">Depositado Meta</p>
+        <Card className="rounded-2xl border-surface-line shadow-none">
+          <CardContent className="p-3 csm:p-4">
+            <p className="text-sm text-ink-3 mb-1">Depositado no Meta</p>
             <p className="text-lg font-bold text-ink">{formatBRL(totalDeposited)}</p>
-            <p className="text-xs text-ink-3 mt-1">{deposits.length} deposito{deposits.length !== 1 ? "s" : ""}</p>
+            <p className="text-sm text-ink-3 mt-1">{deposits.length} depósito{deposits.length !== 1 ? "s" : ""}</p>
           </CardContent>
         </Card>
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-xs text-ink-3 mb-1">Saldo a Depositar</p>
+        <Card className="rounded-2xl border-surface-line shadow-none">
+          <CardContent className="p-3 csm:p-4">
+            <p className="text-sm text-ink-3 mb-1">Falta depositar</p>
             <p className={`text-lg font-bold ${balance > 0 ? "text-brand-gold-ink" : "text-ok-ink"}`}>
               {formatBRL(Math.max(0, balance))}
             </p>
@@ -392,32 +366,27 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
         </Card>
       </div>
 
-      {/* Retorno da verba: o que o anuncio devolveu, por unidade */}
-      <div className="pt-2">
-        <MarketingRetornoPanel month={selectedMonth} />
-      </div>
-
       {/* ─── Depositos Meta ─── */}
-      <Card className="border-0 shadow-sm">
-        <CardContent className="p-4">
+      <Card className="rounded-2xl border-surface-line shadow-none">
+        <CardContent className="p-3 csm:p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-plus-jakarta font-bold text-sm text-ink">
-              Depositos Meta
+              Depósitos no Meta
             </h3>
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs border-brand text-brand"
+              className="border-brand text-brand"
               onClick={() => setShowDepositDialog(true)}
             >
               <MaterialIcon icon="add" size={14} className="mr-1" />
-              Registrar Deposito
+              Registrar depósito
             </Button>
           </div>
 
           {deposits.length === 0 ? (
-            <p className="text-xs text-ink-3 py-4 text-center">
-              Nenhum deposito registrado em {monthLabel}
+            <p className="text-sm text-ink-3 py-4 text-center">
+              Nenhum depósito registrado em {monthLabel}
             </p>
           ) : (
             <div className="space-y-2">
@@ -429,10 +398,10 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
                       <p className="text-sm font-medium text-ink">
                         {formatBRL(parseFloat(d.amount))}
                       </p>
-                      {d.notes && <p className="text-xs text-ink-3">{d.notes}</p>}
+                      {d.notes && <p className="text-sm text-ink-3">{d.notes}</p>}
                     </div>
                   </div>
-                  <span className="text-xs text-ink-3">
+                  <span className="text-sm text-ink-3">
                     {format(new Date(d.deposit_date + "T12:00:00"), "dd/MM/yyyy")}
                   </span>
                 </div>
@@ -443,23 +412,23 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
       </Card>
 
       {/* ─── Tabela Franquias ─── */}
-      <Card className="border-0 shadow-sm">
-        <CardContent className="p-4">
+      <Card className="rounded-2xl border-surface-line shadow-none">
+        <CardContent className="p-3 csm:p-4">
           <h3 className="font-plus-jakarta font-bold text-sm text-ink mb-3">
-            Franquias — {monthLabel}
+            Unidades em {monthLabel}
           </h3>
 
           {/* Header desktop */}
-          <div className="hidden md:grid grid-cols-12 gap-2 pb-2 border-b border-surface-line text-xs font-medium text-ink-3">
-            <div className="col-span-3">Franquia</div>
-            <div className="col-span-2 text-right">Valor Pago</div>
+          <div className="hidden clg:grid grid-cols-12 gap-2 pb-2 border-b border-surface-line text-xs font-medium text-ink-3">
+            <div className="col-span-3">Unidade</div>
+            <div className="col-span-2 text-right">Valor pago</div>
             <div className="col-span-2 text-right">Campanha</div>
             <div className="col-span-2 text-center">Status</div>
-            <div className="col-span-3 text-center">Acoes</div>
+            <div className="col-span-3 text-center">Ações</div>
           </div>
 
           {filteredRows.length === 0 ? (
-            <p className="text-xs text-ink-3 py-8 text-center">
+            <p className="text-sm text-ink-3 py-8 text-center">
               Nenhuma franquia encontrada com esse filtro
             </p>
           ) : (
@@ -474,32 +443,32 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
                 return (
                   <div
                     key={p?.id || f.id}
-                    className="py-3 md:grid md:grid-cols-12 md:gap-2 md:items-center flex flex-col gap-2"
+                    className="py-3 clg:grid clg:grid-cols-12 clg:gap-2 clg:items-center flex flex-col gap-2"
                   >
                     {/* Franquia */}
-                    <div className="md:col-span-3">
+                    <div className="clg:col-span-3">
                       <p className="text-sm font-medium text-ink">
                         {getFranchiseDisplayName(f)}
                       </p>
-                      <p className="text-xs text-ink-3">{adicional ? "Valor adicional" : <>{f.owner_name || f.city}{f.state_uf ? ` — ${f.state_uf}` : ""}</>}</p>
+                      <p className="text-sm text-ink-3">{adicional ? "Valor adicional" : <>{f.owner_name || f.city}{f.state_uf ? ` — ${f.state_uf}` : ""}</>}</p>
                     </div>
 
                     {/* Valor */}
-                    <div className="md:col-span-2 md:text-right">
+                    <div className="clg:col-span-2 clg:text-right">
                       <span className="text-sm text-ink">
                         {p ? formatBRL(amount) : "—"}
                       </span>
                     </div>
 
                     {/* Campanha (liquido) */}
-                    <div className="md:col-span-2 md:text-right">
+                    <div className="clg:col-span-2 clg:text-right">
                       <span className="text-sm text-ink-2">
                         {p ? formatBRL(liquid) : "—"}
                       </span>
                     </div>
 
                     {/* Status + se a campanha ja subiu (duas coisas diferentes) */}
-                    <div className="md:col-span-2 md:text-center flex flex-wrap md:justify-center items-center gap-1">
+                    <div className="clg:col-span-2 clg:text-center flex flex-wrap clg:justify-center items-center gap-1">
                       <span
                         className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${cfg.classe}`}
                       >
@@ -529,15 +498,15 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
                     </div>
 
                     {/* Acoes */}
-                    <div className="md:col-span-3 flex items-center justify-center gap-1">
+                    <div className="clg:col-span-3 flex items-center gap-1 clg:justify-center">
                       {p && status === "confirmed" && (
                         <Button
                           size="sm"
                           variant={subiu ? "ghost" : "outline"}
                           className={
                             subiu
-                              ? "h-8 px-2 text-xs text-ink-3 hover:bg-surface-2"
-                              : "h-8 px-2 text-xs border-brand text-brand hover:bg-brand/5"
+                              ? "px-2 text-ink-3 hover:bg-surface-2"
+                              : "px-2 border-brand text-brand hover:bg-brand/5"
                           }
                           onClick={() => handleToggleSubiu(p)}
                           disabled={isLoading}
@@ -552,20 +521,22 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0 text-ok-ink hover:bg-ok/10"
+                            className="h-11 w-11 clg:h-10 clg:w-10 p-0 text-ok-ink hover:bg-ok/10"
                             onClick={() => handleConfirm(p)}
                             disabled={isLoading}
                             title="Confirmar"
+                            aria-label="Confirmar"
                           >
                             <MaterialIcon icon="check" size={18} />
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0 text-err hover:bg-err/10"
+                            className="h-11 w-11 clg:h-10 clg:w-10 p-0 text-err hover:bg-err/10"
                             onClick={() => setRejectDialog({ paymentId: p.id })}
                             disabled={isLoading}
                             title="Recusar"
+                            aria-label="Recusar"
                           >
                             <MaterialIcon icon="close" size={18} />
                           </Button>
@@ -574,8 +545,9 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
                       {p?.proof_url && (
                         <ComprovanteLink
                           url={p.proof_url}
-                          className="inline-flex items-center justify-center h-7 w-7 rounded-md text-ink-3 hover:bg-surface-line"
+                          className="inline-flex items-center justify-center h-11 w-11 clg:h-10 clg:w-10 rounded-md text-ink-3 hover:bg-surface-line"
                           title="Ver comprovante"
+                          aria-label="Ver comprovante"
                         >
                           <MaterialIcon icon="visibility" size={18} />
                         </ComprovanteLink>
@@ -584,16 +556,17 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-7 w-7 p-0 text-err hover:bg-err/10"
+                          className="h-11 w-11 clg:h-10 clg:w-10 p-0 text-err hover:bg-err/10"
                           onClick={() => setCancelDialog({ payment: p })}
                           disabled={isLoading}
                           title="Cancelar pagamento"
+                          aria-label="Cancelar pagamento"
                         >
                           <MaterialIcon icon="delete_forever" size={18} />
                         </Button>
                       )}
                       {!p && (
-                        <span className="text-xs text-ink-3">—</span>
+                        <span className="text-sm text-ink-3">—</span>
                       )}
                     </div>
                   </div>
@@ -615,7 +588,7 @@ export default function MarketingPaymentsAdmin({ franchises = [], onChanged, mod
       <Dialog open={!!rejectDialog} onOpenChange={(open) => { if (!open) setRejectDialog(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Recusar Pagamento</DialogTitle>
+            <DialogTitle>Recusar pagamento</DialogTitle>
             <DialogDescription>Informe o motivo da recusa (opcional)</DialogDescription>
           </DialogHeader>
           <div className="py-2">

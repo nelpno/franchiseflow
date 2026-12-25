@@ -76,7 +76,7 @@ function Grafico({ dias, selecionado, onSelecionar }) {
           )
         )}
       </svg>
-      <div className="relative mt-1 h-4 text-xs tabular-nums text-ink-3">
+      <div className="relative mt-1 h-4 text-sm tabular-nums text-ink-3">
         {marcas.map((m) => (
           <span
             key={m}
@@ -93,7 +93,7 @@ function Grafico({ dias, selecionado, onSelecionar }) {
 
 function Legenda() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-3">
       <span className="inline-flex items-center gap-1.5">
         <span className="h-2.5 w-2.5 rounded-[2px] bg-brand" aria-hidden="true" />
         igual ou acima
@@ -186,7 +186,7 @@ export default function FaturamentoDiaSheet({ open, onOpenChange, dados, mostrar
                     <>
                       <span className="min-w-0 flex-1 whitespace-nowrap text-sm font-semibold text-ink">
                         {rotuloDia(d.dia)}
-                        {d.hoje && <span className="block text-xs font-normal text-ink-3 sm:ml-1.5 sm:inline">hoje, até agora</span>}
+                        {d.hoje && <span className="block text-sm font-normal text-ink-3 sm:ml-1.5 sm:inline">hoje, até agora</span>}
                       </span>
                       <span className="w-24 text-right text-sm tabular-nums text-ink">{formatBRLInteger(d.rev)}</span>
                       <span className={`w-24 text-right text-sm font-semibold tabular-nums ${dif ? corDif : "font-normal text-ink-3"}`}>

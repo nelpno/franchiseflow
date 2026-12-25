@@ -22,13 +22,14 @@ import { rolarAte } from "@/lib/rolarAte";
 import { registrarEvento } from "@/lib/telemetria";
 import { listarFranquias } from "@/lib/franchisesCache";
 import { FEATURE_KEYS } from "@/lib/featureFlags";
-import { useFeatureFlag, useFeatureFlagState } from "@/hooks/useFeatureFlag";
+import { useFeatureFlagState } from "@/hooks/useFeatureFlag";
 import useWhatsAppConnection from "@/hooks/useWhatsAppConnection";
 
 import ErrorBoundary from "@/components/ErrorBoundary";
 import EmptyState from "@/components/shared/EmptyState";
 import FranchisePicker from "@/components/shared/FranchisePicker";
 import PageHeader from "@/components/shared/PageHeader";
+import { ehEquipe } from "@/lib/menuApp";
 import { BTN_PRIMARIO, BTN_SECUNDARIO, CONTROLE_CABECALHO, LISTA } from "@/components/shared/adminUi";
 import WhatsAppConnectionModal from "@/components/whatsapp/WhatsAppConnectionModal";
 import AbasMeuRobo from "@/components/vendedor/AbasMeuRobo";
@@ -145,11 +146,11 @@ function Carregando() {
 }
 
 // Unidade sem linha em franchise_configurations (nasce sozinha no cadastro fiscal; aqui é a saída de emergência).
-function SemConfiguracao({ unidades, criando, onCriar }) {
+function SemConfiguracao({ unidades, criando, onCriar, equipe = false }) {
   const [escolhida, setEscolhida] = useState(unidades.length === 1 ? unidades[0].evolution_instance_id : '');
   return (
     <div className={`${TELA} pb-6`}>
-      <PageHeader titulo="Meu robô" subtitulo="Como a sua unidade entrega, cobra e atende." />
+      <PageHeader titulo={equipe ? "Robô da unidade" : "Meu robô"} subtitulo={equipe ? undefined : "Como a sua unidade entrega, cobra e atende."} />
       <div className="rounded-2xl border border-surface-line bg-white px-4 pb-6 sm:px-5">
         <EmptyState icone="smart_toy" titulo="O robô desta unidade ainda não foi configurado" texto={unidades.length ? "São cinco passos: unidade, entrega, pagamento, vendedor e as respostas." : "Fale com a Maxi para liberar o cadastro."} className="!pb-5" />
         {unidades.length > 0 && (
@@ -233,9 +234,7 @@ function buildDbPayload(form) {
 }
 
 function FranchiseSettingsContent() {
-  // Título igual ao menu novo (S24.1/7c): com a chave, "Meu robô"; sem ela, como era.
-  const uiV2 = useFeatureFlag(FEATURE_KEYS.UI_V2);
-  const { selectedFranchise, setSelectedFranchise } = useAuth();
+  const { selectedFranchise, setSelectedFranchise, user } = useAuth();
   // Deep-link do admin/gerente: /FranchiseSettings?franchise=<evolution_instance_id>
   // (Ficha da unidade, "Configurar robô →"). Antes a tela sempre abria a 1ª config
   // da lista, ignorando qual unidade o admin queria ver.
@@ -905,7 +904,7 @@ function FranchiseSettingsContent() {
 
   if (!isLoading && (displayConfigurations.length === 0 || activeHasNoConfig)) {
     return (
-      <SemConfiguracao
+      <SemConfiguracao equipe={ehEquipe(user?.role)}
         unidades={franchisesWithoutConfig}
         criando={isSubmitting}
         onCriar={async (evo) => {
@@ -957,9 +956,9 @@ function FranchiseSettingsContent() {
     <div id="mr-topo" className={`scroll-mt-20 ${TELA} ${temRodape ? "pb-28" : "pb-6"}`}>
       <PageHeader
         voltar={deCardapio ? { to: "/CardapioDigital", label: "o Cardápio digital" } : undefined}
-        titulo={uiV2 ? "Meu robô" : "Meu Vendedor"}
+        titulo={isAdminUser ? `Robô de ${nomeAtual}` : "Meu robô"}
         // Com 2+ unidades, dizer QUAL está aberta: sem isso não dá para ter certeza de onde se mexe.
-        subtitulo={!isAdminUser && maisDeUma ? `Unidade ${nomeAtual}` : "Como a unidade entrega, cobra e atende."}
+        subtitulo={isAdminUser ? undefined : maisDeUma ? `Unidade ${nomeAtual}` : "Como a unidade entrega, cobra e atende."}
         acao={isAdminUser && displayConfigurations.length > 1 && (
           <Select value={selectedConfigId || undefined} onValueChange={handleSelectConfig}>
             <SelectTrigger aria-label="Unidade" className={`w-full border-surface-line bg-white sm:w-72 ${CONTROLE_CABECALHO}`}><SelectValue /></SelectTrigger>

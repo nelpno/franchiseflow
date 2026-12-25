@@ -8,7 +8,7 @@ import { FranchiseInvite, User } from "@/entities/all";
 import { normalizarEmailConvite } from "@/lib/convitesStatus";
 import { invalidarFranquias } from "@/lib/franchisesCache";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
-import { getDisplayName } from "./cadastroLista";
+import { nomeDaUnidade } from "@/lib/franchiseUtils";
 
 // Desligar uma pessoa da unidade. Sem outra unidade, a conta é apagada.
 export default function UnlinkUserDialog({ user, franchise, onClose, onFeito }) {
@@ -38,14 +38,14 @@ export default function UnlinkUserDialog({ user, franchise, onClose, onFeito }) 
       }
 
       toast.success(
-        restantes.length > 0 ? `${quem} desvinculado de ${getDisplayName(franchise)}` : `${quem} desvinculado e conta removida`
+        restantes.length > 0 ? `${quem} não entra mais em ${nomeDaUnidade(franchise)}.` : `${quem} não entra mais no app. A conta foi apagada.`
       );
       onClose();
       invalidarFranquias();
       onFeito();
     } catch (error) {
       console.error("Erro ao desvincular:", error);
-      toast.error(safeErrorMessage(error, "Erro ao desvincular usuário."));
+      toast.error(safeErrorMessage(error, "Não deu para tirar o acesso."));
       setDesligando(false);
     }
   };
@@ -56,23 +56,23 @@ export default function UnlinkUserDialog({ user, franchise, onClose, onFeito }) 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-plus-jakarta text-brand">
             <MaterialIcon icon="link_off" size={20} />
-            Desvincular usuário
+            Tirar o acesso
           </DialogTitle>
         </DialogHeader>
         <div className="py-4">
           <p className="text-sm text-ink-2">
-            Desvincular <strong>{quem}</strong> de <strong>{getDisplayName(franchise)}</strong>?
+            Tirar o acesso de <strong>{quem}</strong> a <strong>{nomeDaUnidade(franchise)}</strong>?
           </p>
           {restantes.length === 0 && (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-brand">
               <MaterialIcon icon="warning" size={14} className="mt-0.5 shrink-0" />
-              Este usuário não tem outra unidade e será removido do sistema.
+              Não tem outra unidade: a conta também é apagada. Para voltar, precisa de convite novo.
             </p>
           )}
           <div className="mt-6 flex justify-end gap-3">
             <Button variant="outline" onClick={onClose} disabled={desligando} className="rounded-xl">Cancelar</Button>
             <Button onClick={desligar} disabled={desligando} className="min-w-[120px] rounded-xl bg-brand font-bold text-white hover:bg-brand-dark">
-              {desligando ? "Desvinculando..." : "Desvincular"}
+              {desligando ? "Tirando..." : "Tirar o acesso"}
             </Button>
           </div>
         </div>

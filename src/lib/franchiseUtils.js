@@ -78,9 +78,6 @@ export const PAYMENT_METHODS = [
   { value: "cash", label: "Dinheiro", icon: "payments" },
 ];
 
-/** Os dois vales: mesmas bandeiras (vale_bandeiras), pagos na hora, com taxa. */
-export const VALE_METODOS = ["meal_voucher", "food_voucher"];
-
 /**
  * Bandeiras de vale que a franqueada marca (franchise_configurations.vale_bandeiras, TEXT[] com ESTES nomes).
  * O robô lê o nome como está (Customer Context › __pagamentoFatos): renomear aqui muda o que ele diz ao cliente.
@@ -144,14 +141,7 @@ export const PIX_KEY_TYPES = [
   { value: "random", label: "Chave aleatória" },
 ];
 
-/**
- * Nome padronizado de franquia.
- * - compact (default): retorna string — "Bauru", "Itápolis Centro"
- * - full: retorna { primary, owner, city } para layouts detalhados
- *
- * Strip automático de "Maxi Massas" do franchise_name (cadastrado com prefixo).
- * Fallback: config.franchise_name → franchise.city → franchise.owner_name → "Franquia"
- */
+/** Tira o "Maxi Massas" que vem na frente do nome cadastrado. */
 function stripBrandPrefix(name) {
   if (!name) return name;
   return name.replace(/^Maxi\s*Massas\s*/i, "").trim() || name;
@@ -166,20 +156,6 @@ export function nomeDaUnidade(franchise) {
   const nome = stripBrandPrefix(franchise?.name);
   if (nome && !/^maxi\s*massas$/i.test(nome)) return nome;
   return franchise?.city || nome || "Minha unidade";
-}
-
-export function getFranchiseDisplayName(franchise, config, mode = "compact") {
-  const raw =
-    config?.franchise_name || franchise?.city || franchise?.owner_name || "Franquia";
-  const primary = stripBrandPrefix(raw);
-
-  if (mode === "compact") return primary;
-
-  return {
-    primary,
-    owner: franchise?.owner_name || "",
-    city: franchise?.city || "",
-  };
 }
 
 /**

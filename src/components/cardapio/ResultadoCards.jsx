@@ -1,4 +1,4 @@
-// Resultado do cardápio num cartão só (ESPEC § 4.4; compacto desde 24/12/2026): visitas, pedidos no WhatsApp e vendas na
+// Resultado do cardápio num cartão só (ESPEC  4.4; compacto desde 24/12/2026): visitas, pedidos no WhatsApp e vendas na
 // mesma linha, os mais escolhidos embaixo. Fonte: RPC cardapio_resultado (medidor_sessoes sem teste, cardapio_eventos,
 // conversation_messages, sales em até 72 h do pedido).
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,8 +17,8 @@ function Numero({ rotulo, valor, linha }) {
   return (
     <div className="min-w-0 px-2 text-center first:pl-0 last:pr-0">
       <p className="font-plus-jakarta text-2xl font-extrabold tabular-nums leading-tight text-ink">{valor}</p>
-      <p className="mt-0.5 text-xs font-semibold leading-snug text-ink-2">{rotulo}</p>
-      {linha && <p className="mt-0.5 text-xs leading-snug text-ink-3">{linha}</p>}
+      <p className="mt-0.5 text-sm font-semibold leading-snug text-ink-2">{rotulo}</p>
+      {linha && <p className="mt-0.5 text-sm leading-snug text-ink-3">{linha}</p>}
     </div>
   );
 }
@@ -60,7 +60,7 @@ export default function ResultadoCards({ dias, onDias, resultado, carregando, er
           </div>
           {r.mais_adicionados?.length > 0 && (
             <div className="border-t border-surface-line pt-3">
-              <p className="text-xs font-semibold text-ink-3">Mais escolhidos</p>
+              <p className="text-sm font-semibold text-ink-3">Mais escolhidos</p>
               <ol className="mt-1 space-y-1 text-sm text-ink">
                 {r.mais_adicionados.map((x) => (
                   <li key={x.produto} className="flex items-baseline justify-between gap-3">

@@ -1,4 +1,4 @@
-// Regras de EXIBIÇÃO da tela nova do Resultado (S17, chave ui_v2), fora do JSX para testar.
+// Regras de EXIBIÇÃO da tela nova do Resultado (S17), fora do JSX para testar.
 import { formatBRL } from "./formatters.js";
 
 /**

@@ -95,7 +95,7 @@ export default function NumerosBloqueados({ franchiseId, onQuantos }) {
               <MaterialIcon icon="block" size={20} className="shrink-0 text-ink-3" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold tabular-nums text-ink">{formatPhone(item.phone_raw) || item.phone_raw}</p>
-                {item.label && <p className="text-xs text-ink-2 [overflow-wrap:anywhere]">{item.label}</p>}
+                {item.label && <p className="text-sm text-ink-2 [overflow-wrap:anywhere]">{item.label}</p>}
               </div>
               <button type="button" onClick={() => remover(item)} disabled={removendo === item.id}
                 className="min-h-10 shrink-0 px-2 text-sm font-semibold text-brand-dark hover:underline disabled:opacity-50">

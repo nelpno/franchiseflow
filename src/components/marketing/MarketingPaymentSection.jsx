@@ -512,7 +512,7 @@ export default function MarketingPaymentSection({ onPronto }) {
                 <li key={x.id} className="flex min-h-14 items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold tabular-nums text-ink">+ {formatBRL(parseFloat(x.amount))}</p>
-                    <p className="text-xs text-ink-2">
+                    <p className="text-sm text-ink-2">
                       Adicional, {format(parseISO(x.created_at), "dd/MM")}
                       {x.status === "rejected" && x.rejection_reason ? `. ${x.rejection_reason}` : ""}
                     </p>

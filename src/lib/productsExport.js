@@ -1,4 +1,4 @@
-// Vendas por produto no mês (Gestão › Resultado, tela nova S17, chave ui_v2).
+// Vendas por produto no mês (Gestão › Resultado).
 // Pedido da unidade de Bragança (28/09/2026): "Temos um relatório de vendas por produto x
 // período? Não encontrei". Mesma fonte do card "Mais vendidos": sale_items das vendas do mês
 // (por sale_date), agrupados pelo nome do produto, ordenados por QUANTIDADE. Valor vendido =

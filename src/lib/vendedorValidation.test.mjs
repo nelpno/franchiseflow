@@ -5,7 +5,7 @@ import { validarEtapa, validarTudo, nomeDeRobo } from "./vendedorValidation.js";
 
 const base = {
   franchise_name: "Maxi Massas Centro", street_address: "Rua Nove, 94", neighborhood: "Vila Zilda", city: "Guarujá",
-  personal_phone_for_summary: "13974088382",
+  personal_phone_for_summary: "13987654322",
   has_delivery: true, has_pickup: false, max_delivery_radius_km: 15,
   delivery_schedule: [{ days: ["seg", "ter", "qua", "qui", "sex"], delivery_start: "16:00", delivery_end: "19:00", order_cutoff: "16:00", charges_fee: true,
     fee_rules: [{ max_km: "5", fee: "8" }, { max_km: "10", fee: "12" }] }],
@@ -87,7 +87,7 @@ const pixEstranho = validarEtapa(3, { ...base, pix_key_data: "1234" }, ["pix_key
 assert.equal(pixEstranho.erros.length, 0);
 assert.match(pixEstranho.avisos[0], /não parece CPF/);
 assert.ok(ok(validarEtapa(3, { ...base, pix_key_type: "random", pix_key_data: "123e4567-e89b-12d3-a456-426614174000" }, ["pix_key_data"])));
-assert.ok(ok(validarEtapa(3, { ...base, pix_key_type: "phone", pix_key_data: "+55 (13) 97408-8382" }, ["pix_key_data"])));
+assert.ok(ok(validarEtapa(3, { ...base, pix_key_type: "phone", pix_key_data: "+55 (13) 98765-4322" }, ["pix_key_data"])));
 // Pix no cardápio (retirada): faltando titular/tipo = só aviso; desligado, sem Pix na retirada ou "na hora da retirada" = nada
 const pixCard = { ...base, has_pickup: true, payment_pickup: ["pix"], pix_no_cardapio: true, pix_holder_name: "Maria Silva" };
 assert.ok(ok(validarEtapa(3, pixCard, ["pix_no_cardapio"])));
@@ -105,13 +105,13 @@ assert.equal(validarEtapa(3, { ...base, payment_link: "meu link" }, ["payment_li
 assert.ok(ok(validarEtapa(3, { ...base, payment_link: "mpago.la/abc123" }, ["payment_link"])));
 
 // ── telefone ──
-assert.ok(ok(validarEtapa(1, { ...base, personal_phone_for_summary: "5513974088382" }, ["personal_phone_for_summary"])));
-assert.match(validarEtapa(1, { ...base, personal_phone_for_summary: "9740883" }, ["personal_phone_for_summary"]).erros[0], /DDD \+ número/);
+assert.ok(ok(validarEtapa(1, { ...base, personal_phone_for_summary: "5513987654322" }, ["personal_phone_for_summary"])));
+assert.match(validarEtapa(1, { ...base, personal_phone_for_summary: "9876583" }, ["personal_phone_for_summary"]).erros[0], /DDD \+ número/);
 // 2º WhatsApp: opcional; preenchido precisa de DDD e ser diferente do primeiro
 assert.ok(ok(validarEtapa(1, { ...base, personal_phone_extra: "" }, ["personal_phone_extra"])));
 assert.ok(ok(validarEtapa(1, { ...base, personal_phone_extra: "(11) 98765-4321" }, ["personal_phone_extra"])));
 assert.match(validarEtapa(1, { ...base, personal_phone_extra: "98765" }, ["personal_phone_extra"]).erros[0], /2º WhatsApp precisa/);
-assert.match(validarEtapa(1, { ...base, personal_phone_extra: "5513974088382" }, ["personal_phone_extra"]).erros[0], /igual ao primeiro/);
+assert.match(validarEtapa(1, { ...base, personal_phone_extra: "5513987654322" }, ["personal_phone_extra"]).erros[0], /igual ao primeiro/);
 
 // ── cada mensagem diz o bloco da tela em que se conserta (24/12/2026) ──
 {

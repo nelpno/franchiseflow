@@ -27,7 +27,9 @@ export function ehErroDeVersaoVelha(error) {
     || msg.includes('dynamically imported module')
     || msg.includes('Importing a module script failed')
     || msg.includes('Loading chunk')
-    || msg.includes('Unable to preload CSS');
+    || msg.includes('Unable to preload CSS')
+    // A tela baixou vazia e a recarga não veio (iPhone, 6 casos em dez/2026): é o mesmo defeito, com a mensagem do React.lazy.
+    || /_result\.default|\(reading 'default'\)/.test(msg);
 }
 
 /** Recarrega se for erro de versão velha e não recarregou há pouco. Devolve true se recarregou. */

@@ -10,10 +10,10 @@ const grupo = (m, titulo) => nomes(m.grupos.find((g) => g.titulo === titulo)?.it
 let n = 0;
 const teste = (nome, fn) => { fn(); n++; console.log("ok", nome); };
 
-teste("dono: ordem, grupo Configurar e barra", () => {
+teste("dono: um grupo só, na ordem do uso, e barra", () => {
   const m = menuPara({ role: "admin" });
   assert.deepEqual(nomes(m.grupos[0].itens), ["Hoje", "Pedidos", "Unidades", "Mural do CS", "Canais de venda", "Financeiro", "Marketing"]);
-  assert.deepEqual(grupo(m, "Configurar"), ["Cadastro e convites", "Robôs das unidades"]);
+  assert.equal(m.grupos.length, 1); // Cadastro e Robôs abrem pela ficha da unidade
   assert.deepEqual(nomes(m.barra), ["Hoje", "Pedidos", "Unidades", "Mural do CS"]);
   assert.deepEqual(nomes(m.rodape), ["Ajuda"]);
   assert.equal(m.barra[1].contador, "pedidos_para_confirmar");
@@ -86,10 +86,13 @@ teste("ativo: um item por tela em todo menu", () => {
   }
 });
 
-teste("ficha acende Unidades e tem título próprio; Cadastro não acende Robôs", () => {
+teste("ficha, robô e trilha acendem Unidades e têm título próprio", () => {
   const itens = todos(menuPara({ role: "admin" }));
   assert.deepEqual(nomes(itens.filter((i) => itemAtivo(i, { pathname: "/Unidade", search: "?evo=x" }))), ["Unidades"]);
-  assert.deepEqual(nomes(itens.filter((i) => itemAtivo(i, { pathname: "/Franchises" }))), ["Cadastro e convites"]);
+  for (const pathname of ["/FranchiseSettings", "/Onboarding"]) assert.deepEqual(nomes(itens.filter((i) => itemAtivo(i, { pathname }))), ["Unidades"]);
+  assert.equal(tituloDaRota({ pathname: "/FranchiseSettings" }, "admin"), "Robô da unidade");
+  assert.equal(tituloDaRota({ pathname: "/FranchiseSettings" }, "franchisee"), "Meu robô");
+  assert.equal(tituloDaRota({ pathname: "/Onboarding" }, "admin"), "Primeiros passos");
   assert.equal(tituloDaRota({ pathname: "/Unidade" }, "admin"), "Ficha da unidade");
   assert.equal(tituloDaRota({ pathname: "/" }, "admin"), "Hoje");
   assert.equal(tituloDaRota({ pathname: "/" }, "franchisee"), "Início");
@@ -98,8 +101,8 @@ teste("ficha acende Unidades e tem título próprio; Cadastro não acende Robôs
 
 teste("toda rota registrada tem nome em português", () => {
   const paginas = fs.readFileSync(new URL("../pages.config.js", import.meta.url), "utf8")
-    .split("export const PAGES = {").at(-1).split("}")[0]; // o 1º é o exemplo do cabeçalho
-  const rotas = [...paginas.matchAll(/"(\w+)":/g)].map((m) => m[1]);
+    .split("const ROTAS = [").at(-1).split("]")[0];
+  const rotas = [...paginas.matchAll(/'(\w+)'/g)].map((m) => m[1]);
   assert.ok(rotas.length > 10);
   for (const rota of rotas) {
     for (const role of ["admin", "franchisee"]) {

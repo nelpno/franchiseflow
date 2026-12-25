@@ -1,11 +1,11 @@
 // Canais de venda da rede (admin/gerente/CS): get_admin_canais_venda(p_periodo) —
 // supabase/2026-11-10-admin-canais-venda.sql. Tudo agregado no banco, sem telefone nem cliente.
-// Regras de tela em src/lib/canaisVenda.js. Mesma queryKey no cartão do Hoje e na página.
+// Regras de tela em src/lib/canaisVenda.js. O cartão do Hoje saiu em 24/12/2026.
 //
 // Rapidez (10/11/2026, "demora um pouco para carregar"): a RPC leva 0,4-0,9 s no banco e 0,5-1,8 s pela rede.
 // Para a tela abrir na hora: (1) o último resultado de cada período fica no navegador (localStorage, até 24 h)
 // e entra como dado inicial, atualizado em segundo plano; (2) trocar de período mantém o que está na tela até o
-// novo chegar (placeholderData); (3) prefetch no Hoje, ao passar o mouse no menu e dos outros períodos na página.
+// novo chegar (placeholderData); (3) prefetch ao passar o mouse no menu e no botão do período (nunca os três ao abrir: 24/12/2026).
 import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/api/supabaseClient";
@@ -85,7 +85,7 @@ export function useCanaisVenda(periodo = "7d", { enabled = true } = {}) {
   });
 }
 
-/** Busca antes de precisar (Hoje, mouse no menu, outros períodos). Respeita a validade: não repete à toa. */
+/** Busca antes de precisar (mouse no menu ou no período). Respeita a validade: não repete à toa. */
 export function prefetchCanaisVenda(queryClient, periodo = "7d", uid = null) {
   const p = periodoValido(periodo);
   if (!queryClient) return Promise.resolve();

@@ -61,10 +61,6 @@ export const MOTIVO_LABEL = {
   manual: "Cartão manual",
 };
 
-// Ordem de prioridade dentro de "Falar hoje" (seção 1 do contrato — usada só como
-// desempate no front; a RPC já entrega ordenado, isto é só para agrupar por motivo na UI).
-export const ORDEM_MOTIVOS = ["sem_venda", "caiu", "nao_lanca", "robo_parado", "sem_comprar", "sem_verba", "manual"];
-
 // "Voltar em": chips do passo 3 da folha Registrar.
 export const VOLTAR_EM_OPCOES = [
   { key: "3d", label: "3 dias", dias: 3 },

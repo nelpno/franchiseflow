@@ -86,15 +86,16 @@ function MaterialDoMes({ file, aviso }) {
           <img src={img} alt={file.title} className="mx-auto max-h-72 w-full object-contain" />
         </a>
       )}
-      <div className="flex items-center gap-3">
+      {/* O nome e o ícone da pasta também abrem: era onde tocavam sem resposta (dez/2026). */}
+      <a {...link(file)} className="-m-2 flex touch-manipulation items-center gap-3 rounded-xl p-2 transition-colors active:bg-surface md:hover:bg-surface">
         {!img && <Miniatura file={file} grande />}
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold leading-snug text-ink">{file.title}{ehNovo(file) && <Novo />}</p>
-          <p className="mt-0.5 text-sm text-ink-2">
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold leading-snug text-ink">{file.title}{ehNovo(file) && <Novo />}</span>
+          <span className="mt-0.5 block text-sm text-ink-2">
             {r.onde}{file.created_at ? `, desde ${format(new Date(file.created_at), "dd/MM")}` : ""}
-          </p>
-        </div>
-      </div>
+          </span>
+        </span>
+      </a>
       <div className="grid grid-cols-2 gap-2">
         <a {...link(file)} className={`${BTN_PRIMARIO} h-12`}>{r.abrir}</a>
         <a href={compartilhar} target="_blank" rel="noopener noreferrer" onClick={() => registrarEvento("material_compartilhado")} className={`${BTN_SECUNDARIO} h-12`}>
@@ -114,7 +115,7 @@ function MaterialLinha({ file }) {
         <Miniatura file={file} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold leading-snug text-ink">{file.title}{ehNovo(file) && <Novo />}</span>
-          <span className="mt-0.5 block text-xs text-ink-2">{rotuloDoMaterial(file).onde}</span>
+          <span className="mt-0.5 block text-sm text-ink-2">{rotuloDoMaterial(file).onde}</span>
         </span>
         <MaterialIcon icon="open_in_new" size={20} className="shrink-0 text-brand-dark" aria-hidden="true" />
       </a>

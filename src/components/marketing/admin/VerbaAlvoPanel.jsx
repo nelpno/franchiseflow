@@ -40,6 +40,19 @@ import {
   textoMesSeguinte,
 } from "./verbaHelpers";
 
+// Sem telefone não há como chamar: leva direto ao campo, na aba Cadastro da ficha.
+function PorTelefone({ id }) {
+  return (
+    <Link
+      to={`/Unidade?id=${encodeURIComponent(id)}&aba=cadastro&editar=telefone`}
+      state={{ from: `${window.location.pathname}${window.location.search}`, label: "Marketing" }}
+      className={LINK_ACAO}
+    >
+      Pôr o telefone →
+    </Link>
+  );
+}
+
 // Painel "Verba do mês-alvo" — Fase 3 do redesenho (~/.claude/plans/admin-redesign-2026-09-26.md).
 // Foco em 4 filas acionáveis (a confirmar, falta subir, não pagaram, sem comprovante);
 // o resto (recusar, cancelar, depósitos Meta, retorno de anúncio, histórico) fica em
@@ -184,8 +197,8 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
   if (overviewLoading || !carregouPagamentos) {
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
+        <div className="grid grid-cols-2 gap-3 csm:grid-cols-3">
+          {[1, 2, 3].map((i) => <Skeleton key={i} className={`h-24 rounded-2xl motion-reduce:animate-none ${i === 3 ? "col-span-2 csm:col-span-1" : ""}`} />)}
         </div>
         <Skeleton className="h-40 rounded-2xl" />
         <Skeleton className="h-40 rounded-2xl" />
@@ -233,7 +246,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="font-plus-jakarta text-xl font-bold text-ink">
-            Verba de anúncio · {nomeMes(mesResumoAtivo, { ano: true, maiuscula: true })}
+            Verba de anúncio de {nomeMes(mesResumoAtivo)}
           </h2>
           {!filtroValido && janela && (
             <button
@@ -253,67 +266,53 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
       </div>
 
       {filtroValido && (
-        <section className="flex flex-col gap-2 rounded-2xl bg-brand-soft p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-ink">
-            <span className="text-xs font-bold uppercase tracking-wide text-brand-dark">
-              Você veio de: {FILTRO_LABELS[filtro]}
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={onClearFiltro}
-            className="inline-flex min-h-10 shrink-0 items-center rounded-lg border border-brand-dark bg-white px-4 text-sm font-semibold text-brand-dark hover:bg-brand-soft"
-          >
+        <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-brand-soft px-4 py-1.5 text-sm csm:px-5">
+          <span className="text-ink-2">Mostrando só <strong className="text-ink">{FILTRO_LABELS[filtro]}</strong></span>
+          <button type="button" onClick={onClearFiltro} className={LINK_ACAO}>
             Ver toda a verba →
           </button>
-        </section>
+        </div>
       )}
 
       {!filtroValido && (
-        <section aria-label="Resumo da verba" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className={CARTAO}>
-            <p className="text-xs font-semibold text-ink-3">UNIDADES QUE PAGARAM</p>
-            <p className="mt-1.5 font-plus-jakarta text-2xl font-extrabold text-ink">
+        <section aria-label="Resumo da verba" className="grid grid-cols-2 gap-3 csm:grid-cols-3">
+          <div className={`${CARTAO} min-w-0`}>
+            <p className="text-sm font-semibold text-ink-3">Pagaram</p>
+            <p className="mt-1 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink">
               {resumoAtivo.pagaramCount} <span className="text-base font-semibold text-ink-3">de {resumo.total}</span>
             </p>
           </div>
-          <div className={CARTAO}>
-            <p className="text-xs font-semibold text-ink-3">PAGO · DEPOSITADO NO META</p>
-            <p className="mt-1.5 font-plus-jakarta text-2xl font-extrabold text-ink">
-              {formatBRLInteger(resumoAtivo.brutoPago)}
-              <span className="text-base font-semibold text-ink-3"> · {formatBRLInteger(totalDepositado)}</span>
+          <div className={`${CARTAO} min-w-0`}>
+            <p className="text-sm font-semibold text-ink-3">Campanhas no ar</p>
+            <p className="mt-1 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink">
+              {resumoAtivo.subidasCount} <span className="text-base font-semibold text-ink-3">de {resumoAtivo.pagaramCount}</span>
             </p>
-            {saldoDepositar > 0 ? (
+          </div>
+          <div className={`${CARTAO} col-span-2 min-w-0 csm:col-span-1`}>
+            <p className="text-sm font-semibold text-ink-3">Recebido</p>
+            <p className="mt-1 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink">{formatBRLInteger(resumoAtivo.brutoPago)}</p>
+            {resumoAtivo.brutoPago > 0 && (
+              <p className="mt-0.5 text-sm text-ink-2">
+                {formatBRLInteger(brutoLiquido)} para anúncio, sem os {MARKETING_TAX_PCT}% de imposto
+              </p>
+            )}
+            {/* Diferença de centavos não é depósito faltando: aparecia "Falta depositar R$ 0". */}
+            {saldoDepositar >= 1 ? (
               <button
                 type="button"
                 onClick={() => setShowDepositDialog(true)}
-                className="mt-1 text-sm font-semibold text-warn-ink hover:underline"
+                className="inline-flex min-h-11 items-center text-left text-sm font-semibold text-warn-ink hover:underline"
               >
-                Falta depositar {formatBRLInteger(saldoDepositar)} → Registrar depósito
+                Falta depositar {formatBRLInteger(saldoDepositar)} no Meta: registrar →
               </button>
             ) : resumoAtivo.brutoPago > 0 ? (
-              <p className="mt-1 text-sm text-ok-ink">Tudo depositado</p>
+              <p className="mt-0.5 text-sm font-semibold text-ok-ink">Tudo depositado no Meta</p>
             ) : null}
-            {mesResumoAtivo !== mesAtual && saldoDepositarMesAtual > 0 && (
-              <p className="mt-1 text-xs text-warn-ink">
-                {nomeMes(mesAtual, { maiuscula: true })}: falta depositar {formatBRLInteger(saldoDepositarMesAtual)} (veja em {nomeMes(mesAtual, { maiuscula: true })})
+            {mesResumoAtivo !== mesAtual && saldoDepositarMesAtual >= 1 && (
+              <p className="mt-1 text-sm text-warn-ink">
+                {nomeMes(mesAtual, { maiuscula: true })}: falta depositar {formatBRLInteger(saldoDepositarMesAtual)}
               </p>
             )}
-            {resumoAtivo.brutoPago > 0 && (
-              <p
-                className="mt-0.5 text-xs text-ink-3"
-                title={`Vai para anúncio (depois de ${MARKETING_TAX_PCT}% de imposto): ${formatBRLInteger(brutoLiquido)}`}
-              >
-                líquido para anúncio: {formatBRLInteger(brutoLiquido)} ({100 - MARKETING_TAX_PCT}%)
-              </p>
-            )}
-          </div>
-          <div className={CARTAO}>
-            <p className="text-xs font-semibold text-ink-3">CAMPANHAS SUBIDAS</p>
-            <p className="mt-1.5 font-plus-jakarta text-2xl font-extrabold text-ink">
-              {resumoAtivo.subidasCount} <span className="text-base font-semibold text-ink-3">de {resumoAtivo.pagaramCount} pagas</span>
-            </p>
-            <p className="mt-0.5 text-xs text-ink-3">marcadas por você</p>
           </div>
         </section>
       )}
@@ -335,7 +334,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
       )}
 
       {!filtroValido && janela && adiantar.length > 0 && verAdiantar && (
-        <section aria-label="Adiantar o mês seguinte" className="rounded-2xl border border-brand/25 bg-white p-5">
+        <section aria-label="Adiantar o mês seguinte" className="rounded-2xl border border-surface-line bg-white p-4 csm:p-5">
           <h3 className="text-base font-bold text-ink">
             Adiantar {nomeMes(mesAlvo)} · {adiantar.length} {adiantar.length === 1 ? "falta" : "faltam"}
           </h3>
@@ -345,12 +344,8 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
           <div className="mt-2 divide-y divide-surface-line">
             {adiantar.map((row) => {
               const phone = phoneDaUnidade(row);
-              const { to, state } = linkFicha(row.franchise_id, {
-                from: `${window.location.pathname}${window.location.search}`,
-                label: "Marketing",
-              });
               return (
-                <div key={row.franchise_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div key={row.franchise_id} className="flex items-center justify-between gap-3 py-1.5">
                   <span className="font-semibold text-ink">{nomeCurto(row.franchise_name)}</span>
                   {phone ? (
                     <a
@@ -360,12 +355,10 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                       className={LINK_ACAO}
                     >
                       <MaterialIcon icon="chat" size={16} aria-hidden="true" className="mr-1" />
-                      Chamar para adiantar {nomeMes(mesAlvo)} →
+                      Chamar
                     </a>
                   ) : (
-                    <Link to={to} state={state} className={`${LINK_ACAO} text-ink-3`}>
-                      Cadastrar telefone →
-                    </Link>
+                    <PorTelefone id={row.franchise_id} />
                   )}
                 </div>
               );
@@ -379,7 +372,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
       )}
 
       {somenteFiltro("a_confirmar", aConfirmar.length > 0) && (
-        <section aria-label="A confirmar" className="rounded-2xl border border-warn/40 bg-warn-soft p-5">
+        <section aria-label="A confirmar" className="rounded-2xl border border-warn/40 bg-warn-soft p-4 csm:p-5">
           <h3 className="text-base font-bold text-ink">A confirmar · {aConfirmar.length}</h3>
           <div className="mt-2 divide-y divide-warn/20">
             {aConfirmar.map(({ payment, row }) => (
@@ -396,7 +389,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                   {payment.proof_url && (
                     <ComprovanteLink
                       url={payment.proof_url}
-                      className="inline-flex min-h-10 items-center text-sm font-semibold text-warn-ink hover:underline"
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-warn-ink hover:underline"
                     >
                       Ver comprovante
                     </ComprovanteLink>
@@ -404,7 +397,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                   <Button
                     size="sm"
                     variant="outline"
-                    className="min-h-10 border-ok text-ok-ink hover:bg-ok/10"
+                    className="min-h-11 border-ok text-ok-ink hover:bg-ok/10"
                     disabled={actionLoading === payment.id}
                     onClick={() => handleConfirm(payment)}
                   >
@@ -414,7 +407,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="min-h-10 text-err hover:bg-err/10"
+                    className="min-h-11 text-err hover:bg-err/10"
                     disabled={actionLoading === payment.id}
                     onClick={() => setRejectDialog({ paymentId: payment.id })}
                   >
@@ -427,8 +420,9 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
         </section>
       )}
 
-      {somenteFiltro("sem_campanha", (
-        <section aria-label="Pagou e a campanha não subiu" className="rounded-2xl border border-brand/25 bg-white p-5">
+      {/* Fila vazia não ocupa tela: "Campanhas no ar 71 de 71" já diz. */}
+      {somenteFiltro("sem_campanha", !filtroValido && faltaSubir.length === 0 ? null : (
+        <section aria-label="Pagou e a campanha não subiu" className="rounded-2xl border border-surface-line bg-white p-4 csm:p-5">
           <h3 className="text-base font-bold text-ink">
             Pagou e a campanha ainda não subiu · {faltaSubir.length}
           </h3>
@@ -451,7 +445,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                     {payment?.proof_url && (
                       <ComprovanteLink
                         url={payment.proof_url}
-                        className="inline-flex min-h-10 items-center text-sm font-semibold text-brand-dark hover:underline"
+                        className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-dark hover:underline"
                       >
                         Ver comprovante
                       </ComprovanteLink>
@@ -459,7 +453,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                     {payment ? (
                       <Button
                         size="sm"
-                        className="min-h-10 bg-brand-dark text-white hover:bg-brand"
+                        className="min-h-11 bg-brand-dark text-white hover:bg-brand"
                         disabled={actionLoading === payment.id}
                         onClick={() => handleMarquei(payment)}
                       >
@@ -468,7 +462,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                     ) : (
                       <Link
                         {...linkFicha(row.franchise_id, { from: `${window.location.pathname}${window.location.search}`, label: "Marketing" })}
-                        className="inline-flex min-h-10 shrink-0 items-center text-sm font-semibold text-ink-3 hover:underline"
+                        className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-ink-3 hover:underline"
                       >
                         Pagamento não encontrado — abrir ficha →
                       </Link>
@@ -482,7 +476,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
       ))}
 
       {somenteFiltro("sem_verba", (
-        <section aria-label="Não pagaram" className="rounded-2xl border border-surface-line bg-white p-5">
+        <section aria-label="Não pagaram" className="rounded-2xl border border-surface-line bg-white p-4 csm:p-5">
           <h3 className="text-base font-bold text-ink">Não pagaram a verba · {naoPagaramExibida.length}</h3>
           {naoPagaramExibida.length === 0 ? (
             <p className="mt-2 text-sm text-ink-3">Todas pagaram.</p>
@@ -490,13 +484,9 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
             <div className="mt-1 divide-y divide-surface-line">
               {naoPagaramExibida.map(({ row, obs, mes, aguardandoConfirmacao }) => {
                 const phone = phoneDaUnidade(row);
-                const { to, state } = linkFicha(row.franchise_id, {
-                  from: `${window.location.pathname}${window.location.search}`,
-                  label: "Marketing",
-                });
                 return (
-                  <div key={row.franchise_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
-                    <span className="min-w-0 text-[15px]">
+                  <div key={row.franchise_id} className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="min-w-0 text-base">
                       <strong className="text-ink">{nomeCurto(row.franchise_name)}</strong>{" "}
                       {aguardandoConfirmacao ? (
                         <span className="text-sm text-warn-ink">pagamento a confirmar</span>
@@ -505,7 +495,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                       )}
                     </span>
                     {aguardandoConfirmacao ? (
-                      <span className="inline-flex min-h-10 shrink-0 items-center text-sm text-ink-3">Em "A confirmar"</span>
+                      <span className="inline-flex min-h-11 shrink-0 items-center text-sm text-ink-3">Em "A confirmar"</span>
                     ) : phone ? (
                       <a
                         href={safeHref(getWhatsAppLink(
@@ -514,19 +504,13 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
                         ))}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
                       >
                         <MaterialIcon icon="chat" size={16} aria-hidden="true" />
-                        {janela ? `Chamar sobre ${nomeMes(mesAlvo)} →` : "Chamar →"}
+                        {janela ? `Chamar sobre ${nomeMes(mesAlvo)}` : "Chamar"}
                       </a>
                     ) : (
-                      <Link
-                        to={to}
-                        state={state}
-                        className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-semibold text-ink-3 hover:underline"
-                      >
-                        Cadastrar telefone →
-                      </Link>
+                      <PorTelefone id={row.franchise_id} />
                     )}
                   </div>
                 );
@@ -543,7 +527,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
         <button
           type="button"
           onClick={() => setVerSemComprovante((v) => !v)}
-          className="inline-flex min-h-10 items-center gap-1 text-sm text-ink-3 hover:underline"
+          className="inline-flex min-h-11 items-center gap-1 text-sm text-ink-3 hover:underline"
         >
           <MaterialIcon icon={verSemComprovante ? "expand_less" : "expand_more"} size={16} aria-hidden="true" />
           {semComprovanteExibida.length === 1
@@ -553,7 +537,7 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
       )}
 
       {somenteFiltro("sem_comprovante", (!filtroValido && !verSemComprovante) ? null : (
-        <section aria-label="Pagou sem comprovante" className="rounded-2xl border border-surface-line bg-white p-5">
+        <section aria-label="Pagou sem comprovante" className="rounded-2xl border border-surface-line bg-white p-4 csm:p-5">
           <h3 className="text-base font-bold text-ink">Pagou sem comprovante · {semComprovanteExibida.length}</h3>
           {semComprovanteExibida.length === 0 ? (
             <p className="mt-2 text-sm text-ink-3">Nenhuma pendência.</p>
@@ -562,26 +546,26 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
               {semComprovanteExibida.map(({ payment, row, pendente }) => {
                 const phone = row ? phoneDaUnidade(row) : null;
                 return (
-                  <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                  <div key={payment.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                     <span>
                       <strong>{row ? nomeCurto(row.franchise_name) : payment.franchise_id}</strong>{" "}
                       <span className="text-ink-3">{formatBRL(Number(payment.amount) || 0)}</span>
                       {pendente && <span className="text-warn-ink"> · pagamento a confirmar</span>}
                     </span>
                     {pendente ? (
-                      <span className="inline-flex min-h-10 shrink-0 items-center text-sm text-ink-3">Em "A confirmar"</span>
+                      <span className="inline-flex min-h-11 shrink-0 items-center text-sm text-ink-3">Em "A confirmar"</span>
                     ) : phone ? (
                       <a
                         href={safeHref(getWhatsAppLink(phone, montarMensagemComprovante(payment.reference_month, row)))}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
                       >
                         <MaterialIcon icon="chat" size={16} aria-hidden="true" />
-                        Pedir comprovante →
+                        Pedir comprovante
                       </a>
                     ) : (
-                      <span className="text-xs text-ink-3">Lançado sem foto do comprovante</span>
+                      <PorTelefone id={row?.franchise_id || payment.franchise_id} />
                     )}
                   </div>
                 );
@@ -596,16 +580,17 @@ export default function VerbaAlvoPanel({ franchises = [], filtro, onClearFiltro 
           <button
             type="button"
             onClick={() => setMaisAcoes((v) => !v)}
-            className="inline-flex min-h-10 items-center font-semibold text-brand-dark hover:underline"
+            className="inline-flex min-h-11 items-center font-semibold text-brand-dark hover:underline"
           >
-            Histórico, retorno de anúncio e cancelar pagamento: Mais ações {maisAcoes ? "▴" : "▾"}
+            <MaterialIcon icon={maisAcoes ? "expand_less" : "expand_more"} size={18} className="mr-1" aria-hidden="true" />
+            Histórico e cancelar pagamento
           </button>
         </div>
       )}
 
       {!filtroValido && maisAcoes && (
         <div className="rounded-2xl border border-surface-line bg-surface p-1">
-          <MarketingPaymentsAdmin franchises={franchises} onChanged={recarregarTudo} modoHistorico />
+          <MarketingPaymentsAdmin franchises={franchises} onChanged={recarregarTudo} />
         </div>
       )}
 

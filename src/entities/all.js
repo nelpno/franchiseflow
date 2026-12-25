@@ -1,5 +1,6 @@
 import { supabase } from '@/api/supabaseClient';
 import { paginateAll } from "@/lib/paginateAll";
+import { queryClientInstance } from "@/lib/query-client";
 
 function parseOrderBy(orderByStr) {
   if (!orderByStr) return null;
@@ -255,7 +256,6 @@ export const Franchise = {
   deleteCascade: deleteFranchiseCascade,
 };
 export const Sale = createEntity('sales');
-export const DailyUniqueContact = createEntity('daily_unique_contacts');
 export const DailySummary = createEntity('daily_summaries');
 export const FranchiseConfiguration = createEntity('franchise_configurations');
 export const OnboardingChecklist = createEntity('onboarding_checklists');
@@ -369,18 +369,6 @@ export async function getNetworkFunnelBenchmark(start, end, { signal } = {}) {
   return data?.[0] ?? null;
 }
 
-// Ranking de funil da rede (admin). ~230ms — lazy-load, nunca no load do AdminDashboard.
-export async function getNetworkFunnelRanking(start, end, { signal } = {}) {
-  let query = supabase.rpc('get_network_funnel_ranking', {
-    p_start: start,
-    p_end: end,
-  });
-  if (signal) query = query.abortSignal(signal);
-  const { data, error } = await withTimeout(query, QUERY_TIMEOUT_MS, signal);
-  if (error) throw error;
-  return data || [];
-}
-
 export async function getStandardProductCatalog() {
   const { data, error } = await supabase.rpc('get_standard_product_catalog');
   if (error) throw error;
@@ -409,40 +397,6 @@ export async function addDefaultProduct({ name, category, unit, costPrice, minSt
   });
   if (error) throw error;
   return data;
-}
-
-// --- Customer Success Cockpit ---
-// Mural rápido (26/09/2026): lê o cache que reconcile_cs_auto_tasks grava
-// (franchise_health_cache, RLS = is_cs_or_admin) em vez de recalcular a saúde da rede ao
-// vivo (~5 s). Devolve as MESMAS chaves da get_franchise_health_signals
-// ({...signals, franchise_id, tier, flags, is_standout}) + computed_at, para o Mural
-// decidir se o cache está velho e reconciliar em segundo plano.
-export async function getFranchiseHealthCache({ signal } = {}) {
-  let query = supabase
-    .from('franchise_health_cache')
-    .select('franchise_id,tier,flags,is_standout,signals,computed_at');
-  if (signal) query = query.abortSignal(signal);
-  const { data, error } = await withTimeout(query, QUERY_TIMEOUT_MS, signal);
-  if (error) throw error;
-  return (data || []).map((r) => ({
-    ...(r.signals || {}),
-    franchise_id: r.franchise_id,
-    tier: r.tier,
-    flags: r.flags || [],
-    is_standout: !!r.is_standout,
-    computed_at: r.computed_at,
-  }));
-}
-
-// Dono e telefone de cada unidade, para o Mural do CS. RPC PROPRIA de proposito: a
-// get_franchise_health_signals que roda em producao tem regras que nao estao
-// versionadas no repo, entao nao se mexe nela (auditoria 07/09/2026, F0.2).
-export async function getCsFranchiseContacts({ signal } = {}) {
-  let query = supabase.rpc('get_cs_franchise_contacts');
-  if (signal) query = query.abortSignal(signal);
-  const { data, error } = await withTimeout(query, QUERY_TIMEOUT_MS, signal);
-  if (error) throw error;
-  return data || [];
 }
 
 // ---- Admin redesenhado (Fase 0, 26/09/2026) ----
@@ -493,17 +447,6 @@ export async function getAdminPendingCounts({ signal } = {}) {
 }
 
 // ---- Mural CS v2 (cs_tasks) ----
-// columns: a Hoje só precisa de 'franchise_id,column_status,moved_to_column_at'; o Mural
-// usa o default '*'. archived_at entra no filtro abaixo sem precisar estar na lista.
-export async function getCsTasks({ includeArchived = false, columns = '*', signal } = {}) {
-  let query = supabase.from('cs_tasks').select(columns).order('moved_to_column_at', { ascending: false });
-  if (!includeArchived) query = query.is('archived_at', null);
-  if (signal) query = query.abortSignal(signal);
-  const { data, error } = await withTimeout(query, QUERY_TIMEOUT_MS, signal);
-  if (error) throw error;
-  return data || [];
-}
-
 export async function createCsTask(payload, userId) {
   const { data, error } = await withTimeout(
     supabase.from('cs_tasks').insert({ ...payload, created_by: userId ?? null }).select().single(),
@@ -513,57 +456,33 @@ export async function createCsTask(payload, userId) {
   return data;
 }
 
-export async function updateCsTask(taskId, patch) {
-  const { data, error } = await withTimeout(
-    supabase.from('cs_tasks').update({ ...patch, updated_at: new Date().toISOString() })
-      .eq('id', taskId).select().single(),
-    30000,
-  );
-  if (error) throw error;
-  return data;
-}
-
-export async function moveCsTask(taskId, column, userId, franchiseId = null) {
-  const nowIso = new Date().toISOString();
-  const patch = { column_status: column, moved_to_column_at: nowIso, updated_at: nowIso };
-  if (column === 'feito') patch.resolved_at = nowIso;
-  const { data, error } = await withTimeout(
-    supabase.from('cs_tasks').update(patch).eq('id', taskId).select().single(),
-    30000,
-  );
-  if (error) throw error;
-  // destino 'feito' registra 'resolve' (semântica do histórico); demais = 'move'
-  await addCsTaskEvent(taskId, column === 'feito' ? 'resolve' : 'move', null, userId, data?.franchise_id ?? franchiseId);
-  return data;
-}
-
-export async function addCsTaskEvent(taskId, eventType, note, userId, franchiseId = null) {
-  const { data, error } = await withTimeout(
-    supabase.from('cs_worklist_events')
-      .insert({ task_id: taskId, franchise_id: franchiseId, event_type: eventType, note: note || null, created_by: userId ?? null })
-      .select().single(),
-    30000,
-  );
-  if (error) throw error;
-  return data;
-}
-
-export async function reconcileCsAutoTasks() {
-  const { error } = await withTimeout(supabase.rpc('reconcile_cs_auto_tasks'), 30000);
-  if (error) throw error;
-}
-
-// User é especial - tem método .me() além dos métodos padrão
+// User é especial - tem método .me() além dos métodos padrão.
+// 24/12/2026: a sessão é lida do aparelho (getSession) e o perfil vem da leitura que o AuthContext acabou de fazer
+// (chave ['perfil', id], vale 1 minuto). Antes cada tela esperava 2 idas ao servidor em fila (auth/v1/user e
+// profiles) antes de pedir os próprios dados. Quem decide o que a conta enxerga continua sendo o RLS do banco.
+const PERFIL_VALE_MS = 60 * 1000;
 export const User = {
   ...createEntity('profiles'),
+  async update(id, data, opcoes) {
+    const atualizado = await createEntity('profiles').update(id, data, opcoes);
+    queryClientInstance.removeQueries({ queryKey: ['perfil', id] });
+    return atualizado;
+  },
   async me({ signal } = {}) {
     return withTimeout((async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      const { data: { session }, error: authError } = await supabase.auth.getSession();
+      const user = session?.user;
       if (authError || !user) throw authError || new Error('Not authenticated');
-      let query = supabase.from('profiles').select('*').eq('id', user.id).single();
-      if (signal) query = query.abortSignal(signal);
-      const { data: profile, error: profileError } = await query;
-      if (profileError) throw profileError;
+      const profile = await queryClientInstance.fetchQuery({
+        queryKey: ['perfil', user.id],
+        queryFn: async () => {
+          const { data, error } = await supabase.from('profiles')
+            .select('id, email, full_name, role, managed_franchise_ids').eq('id', user.id).single();
+          if (error) throw error;
+          return data;
+        },
+        staleTime: PERFIL_VALE_MS,
+      });
       return { ...user, ...profile };
     })(), QUERY_TIMEOUT_MS, signal);
   }
@@ -651,7 +570,7 @@ export async function registrarAcaoCliente(contactId, actionType, status) {
 }
 
 // ---- Chave liga/desliga por unidade (S1.2, 28/09/2026) ----
-// {"ui_v2": true, ...} já resolvido (unidade > rede > desligada). null = sem acesso.
+// {"cardapio_digital": true, ...} já resolvido (unidade > rede > desligada). null = sem acesso.
 // Quem consome usa isFeatureOn() de src/lib/featureFlags.js (falha = desligada).
 export async function getFeatureFlags(franchiseId, { signal } = {}) {
   if (!franchiseId) return {};

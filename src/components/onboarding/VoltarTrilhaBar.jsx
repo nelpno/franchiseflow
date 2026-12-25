@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { useAuth } from "@/lib/AuthContext";
 import { OnboardingChecklist, FranchiseConfiguration, getOnboardingFacts } from "@/entities/all";
@@ -19,7 +18,8 @@ import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
 // ser tocada.
 //
 // Enquanto aparece, confere a trilha (ao chegar, a cada 20 s e ao voltar para a aba) e
-// avisa "Pronto: X. Próximo: Y" quando uma tarefa fica pronta aqui mesmo (17/09/2026).
+// quando uma tarefa fica pronta aqui mesmo vira "Feito! Ver o próximo passo", presa no topo (24/12/2026; antes era
+// um aviso flutuante, que cobria a própria faixa e sumia em segundos).
 const FLAG_KEY = "voltar_trilha_primeiros_passos";
 const INTERVALO_CONFERENCIA_MS = 20000;
 
@@ -28,6 +28,8 @@ export default function VoltarTrilhaBar() {
   const navigate = useNavigate();
   const { user, selectedFranchise } = useAuth();
   const [visible, setVisible] = useState(false);
+  // Uma tarefa ficou pronta nesta visita: a faixa vira o convite para o próximo passo.
+  const [pronta, setPronta] = useState(false);
   const conferindoRef = useRef(false);
 
   useEffect(() => {
@@ -47,6 +49,7 @@ export default function VoltarTrilhaBar() {
         // idem acima
       }
       setVisible(false);
+      setPronta(false);
       return;
     }
 
@@ -83,10 +86,9 @@ export default function VoltarTrilhaBar() {
       if (!checklist || checklist.status === "approved" || !facts) return;
       const jornada = montarJornada({ franchise: franquia, config: configs?.[0], facts, items: checklist.items });
       const anteriores = lerFeitas(evoId);
-      const mensagem = mensagemPronto(jornada, anteriores);
       // Só acrescenta: um dado atrasado aqui não pode "desfazer" tarefa e gerar aviso repetido depois.
       gravarFeitas(evoId, uniao(anteriores, tarefasFeitas(jornada)));
-      if (mensagem) toast.success(mensagem);
+      if (mensagemPronto(jornada, anteriores)) setPronta(true);
     } catch {
       // O aviso é um extra: falha aqui não faz nada.
     } finally {
@@ -115,10 +117,12 @@ export default function VoltarTrilhaBar() {
     <button
       type="button"
       onClick={handleClick}
-      className="w-full min-h-[44px] flex items-center justify-center gap-2 bg-ink text-white text-sm font-semibold px-4 py-2.5 hover:bg-ink/90 transition-colors"
+      className={`flex min-h-[48px] w-full items-center justify-center gap-2 px-4 py-2.5 text-base font-semibold text-white ${
+        pronta ? "sticky top-16 z-30 bg-ok-ink" : "bg-ink hover:bg-ink/90"
+      }`}
     >
-      <MaterialIcon icon="arrow_back" size={18} />
-      Voltar aos Primeiros passos
+      <MaterialIcon icon={pronta ? "check_circle" : "arrow_back"} size={20} />
+      {pronta ? "Feito! Ver o próximo passo" : "Voltar aos Primeiros passos"}
     </button>
   );
 }

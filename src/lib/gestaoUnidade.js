@@ -1,13 +1,31 @@
-// Gestão da unidade (Ficha): transforma o jsonb de get_cs_relatorio_unidade em linhas por mês e nos
+// Gestão da unidade (Ficha): transforma o jsonb de get_gestao_unidade em linhas por mês e nos
 // "Pontos para a conversa". Puro, sem alias "@/": node src/lib/gestaoUnidade.test.mjs
 import { formatBRLInteger } from "./formatters.js";
 import { nomeMes } from "./adminFormat.js";
+import { marketingLiquid } from "./franchiseUtils.js";
 
 const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const plural = (n, um, varios) => (n === 1 ? um : varios);
 
 // "Nhoque Recheado com 4 Queijos - 700g" → "Nhoque Recheado com 4 Queijos 700g"
 export const nomeProduto = (p) => String(p || "").replace(/\s+-\s+/g, " ").trim();
+
+/** 4.234 → "R$ 4,23"; de R$ 100 para cima, sem centavos. */
+const reais = (v) => (v >= 100 ? formatBRLInteger(v) : `R$ ${v.toFixed(2).replace(".", ",")}`);
+
+/** Quanto voltou em venda de cada R$ 1 de anúncio, na régua do quadro "Retorno do anúncio" (verba já sem o imposto do Meta). */
+export function retornoDoAnuncio(m) {
+  const verba = marketingLiquid(num(m?.verba_anuncio_bruta) || 0);
+  if (!(verba > 0) || !m?.anuncio) return null;
+  const vendas = num(m.anuncio.vendas) || 0;
+  const porReal = (num(m.anuncio.receita) || 0) / verba;
+  return {
+    porReal,
+    texto: `voltou ${porReal.toFixed(1).replace(".", ",")}×`,
+    dica: `${vendas} ${plural(vendas, "venda", "vendas")} de quem chegou pelo anúncio, somando ${formatBRLInteger(num(m.anuncio.receita) || 0)}.${vendas ? ` Cada venda custou ${reais(verba / vendas)} de anúncio.` : ""}`,
+    custoPorVenda: vendas ? verba / vendas : null,
+  };
+}
 
 /** Uma linha por mês, do mais novo ao mais velho, com a barra de faturamento em % do maior mês. */
 export function mesesDaGestao(rel) {
@@ -22,14 +40,14 @@ export function mesesDaGestao(rel) {
       return {
         mes: m.mes,
         rotulo: nomeMes(m.mes, { curto: true }),
-        parcial: !!m.parcial_ate_ontem,
-        dias: num(m.dias),
+        parcial: !!m.parcial,
         faturamento: num(m.faturamento) || 0,
         barra: Math.round(((num(m.faturamento) || 0) / maior) * 100),
         vendas: num(m.vendas) || 0,
         ticket: num(m.ticket_medio),
         compras: num(m.compras_a_fabrica) || 0,
         verba: num(m.verba_anuncio_bruta) || 0,
+        retorno: retornoDoAnuncio(m),
         pessoas,
         conversao: pessoas > 0 ? Math.round((100 * (anuncio + conta)) / pessoas) : null,
       };
@@ -38,7 +56,7 @@ export function mesesDaGestao(rel) {
 
 /** Posição do último mês fechado: { texto, abaixo } ou null. */
 export function posicaoFechada(rel) {
-  const parcial = new Set((rel?.meses || []).filter((m) => m?.parcial_ate_ontem).map((m) => m.mes));
+  const parcial = new Set((rel?.meses || []).filter((m) => m?.parcial).map((m) => m.mes));
   const p = [...(rel?.posicao_na_rede || [])].filter((x) => x?.faturamento?.posicao && !parcial.has(x.mes)).sort((a, b) => String(b.mes).localeCompare(String(a.mes)))[0];
   if (!p) return null;
   const f = p.faturamento;
@@ -56,7 +74,7 @@ export function posicaoFechada(rel) {
  * O que vale falar com a unidade, do que mais segura a venda ao que menos segura. Só número medido;
  * nunca culpa. → [{ chave, titulo, texto, bom }] (até `max`)
  */
-export function pontosDaGestao(rel, { max = 5 } = {}) {
+export function pontosDaGestao(rel, { max = 5, sinais = null } = {}) {
   if (!rel) return [];
   const pontos = [];
   const atual = [...(rel.meses || [])].sort((a, b) => String(b.mes).localeCompare(String(a.mes)))[0] || {};
@@ -67,6 +85,7 @@ export function pontosDaGestao(rel, { max = 5 } = {}) {
     const nomes = campeoes.slice(0, 5).map((c) => `${nomeProduto(c.produto)} (${c.vendidos_60d})`);
     pontos.push({
       chave: "estoque",
+      produtos: campeoes.map((c) => nomeProduto(c.produto)),
       titulo: campeoes.length === 1 ? "Um dos mais vendidos está zerado" : `${campeoes.length} dos mais vendidos estão zerados`,
       texto: `${nomes.join(", ")}${campeoes.length > 5 ? ` e mais ${campeoes.length - 5}` : ""}. Entre parênteses, quantos vendeu em 60 dias.`,
     });
@@ -98,6 +117,30 @@ export function pontosDaGestao(rel, { max = 5 } = {}) {
     pontos.push({ chave: "pedido", titulo: `Último pedido chegou há ${dias} dias`, texto: "Perguntar como está o estoque e ajudar a montar o próximo." });
   }
 
+  // Anúncio do último mês fechado contra a metade da rede no MESMO mês. Só fala quando está bem abaixo (menos da metade).
+  const mesAnuncio = (rel.meses || []).find((m) => m.mes === rel.retorno_rede?.mes);
+  const ret = retornoDoAnuncio(mesAnuncio);
+  const redeRet = num(rel.retorno_rede?.mediana_por_real_bruto);
+  const redePorReal = redeRet === null ? null : redeRet / marketingLiquid(1);
+  if (ret && redePorReal && ret.porReal < redePorReal / 2) {
+    pontos.push({
+      chave: "anuncio",
+      titulo: `Cada R$ 1 de anúncio voltou ${reais(ret.porReal)} em venda`,
+      texto: `Em ${nomeMes(mesAnuncio.mes)}. Metade da rede teve ${reais(redePorReal)} ou mais.${ret.custoPorVenda ? ` Cada venda custou ${reais(ret.custoPorVenda)}.` : ""}`,
+    });
+  }
+
+  const mix = num(sinais?.mix_distinct_30d);
+  const mixAntes = num(sinais?.mix_distinct_prev);
+  if (mix && mixAntes >= 10 && mix <= mixAntes * 0.6) {
+    pontos.push({ chave: "variedade", titulo: `Comprou ${mix} produtos diferentes, antes eram ${mixAntes}`, texto: "Em 30 dias. Menos sabores no freezer é menos venda pelo robô e pelo cardápio." });
+  }
+
+  const margem = num(sinais?.gross_margin_pct_30d);
+  if (margem !== null && (margem < 40 || margem > 65)) {
+    pontos.push({ chave: "margem", titulo: `Margem de ${Math.round(margem)}% nos produtos`, texto: margem > 65 ? "Alta demais: algum produto deve estar sem o custo certo no Estoque." : "Metade da rede fica perto de 50%. Conferir os preços de venda no Estoque." });
+  }
+
   const pos = posicaoFechada(rel);
   if (pos?.abaixo) pontos.push({ chave: "posicao", titulo: `${pos.texto} em venda`, texto: pos.detalhe });
 
@@ -106,6 +149,6 @@ export function pontosDaGestao(rel, { max = 5 } = {}) {
     .filter((p) => p.agora >= 5 && p.agora >= p.antes * 2)
     .sort((a, b) => b.agora - b.antes - (a.agora - a.antes))[0];
   const cortados = pontos.slice(0, subiu ? max - 1 : max);
-  if (subiu) cortados.push({ chave: "bom", bom: true, titulo: `${subiu.nome} subiu de ${subiu.antes} para ${subiu.agora}`, texto: "Unidades em 30 dias. Bom para começar a conversa." });
+  if (subiu) cortados.push({ chave: "bom", bom: true, produto: subiu.nome, antes: subiu.antes, agora: subiu.agora, titulo: `${subiu.nome} subiu de ${subiu.antes} para ${subiu.agora}`, texto: "Unidades em 30 dias. Bom para começar a conversa." });
   return cortados;
 }

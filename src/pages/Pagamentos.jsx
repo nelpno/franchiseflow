@@ -93,7 +93,7 @@ function Mensalidade() {
   );
 }
 
-// S11.1 (28/09/2026) — Mais › Pagamentos. Desde 24/12/2026 não depende da chave ui_v2, como o menu que leva até aqui.
+// S11.1 (28/09/2026) — Mais › Pagamentos.
 // 24/12/2026: a verba do anúncio é o MESMO quadro de Marketing (registra daqui mesmo); antes a tela
 // falava da verba duas vezes e mandava registrar em Marketing.
 export default function Pagamentos() {

@@ -69,7 +69,7 @@ export default function SubscriptionPaywall({ availableFranchises }) {
             {pix_qr_code_url && (
               <div className="flex flex-col items-center gap-2 rounded-xl bg-surface p-4">
                 <img src={pix_qr_code_url} alt="QR Code do Pix" width={176} height={176} className="rounded-lg bg-white p-2" />
-                <p className="text-center text-xs text-ink-2">Leia com o celular do banco.</p>
+                <p className="text-center text-sm text-ink-2">Leia com o celular do banco.</p>
               </div>
             )}
             {current_payment_url && (

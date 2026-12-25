@@ -11,11 +11,11 @@ function Row({ label, hint, value, sub }) {
     <div className="flex items-start justify-between gap-3 py-2.5 border-b border-ink-shadow/5 last:border-0">
       <div className="min-w-0">
         <p className="text-sm font-medium text-ink">{label}</p>
-        {hint && <p className="text-xs text-ink-3 leading-tight mt-0.5">{hint}</p>}
+        {hint && <p className="text-sm text-ink-3 leading-tight mt-0.5">{hint}</p>}
       </div>
       <div className="text-right shrink-0">
         <p className="text-sm font-bold text-ink tabular-nums">{value}</p>
-        {sub && <p className="text-xs text-ink-3 tabular-nums">{sub}</p>}
+        {sub && <p className="text-sm text-ink-3 tabular-nums">{sub}</p>}
       </div>
     </div>
   );
@@ -68,7 +68,7 @@ export default function ConversionDetailSheet({ open, onOpenChange, funnel, rang
             <MaterialIcon icon="groups" className="text-brand" />
             Seus contatos {label ? `· ${label}` : ""}
           </SheetTitle>
-          <SheetDescription className="text-sm text-gray-600">
+          <SheetDescription className="text-sm text-ink-2">
             Quantas pessoas falaram com a sua unidade e quantas compraram.
           </SheetDescription>
         </SheetHeader>
@@ -168,7 +168,7 @@ export default function ConversionDetailSheet({ open, onOpenChange, funnel, rang
                 />
               </div>
 
-              <p className="text-xs text-ink-3 leading-snug mt-2">
+              <p className="text-sm text-ink-3 leading-snug mt-2">
                 Quem gosta costuma voltar em cerca de duas semanas. Cliente que passa um mês sem comprar
                 dificilmente volta sozinho — vale uma mensagem antes disso.
               </p>

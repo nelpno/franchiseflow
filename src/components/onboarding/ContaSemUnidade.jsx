@@ -29,7 +29,7 @@ export default function ContaSemUnidade() {
           {primeiroNome ? `${primeiroNome}, falta ligar sua conta à unidade` : "Falta ligar sua conta à unidade"}
         </h1>
         <p className="text-[17px] leading-relaxed text-ink mb-2">
-          Sua senha foi criada. Agora a equipe Maxi precisa ligar este acesso à sua unidade. Leva poucos minutos.
+          Sua senha foi criada. Agora a equipe Maxi precisa ligar este acesso à sua unidade.
         </p>
         <p className="text-[15px] leading-relaxed text-ink-2 mb-7">
           Seu e-mail de acesso: <strong className="text-ink break-all">{email}</strong>

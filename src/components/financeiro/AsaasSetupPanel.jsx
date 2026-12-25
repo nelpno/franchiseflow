@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Franchise, FranchiseConfiguration, SystemSubscription } from "@/entities/all";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,7 +8,7 @@ import MaterialIcon from "@/components/ui/MaterialIcon";
 import { classifySubscription, compareCobranca, SITUACAO, SITUACAO_LABEL } from "@/lib/subscriptionStatus";
 import { formatDateOnly } from "@/lib/dateOnly";
 import { formatBRL, formatBRLInteger } from "@/lib/formatters";
-import { nomeCurto } from "@/lib/networkOverview";
+import { linkFicha, nomeCurto } from "@/lib/networkOverview";
 import { montarMensagemFranqueado } from "@/lib/mensagemFranqueado";
 import { getWhatsAppLink } from "@/lib/whatsappUtils";
 import { safeHref } from "@/lib/safeHref";
@@ -16,20 +16,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import EmptyState from "@/components/shared/EmptyState";
 import ErrorState from "@/components/shared/ErrorState";
 import MaisAcoesMenu from "@/components/shared/MaisAcoesMenu";
-import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, CHIP, CHIP_ATIVO, CHIP_INATIVO } from "@/components/shared/adminUi";
+import { BTN_PRIMARIO, BTN_SECUNDARIO, CARTAO, CHIP, CHIP_ATIVO, CHIP_INATIVO, LINK_ACAO } from "@/components/shared/adminUi";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
-import { missingFiscalFields, saveFiscalData } from "@/lib/saveFiscalData";
-import FranchiseForm from "@/components/franchises/FranchiseForm";
+import { missingFiscalFields } from "@/lib/saveFiscalData";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
-import { precisaSincronizarDocumento } from "@/lib/fiscalSync";
-import SincronizarDocAsaasDialog from "@/components/franchises/SincronizarDocAsaasDialog";
-
-// A origem veio da Ficha (state.from) quando o caminho é /Unidade — decisão 7 do redesenho.
-const vindoDaFicha = (from) => typeof from === "string" && /^\/Unidade(\?|$)/.test(from);
 
 // Situações válidas no ?situacao= da URL (F8): as mesmas de subscriptionStatus.js.
 const SITUACOES_URL = new Set(Object.values(SITUACAO));
+
+// A lista vem por urgência (sem cobrança, maior atraso...): as primeiras bastam, o resto sob demanda.
+const PRIMEIRAS = 15;
+const GRADE = "clg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_16rem]";
 
 /**
  * Chama a edge asaas-billing devolvendo o MOTIVO real da falha.
@@ -116,9 +114,10 @@ function BotaoSincronizar({ syncingAll, onClick }) {
       disabled={syncingAll}
       title="Sincronizar com ASAAS"
       aria-label="Sincronizar com ASAAS"
-      className={`${BTN_SECUNDARIO} h-11 w-11 shrink-0 px-0`}
+      className={`${BTN_SECUNDARIO} h-11 shrink-0`}
     >
       <MaterialIcon icon={syncingAll ? "sync" : "cloud_sync"} size={18} className={syncingAll ? "animate-spin" : ""} aria-hidden="true" />
+      {syncingAll ? "Sincronizando…" : "Sincronizar"}
     </button>
   );
 }
@@ -156,16 +155,15 @@ function SubscriptionBadge({ sub }) {
 // igual ao get_unit_360/admin-08 — CLAUDE.md: phone_number é quase sempre NULL na base).
 // `podeCobrar` é só a SITUAÇÃO (vencido); sem telefone o botão primário cai no aviso "Sem
 // telefone" em vez de a linha inteira cair muda no menu genérico (achado ALTO 26/09).
-function AcaoLinha({ f, cls, sub, missing, phone, onCriar, criando, onEditarFiscal, onCancelar }) {
+function AcaoLinha({ f, cls, sub, missing, phone, onCriar, criando, onEditar, onPorTelefone, onCancelar }) {
   const podeCobrar = cls.situacao === SITUACAO.VENCIDO;
   const link = podeCobrar && phone ? getWhatsAppLink(phone, mensagemCobranca(f, cls, sub)) : null;
 
   const itensMenu = [
-    missing.length > 0 && {
-      label: `Faltam ${missing.length} ${missing.length === 1 ? "campo" : "campos"} → Preencher`,
-      icon: "warning",
-      onClick: onEditarFiscal,
-    },
+    // O cadastro se edita num lugar só (aba Cadastro da ficha), que também cuida da troca de CPF/CNPJ no ASAAS.
+    missing.length > 0
+      ? { label: `Preencher ${missing.length === 1 ? "1 campo que falta" : `${missing.length} campos que faltam`}`, icon: "warning", onClick: onEditar }
+      : { label: "Editar cadastro", icon: "edit", onClick: onEditar },
     missing.length === 0 &&
       !sub?.asaas_customer_id && {
         label: "Cadastrar no ASAAS",
@@ -173,7 +171,6 @@ function AcaoLinha({ f, cls, sub, missing, phone, onCriar, criando, onEditarFisc
         disabled: criando,
         onClick: onCriar,
       },
-    { label: "Editar dados de cobrança", icon: "edit", onClick: onEditarFiscal },
     sub?.asaas_subscription_id && { label: "Cancelar assinatura", icon: "block", perigo: true, onClick: onCancelar },
   ].filter(Boolean);
 
@@ -181,21 +178,21 @@ function AcaoLinha({ f, cls, sub, missing, phone, onCriar, criando, onEditarFisc
     return (
       <div className="flex items-center justify-end gap-2">
         {link ? (
-          <a href={safeHref(link)} target="_blank" rel="noopener noreferrer" className={`${BTN_PRIMARIO} whitespace-nowrap`}>
+          <a href={safeHref(link)} target="_blank" rel="noopener noreferrer" aria-label={`Cobrar ${nomeCurto(f.name)} no WhatsApp`} className={`${BTN_PRIMARIO} min-h-11 whitespace-nowrap`}>
             <MaterialIcon icon="chat" size={16} aria-hidden="true" />
-            Cobrar no WhatsApp
+            Cobrar
           </a>
         ) : (
-          <span className="text-xs text-ink-3">Sem telefone</span>
+          <button type="button" onClick={onPorTelefone} className={LINK_ACAO}>Pôr o telefone →</button>
         )}
-        <MaisAcoesMenu actions={itensMenu} />
+        <MaisAcoesMenu actions={itensMenu} rotulo={`Ações de ${nomeCurto(f.name)}`} icone="more_horiz" />
       </div>
     );
   }
 
   return (
     <div className="flex justify-end">
-      <MaisAcoesMenu actions={itensMenu} rotulo="Ações" />
+      <MaisAcoesMenu actions={itensMenu} rotulo={`Ações de ${nomeCurto(f.name)}`} icone="more_horiz" />
     </div>
   );
 }
@@ -204,7 +201,9 @@ export default function AsaasSetupPanel() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const franchiseParam = searchParams.get("franchise") || "";
-  const daFicha = vindoDaFicha(location.state?.from);
+  const navigate = useNavigate();
+  const aqui = location.pathname + location.search;
+  const [verTodas, setVerTodas] = useState(false);
   const limparFranquia = () =>
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -214,7 +213,6 @@ export default function AsaasSetupPanel() {
   const [franchises, setFranchises] = useState([]);
   const [configs, setConfigs] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
-  const [syncDocAsaas, setSyncDocAsaas] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [erro, setErro] = useState(null);
   // Cancelamento
@@ -241,10 +239,6 @@ export default function AsaasSetupPanel() {
       return next;
     });
   const [revealedCpfs, setRevealedCpfs] = useState({});
-  // Editar dados fiscais/cobrança (CPF, email, endereço) — um dialog só, sem edição inline
-  // na linha da tabela (#13: CPF/email/endereço saem da linha e vão para cá).
-  const [editingFiscal, setEditingFiscal] = useState(null);
-  const [isSavingFiscal, setIsSavingFiscal] = useState(false);
   const mountedRef = useRef(true);
 
   function toggleCpfReveal(franchiseId) {
@@ -323,6 +317,8 @@ export default function AsaasSetupPanel() {
     : situacaoFiltro
       ? linhasCobranca.filter(({ cls }) => cls.situacao === situacaoFiltro)
       : linhasCobranca;
+  const naTela = verTodas ? linhasVisiveis : linhasVisiveis.slice(0, PRIMEIRAS);
+  const abrirCadastro = (f, editar) => navigate(`/Unidade?id=${encodeURIComponent(f.evolution_instance_id)}&aba=cadastro&editar=${editar}`, { state: { from: aqui, label: "Mensalidades" } });
   const nomeFranquiaFiltrada = franchiseRow ? nomeCurto(franchiseRow.f.name) : location.state?.label || "";
 
   const handleCreateAsaas = async (franchise) => {
@@ -439,43 +435,6 @@ export default function AsaasSetupPanel() {
     }
   };
 
-  const handleSaveFiscal = async (franchiseData, _email, addressExtras) => {
-    if (!editingFiscal) return;
-    setIsSavingFiscal(true);
-    try {
-      await saveFiscalData(
-        editingFiscal.franchise.id,
-        editingFiscal.franchise.evolution_instance_id,
-        {
-          billing_email: franchiseData.billing_email,
-          cpf_cnpj: franchiseData.cpf_cnpj,
-          address_number: franchiseData.address_number,
-          address_complement: franchiseData.address_complement,
-          neighborhood: franchiseData.neighborhood,
-          state_uf: franchiseData.state_uf,
-          city: franchiseData.city,
-          cep: addressExtras?.cep,
-          street_address: addressExtras?.street_address,
-        }
-      );
-      toast.success("Dados de cobrança atualizados!");
-      const docAntigo = editingFiscal.franchise.cpf_cnpj;
-      const franquiaSalva = editingFiscal.franchise;
-      const subSalva = subscriptions.find(x => x.franchise_id === franquiaSalva.evolution_instance_id);
-      setEditingFiscal(null);
-      loadData();
-      // O ASAAS não acompanha o painel (ver lib/fiscalSync.js).
-      if (subSalva?.asaas_customer_id &&
-          precisaSincronizarDocumento({ docAntigo, docNovo: franchiseData.cpf_cnpj, temClienteAsaas: true })) {
-        setSyncDocAsaas({ franquia: franquiaSalva, docAntigo, docNovo: franchiseData.cpf_cnpj });
-      }
-    } catch (err) {
-      toast.error(safeErrorMessage(err, "Erro ao salvar dados de cobrança."));
-    } finally {
-      setIsSavingFiscal(false);
-    }
-  };
-
   // Helper: franquia tem todos os campos necessários para ASAAS?
   const getMissing = (f) => missingFiscalFields(f, getConfig(f.evolution_instance_id));
   const isFiscalComplete = (f) => getMissing(f).length === 0;
@@ -573,13 +532,11 @@ export default function AsaasSetupPanel() {
   if (isLoading) {
     return (
       <div className="space-y-4" aria-busy="true">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Skeleton className="h-24 rounded-2xl motion-reduce:animate-none" />
-          <Skeleton className="h-24 rounded-2xl motion-reduce:animate-none" />
-          <Skeleton className="h-24 rounded-2xl motion-reduce:animate-none" />
+        <div className="grid grid-cols-3 gap-2 csm:gap-3">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-2xl motion-reduce:animate-none" />)}
         </div>
-        <Skeleton className="h-10 w-full max-w-md rounded-full motion-reduce:animate-none" />
-        <Skeleton className="h-64 w-full rounded-2xl motion-reduce:animate-none" />
+        <Skeleton className="ml-auto h-11 w-64 rounded-xl motion-reduce:animate-none" />
+        <Skeleton className="h-96 w-full rounded-2xl motion-reduce:animate-none" />
       </div>
     );
   }
@@ -602,10 +559,10 @@ export default function AsaasSetupPanel() {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <button type="button" onClick={() => setShowReview(false)} aria-label="Voltar" className="p-1 hover:bg-surface rounded-lg transition-colors">
+          <button type="button" onClick={() => setShowReview(false)} aria-label="Voltar" className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-surface">
             <MaterialIcon icon="arrow_back" size={20} aria-hidden="true" />
           </button>
-          <h2 className="text-lg font-semibold font-plus-jakarta">Confirmar Assinaturas</h2>
+          <h2 className="text-lg font-semibold font-plus-jakarta">Confirmar assinaturas</h2>
         </div>
 
         <div className="rounded-2xl border border-warn/40 bg-warn-soft p-4 flex items-start gap-3">
@@ -623,7 +580,7 @@ export default function AsaasSetupPanel() {
                 step="0.01"
                 value={monthlyValue}
                 onChange={e => setMonthlyValue(parseFloat(e.target.value) || 0)}
-                className="h-10 w-32 rounded-xl border border-surface-line bg-white px-3 text-sm"
+                className="h-11 w-32 rounded-xl border border-surface-line bg-white px-3 text-base csm:text-sm"
               />
             </label>
           </div>
@@ -693,88 +650,63 @@ export default function AsaasSetupPanel() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* #20: 3 números de COBRANÇA (o que importa no dia a dia), não de cadastro. */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className={CARTAO}>
-          <p className="text-xs font-bold uppercase tracking-wide text-ink-3">Vencidas</p>
-          <p className="mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-err sm:text-3xl">{nVencidas}</p>
-          {valorVencidas > 0 && <p className="mt-1 text-sm text-ink-2">{formatBRLInteger(valorVencidas)}</p>}
-        </div>
-        <div className={CARTAO}>
-          <p className="text-xs font-bold uppercase tracking-wide text-ink-3">A vencer</p>
-          <p className="mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ink sm:text-3xl">{nAVencer}</p>
-        </div>
-        <div className={CARTAO}>
-          <p className="text-xs font-bold uppercase tracking-wide text-ink-3">Pagas</p>
-          <p className="mt-2 font-plus-jakarta text-2xl font-extrabold tabular-nums text-ok-ink sm:text-3xl">{nPagas}</p>
-        </div>
-      </div>
-
-      {/* Aviso quando falta cadastro — só aparece quando falta algo (B10: nunca texto morto). */}
-      {(semAssinatura > 0 || fiscalComplete < totalActive) && !franchiseParam && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2.5 text-sm text-ink">
-          <span>
-            {semAssinatura} {semAssinatura === 1 ? "unidade ativa está" : "unidades ativas estão"} sem assinatura no ASAAS
-            {fiscalComplete < totalActive ? ` (${totalActive - fiscalComplete} com dado de cobrança faltando)` : ""}.
-          </span>
-          <div className="flex items-center gap-2">
-            <BotaoSincronizar syncingAll={syncingAll} onClick={handleSyncAll} />
-            <MaisAcoesMenu actions={acoesCadastro} rotulo="Resolver" />
-          </div>
-        </div>
-      )}
-      {!(semAssinatura > 0 || fiscalComplete < totalActive) && !franchiseParam && (
-        <div className="flex items-center justify-end gap-2">
-          <BotaoSincronizar syncingAll={syncingAll} onClick={handleSyncAll} />
-          <MaisAcoesMenu actions={acoesCadastro} />
-        </div>
-      )}
-
-      {franchiseParam && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-gold-line bg-brand-gold-soft px-3 py-2.5 text-sm">
+    <div className="space-y-4">
+      {/* 3 números de COBRANÇA (o do dia a dia), que também filtram a lista; as situações raras viram chip embaixo. */}
+      {franchiseParam ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-brand-soft px-4 py-1.5 text-sm csm:px-5">
           <span className="text-ink-2">
-            Você veio de <strong className="text-ink">{nomeFranquiaFiltrada || "uma unidade"}</strong>
+            Mostrando só <strong className="text-ink">{nomeFranquiaFiltrada || "uma unidade"}</strong>
           </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <BotaoSincronizar syncingAll={syncingAll} onClick={handleSyncAll} />
-            <MaisAcoesMenu actions={acoesCadastro} />
-            {daFicha && (
-              <Link to={location.state.from} className="min-h-10 inline-flex items-center font-semibold text-brand-dark hover:underline">
-                ← Voltar para a ficha{nomeFranquiaFiltrada ? ` de ${nomeFranquiaFiltrada}` : ""}
-              </Link>
-            )}
-            <button type="button" onClick={limparFranquia} className="min-h-10 inline-flex items-center font-semibold text-brand-dark hover:underline">
-              Ver todas →
-            </button>
-          </div>
+          <button type="button" onClick={limparFranquia} className={LINK_ACAO}>
+            Ver todas →
+          </button>
         </div>
-      )}
-
-      {/* Chips de situação (F1-F3): contam PAGAMENTO. Somem quando a lista já está presa
-          numa unidade só (?franchise=). */}
-      {!franchiseParam && (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+      ) : (
+        <div className="grid grid-cols-3 gap-2 csm:gap-3" role="group" aria-label="Filtrar por situação">
           {[
-            SITUACAO.VENCIDO,
-            SITUACAO.SEM_COBRANCA,
-            SITUACAO.AGUARDANDO,
-            SITUACAO.PENDENTE,
-            SITUACAO.PAGO,
-            SITUACAO.CANCELADA,
-          ].map((sit) => {
-            const n = contagemSituacao[sit] || 0;
-            if (n === 0) return null;
-            const ativo = situacaoFiltro === sit;
+            { sit: SITUACAO.VENCIDO, rotulo: "Vencidas", n: nVencidas, cor: nVencidas > 0 ? "text-err" : "text-ink", apoio: valorVencidas > 0 ? formatBRLInteger(valorVencidas) : null },
+            { sit: SITUACAO.PENDENTE, rotulo: "A vencer", n: nAVencer, cor: "text-ink" },
+            { sit: SITUACAO.PAGO, rotulo: "Pagas", n: nPagas, cor: "text-ok-ink" },
+          ].map((x) => {
+            const ativo = situacaoFiltro === x.sit;
             return (
               <button
-                key={sit}
+                key={x.sit}
                 type="button"
-                onClick={() => setSituacaoFiltro(ativo ? null : sit)}
                 aria-pressed={ativo}
-                className={`${CHIP} ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`}
+                disabled={x.n === 0 && !ativo}
+                onClick={() => setSituacaoFiltro(ativo ? null : x.sit)}
+                className={`min-w-0 rounded-2xl border bg-white p-3 text-left transition-colors enabled:hover:bg-surface csm:p-4 ${ativo ? "border-brand-dark ring-1 ring-brand-dark" : "border-surface-line"}`}
               >
-                {SITUACAO_LABEL[sit]} · {n}
+                <span className="block text-sm font-semibold text-ink-3">{x.rotulo}</span>
+                <span className={`block font-plus-jakarta text-2xl font-extrabold tabular-nums ${x.cor}`}>{x.n}</span>
+                {x.apoio && <span className="block text-sm text-ink-2">{x.apoio}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {!franchiseParam && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 basis-60 text-sm text-ink-2">
+            {semAssinatura > 0 && `${semAssinatura} ${semAssinatura === 1 ? "unidade ativa" : "unidades ativas"} sem assinatura no ASAAS`}
+            {fiscalComplete < totalActive ? `${semAssinatura > 0 ? ", " : ""}${totalActive - fiscalComplete} com dado de cobrança faltando` : ""}
+          </p>
+          <div className="ml-auto flex items-center gap-2">
+            <BotaoSincronizar syncingAll={syncingAll} onClick={handleSyncAll} />
+            <MaisAcoesMenu actions={acoesCadastro} rotulo={semAssinatura > 0 ? "Resolver" : "Mais ações"} />
+          </div>
+        </div>
+      )}
+
+      {!franchiseParam && [SITUACAO.SEM_COBRANCA, SITUACAO.AGUARDANDO, SITUACAO.CANCELADA].some((s) => contagemSituacao[s]) && (
+        <div className="flex flex-wrap gap-2">
+          {[SITUACAO.SEM_COBRANCA, SITUACAO.AGUARDANDO, SITUACAO.CANCELADA].filter((s) => contagemSituacao[s]).map((sit) => {
+            const ativo = situacaoFiltro === sit;
+            return (
+              <button key={sit} type="button" onClick={() => setSituacaoFiltro(ativo ? null : sit)} aria-pressed={ativo} className={`${CHIP} ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`}>
+                {SITUACAO_LABEL[sit]} · {contagemSituacao[sit]}
               </button>
             );
           })}
@@ -797,7 +729,7 @@ export default function AsaasSetupPanel() {
         // linhas não têm bg própria, então não sobram cantos quadrados visíveis.
         <div className="rounded-2xl border border-surface-line bg-white">
           {/* Cabeçalho desktop */}
-          <div className="hidden gap-3 rounded-t-2xl border-b border-surface-line bg-surface-2 px-5 py-3 text-xs font-bold uppercase tracking-wide text-ink-3 md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_21.5rem]">
+          <div className={`hidden gap-3 rounded-t-2xl border-b border-surface-line bg-surface-2 px-5 py-3 text-xs font-bold uppercase tracking-wide text-ink-3 clg:grid ${GRADE}`}>
             <span>Unidade</span>
             <span>Situação</span>
             <span>Vencimento</span>
@@ -805,7 +737,7 @@ export default function AsaasSetupPanel() {
             <span className="sr-only">Ação</span>
           </div>
           <div className="divide-y divide-surface-line">
-            {linhasVisiveis.map(({ f, cls }) => {
+            {naTela.map(({ f, cls }) => {
               const sub = getSub(f.evolution_instance_id);
               const missing = getMissing(f);
               const acaoProps = {
@@ -813,43 +745,56 @@ export default function AsaasSetupPanel() {
                 phone: telefoneCobranca(f),
                 criando: creatingAsaas[f.evolution_instance_id],
                 onCriar: () => handleCreateAsaas(f),
-                onEditarFiscal: () => setEditingFiscal({ franchise: f, config: getConfig(f.evolution_instance_id) }),
+                onEditar: () => abrirCadastro(f, "1"),
+                onPorTelefone: () => abrirCadastro(f, "telefone"),
                 onCancelar: () => setCancellingSub(f),
               };
+              const ficha = linkFicha(f.evolution_instance_id, { from: aqui, label: "Mensalidades" });
+              const nome = (
+                <Link to={ficha.to} state={ficha.state} className="font-semibold leading-snug text-ink hover:underline">
+                  {nomeCurto(f.name)}
+                </Link>
+              );
+              const vence = cls.vencimento ? formatDateOnly(cls.vencimento) : null;
               return (
                 <div key={f.id}>
-                  {/* Celular (T9): nome + situação · vencimento+valor · ação. */}
-                  <div className="p-4 md:hidden">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="min-w-0 truncate font-semibold text-ink">{nomeCurto(f.name)}</p>
-                      <SubscriptionBadge sub={sub} />
+                  {/* Celular e tablet: nome, situação e data de um lado; ação do outro. */}
+                  <div className="flex min-h-16 items-center gap-2 py-2 pl-4 pr-2 csm:pl-5 clg:hidden">
+                    <div className="min-w-0 flex-1">
+                      <p>{nome}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums text-ink-2">
+                        <SubscriptionBadge sub={sub} />
+                        {[vence, cls.valor != null && formatBRL(cls.valor)].filter(Boolean).join(" · ")}
+                      </p>
                     </div>
-                    <p className="mt-1 text-sm tabular-nums text-ink-2">
-                      {cls.vencimento ? formatDateOnly(cls.vencimento) : "sem vencimento"}
-                      {cls.valor != null ? ` · ${formatBRL(cls.valor)}` : ""}
-                    </p>
-                    <div className="mt-2">
-                      <AcaoLinha {...acaoProps} />
-                    </div>
+                    <AcaoLinha {...acaoProps} />
                   </div>
 
-                  {/* Desktop: colunas alinhadas com o cabeçalho. */}
-                  <div className="hidden items-center gap-3 px-5 py-3.5 md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_21.5rem]">
+                  {/* Computador: colunas alinhadas com o cabeçalho. */}
+                  <div className={`hidden items-center gap-3 px-5 py-2 clg:grid ${GRADE}`}>
                     <div className="min-w-0">
-                      <p className="font-semibold leading-snug text-ink">{displayFranchiseName(f.name)}</p>
+                      <p>{nome}</p>
                       <p className="truncate text-sm text-ink-3">{f.owner_name}</p>
                     </div>
-                    <SubscriptionBadge sub={sub} />
-                    <span className={cls.diasAtraso > 0 ? "text-err font-medium" : "text-ink-2"}>
-                      {cls.vencimento ? formatDateOnly(cls.vencimento) : <span className="text-ink-3">—</span>}
-                    </span>
-                    <span className="tabular-nums text-ink-2">{cls.valor != null ? formatBRL(cls.valor) : <span className="text-ink-3">—</span>}</span>
+                    <span><SubscriptionBadge sub={sub} /></span>
+                    <span className={cls.diasAtraso > 0 ? "font-medium text-err" : "text-ink-2"}>{vence || "—"}</span>
+                    <span className="tabular-nums text-ink-2">{cls.valor != null ? formatBRL(cls.valor) : "—"}</span>
                     <AcaoLinha {...acaoProps} />
                   </div>
                 </div>
               );
             })}
           </div>
+          {linhasVisiveis.length > naTela.length && (
+            <button
+              type="button"
+              onClick={() => setVerTodas(true)}
+              className="flex min-h-12 w-full items-center justify-center gap-1 rounded-b-2xl border-t border-surface-line text-sm font-semibold text-brand hover:bg-surface"
+            >
+              Ver as outras {linhasVisiveis.length - naTela.length}
+              <MaterialIcon icon="expand_more" size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 
@@ -934,7 +879,7 @@ export default function AsaasSetupPanel() {
                 step="0.01"
                 value={monthlyValue}
                 onChange={e => setMonthlyValue(parseFloat(e.target.value) || 0)}
-                className="h-11 w-40 rounded-xl border border-surface-line px-3 text-sm"
+                className="h-11 w-40 rounded-xl border border-surface-line px-3 text-base csm:text-sm"
               />
             </label>
             <div className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-xs text-ink">
@@ -981,68 +926,6 @@ export default function AsaasSetupPanel() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: editar dados de cobrança (CPF/CNPJ, email, endereço) — único ponto de
-          edição desses campos (#13: saíram da linha da tabela). */}
-      <Dialog
-        open={!!editingFiscal}
-        onOpenChange={(open) => { if (!open && !isSavingFiscal) setEditingFiscal(null); }}
-      >
-        <DialogContent className="sm:max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain p-0">
-          {editingFiscal && (() => {
-            const f = editingFiscal.franchise;
-            const c = editingFiscal.config;
-            return (
-              <div>
-                <DialogHeader className="sr-only">
-                  <DialogTitle>Dados de cobrança de {displayFranchiseName(f.name)}</DialogTitle>
-                </DialogHeader>
-                <div className="px-5 pt-4 pb-3 bg-brand-gold-soft border-b border-brand-gold-line flex items-start gap-2">
-                  <MaterialIcon icon="info" size={18} className="text-brand-dark mt-0.5 shrink-0" aria-hidden="true" />
-                  <div className="text-xs text-ink">
-                    {/* O nome do menu varia por linha (vencido = "Mais ações", resto =
-                        "Ações") — texto genérico ("menu da linha") em vez de citar um
-                        nome. Nunca orientar recadastro por troca de documento: cria
-                        cliente DUPLICADO no ASAAS (CLAUDE.md, docs/claude/asaas.md); a
-                        troca de CPF/CNPJ já é tratada na hora, no diálogo que abre ao
-                        salvar (achado ALTO 26/09). */}
-                    <p className="font-semibold">Após salvar, se ainda não tem cadastro no ASAAS, use "Cadastrar no ASAAS" no menu da linha.</p>
-                    <p>Troca de CPF/CNPJ é tratada na hora, na janela que abre ao salvar.</p>
-                  </div>
-                </div>
-                <FranchiseForm
-                  mode="fiscal-only"
-                  initialData={{
-                    name: f.name,
-                    owner_name: f.owner_name,
-                    city: f.city || c?.city || "",
-                    status: f.status,
-                    billing_email: f.billing_email,
-                    cpf_cnpj: f.cpf_cnpj,
-                    cep: c?.cep,
-                    street_address: c?.street_address,
-                    address_number: f.address_number,
-                    address_complement: f.address_complement,
-                    neighborhood: f.neighborhood || c?.neighborhood || "",
-                    state_uf: f.state_uf,
-                  }}
-                  onSubmit={handleSaveFiscal}
-                  onCancel={isSavingFiscal ? undefined : () => setEditingFiscal(null)}
-                  isSubmitting={isSavingFiscal}
-                />
-              </div>
-            );
-          })()}
-        </DialogContent>
-      </Dialog>
-
-      {syncDocAsaas && (
-        <SincronizarDocAsaasDialog
-          franquia={syncDocAsaas.franquia}
-          docAntigo={syncDocAsaas.docAntigo}
-          docNovo={syncDocAsaas.docNovo}
-          onClose={() => { setSyncDocAsaas(null); loadData(); }}
-        />
-      )}
     </div>
   );
 }

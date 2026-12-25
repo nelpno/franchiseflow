@@ -20,6 +20,8 @@ export default defineConfig({
     reportCompressedSize: true,
     rollupOptions: {
       output: {
+        // Junta pedacinhos (a Início puxava 18 arquivos de 1 KB); acima disto cada tela continua com o seu.
+        experimentalMinChunkSize: 10000,
         // NAO usar a forma OBJETO aqui. Com objeto, o Rollup joga dentro do chunk
         // manual tambem os modulos compartilhados que ele "toca primeiro" — foi assim
         // que `__vitePreload` caiu no chunk `export` (jspdf+xlsx, 856 KB) e o `clsx`

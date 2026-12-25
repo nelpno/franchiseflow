@@ -13,7 +13,7 @@ import { getPaymentMethodLabel, pagamentoDaVenda } from "./franchiseUtils.js";
  * vendas. Aqui não há consulta nova: sai dos mesmos dados que a tela já carregou, e o lucro
  * é o `calculatePnL`, para o PDF nunca discordar da tela.
  *
- * S17 (28/09/2026): a tela nova do Resultado (chave ui_v2) e o PDF saem do MESMO resumo por
+ * S17 (28/09/2026): a tela nova do Resultado e o PDF saem do MESMO resumo por
  * mês (`resumirMes`). `montarResultadoMes` monta a tela e carrega junto o `relatorio` do PDF,
  * construído pelo mesmo `resumirMes` — uma fonte só, testada em monthlyReport.test.mjs.
  * Contrato do dinheiro: docs/claude/sobrou-no-mes.md.
@@ -316,7 +316,7 @@ export function linhasDeOndeVeio(r) {
 }
 
 /**
- * Modelo da tela nova do Resultado (S17.1, chave ui_v2) + o relatório do PDF (S17.2).
+ * Modelo da tela nova do Resultado (S17.1) + o relatório do PDF (S17.2).
  * Comparação ("O que mudou" e o delta do Sobrou): no mês em andamento, contra o MESMO trecho
  * do mês anterior (até o mesmo dia); mês fechado, contra o mês anterior inteiro.
  */

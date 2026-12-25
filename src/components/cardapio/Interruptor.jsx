@@ -18,11 +18,3 @@ export function BotaoChave({ id, checked, onCheckedChange, disabled, ariaLabel }
   );
 }
 
-export default function Interruptor({ checked, onCheckedChange, disabled, rotulo, ariaLabel, className = "" }) {
-  return (
-    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl ${disabled ? "cursor-not-allowed opacity-60" : ""} ${className}`}>
-      {rotulo && <span className={`text-sm font-semibold ${checked ? "text-ok-ink" : "text-ink-3"}`}>{rotulo}</span>}
-      <BotaoChave checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} ariaLabel={ariaLabel} />
-    </label>
-  );
-}

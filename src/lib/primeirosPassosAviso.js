@@ -7,11 +7,11 @@ export function chaveFeitas(evoId) {
   return `primeiros_passos_feitas_${evoId}`;
 }
 
-// Só tarefas que "fecham" (automáticas e confirmações); dica e material não contam.
+// Só tarefas que "fecham" (o dado do sistema marca); dica e material não contam.
 export function tarefasFeitas(jornada) {
   return (jornada?.passos || []).flatMap((p) =>
     (p.tarefas || [])
-      .filter((t) => (t.tipo === "auto" || t.tipo === "confirmacao") && t.feita)
+      .filter((t) => t.tipo === "auto" && t.feita)
       .map((t) => t.id)
   );
 }

@@ -15,15 +15,11 @@
 
     <!-- Preconnect: APIs externas (elimina 100-200ms por request) -->
     <link rel="preconnect" href="https://sulgicnqqopyhulglakd.supabase.co" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="dns-prefetch" href="https://webhook.dynamicagents.tech" />
     <link rel="dns-prefetch" href="https://zuck.dynamicagents.tech" />
 
-    <!-- Fontes: Inter + Jakarta do Google. Material Symbols NAO vem daqui: virou subset
-         self-hosted, declarado em src/index.css (28 KB no lugar de 1,1 MB). -->
-    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" as="style" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Letras e ícones saem do próprio app (src/fontes.css, src/index.css) e são pedidos no main.jsx. Preload aqui
+         disputa a rede com o JavaScript: medido em 24/12/2026, a tela ficava pronta 0,2 s mais tarde. -->
 
     <title>FranchiseFlow - Maxi Massas</title>
 
@@ -31,8 +27,11 @@
     <script type="text/javascript">
       (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        /* Baixa só depois de a página carregar: o que for registrado antes espera na fila (c[a].q). */
+        c.addEventListener("load",function(){setTimeout(function(){
+          t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+          y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        },2000)});
       })(window,document,"clarity","script","w6o3hwtbya");
     </script>
   </head>

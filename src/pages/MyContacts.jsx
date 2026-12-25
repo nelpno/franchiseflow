@@ -112,7 +112,7 @@ function CamposCliente({ prefixo, valores, mudar, repetido, onAbrirRepetido }) {
             )}
           </p>
         ) : (
-          <p className="text-xs text-ink-3">Com DDD. De outro país, comece com + e o código do país.</p>
+          <p className="text-sm text-ink-3">Com DDD. De outro país, comece com + e o código do país.</p>
         )}
       </div>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -818,7 +818,7 @@ export default function MyContacts() {
               />
               <span>
                 <span className="block font-medium">Não chamar mais</span>
-                <span className="block text-xs text-ink-3">Não aparece em &quot;Quem chamar hoje&quot;.</span>
+                <span className="block text-sm text-ink-3">Não aparece em &quot;Quem chamar hoje&quot;.</span>
               </span>
             </label>
 
@@ -833,7 +833,7 @@ export default function MyContacts() {
                 />
                 <span>
                   <span className="block font-medium">Robô não responde este número</span>
-                  <span className="block text-xs text-ink-3">Para quem não é cliente: fornecedor, família, maquininha. Você continua conversando normalmente.</span>
+                  <span className="block text-sm text-ink-3">Para quem não é cliente: fornecedor, família, maquininha. Você continua conversando normalmente.</span>
                 </span>
               </label>
             )}

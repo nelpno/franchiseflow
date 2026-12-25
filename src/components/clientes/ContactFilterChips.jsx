@@ -22,7 +22,7 @@ export default function ContactFilterChips({ contacts, activeFilter, onChange })
             className={`${CHIP} gap-1.5 transition-colors ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`}
           >
             {filtro.label}
-            <span className={`font-mono-numbers text-xs ${ativo ? "text-white" : "text-ink-3"}`}>{counts[filtro.key].toLocaleString("pt-BR")}</span>
+            <span className={`font-mono-numbers text-sm ${ativo ? "text-white" : "text-ink-3"}`}>{counts[filtro.key].toLocaleString("pt-BR")}</span>
           </button>
         );
       })}

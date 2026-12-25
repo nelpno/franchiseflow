@@ -1,5 +1,4 @@
-// S17.1 (28/09/2026): tela nova do Resultado (Gestão › Resultado), SÓ com a chave ui_v2.
-// Com a chave desligada o TabResultado renderiza a tela de sempre e este arquivo nem roda.
+// S17.1 (28/09/2026): tela nova do Resultado (Gestão › Resultado).
 // Os números vêm prontos de montarResultadoMes (src/lib/monthlyReport.js) — o MESMO modelo
 // do PDF. Contrato do dinheiro: docs/claude/sobrou-no-mes.md (caixa puro, "a receber" entra).
 // 24/12/2026 (revisão com o uso real): uma linha só para mês, período e baixar (como em Vendas); a conta e os
@@ -26,7 +25,7 @@ import DinheiroDoDono from "@/components/minha-loja/resultado/DinheiroDoDono";
 import { registrarEvento } from "@/lib/telemetria";
 
 const LBL = "text-xs font-bold uppercase tracking-wide text-ink-3";
-const CAP = "text-xs text-ink-3";
+const CAP = "text-sm text-ink-3";
 const VAL = "font-plus-jakarta font-bold tabular-nums text-ink";
 const LINHAS = `${LISTA} divide-y divide-surface-line`;
 const LINHA = "flex items-center gap-3 px-4 py-3";
@@ -56,7 +55,7 @@ function BarraDoPeriodo({ modo, mes, isCurrentMonth, onPrevMonth, onNextMonth, o
   const opcao = "shrink-0 touch-manipulation whitespace-nowrap rounded-[9px] px-3 text-sm transition-colors lg:px-4";
   return (
     <div className="flex items-center gap-2 md:justify-between">
-      <div role="group" aria-label="Período" className="flex h-12 min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto rounded-xl border border-surface-line bg-white p-[3px] [scrollbar-width:none] md:h-11 md:flex-none">
+      <div role="group" aria-label="Período" className="flex h-12 min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto rounded-xl border border-surface-line bg-white p-[3px] [scrollbar-width:none] md:flex-none">
         <div className={`flex flex-1 items-stretch rounded-[9px] transition-colors md:flex-none ${tom(noMes)}`}>
           <button type="button" onClick={andar(onPrevMonth)} aria-label="Mês anterior" title="Mês anterior" className={seta}>
             <MaterialIcon icon="chevron_left" size={20} aria-hidden="true" />
@@ -250,7 +249,7 @@ function GrupoSaiu({ grupo, entrou, itens, onEditar }) {
           {itens.map((e) => (
             <li key={e.id}>
               <button type="button" onClick={() => onEditar(e)} title="Abrir este gasto"
-                className="flex min-h-10 w-full touch-manipulation items-center gap-2 rounded-lg px-1 text-left text-xs text-ink-2 active:bg-surface md:hover:bg-surface">
+                className="flex min-h-10 w-full touch-manipulation items-center gap-2 rounded-lg px-1 text-left text-sm text-ink-2 active:bg-surface md:hover:bg-surface">
                 <span className="w-9 shrink-0 tabular-nums">{e.expense_date ? format(parseISO(e.expense_date), "dd/MM") : "—"}</span>
                 <span className="min-w-0 flex-1 truncate">{e.description || getCategoryMeta(e.category).label}</span>
                 <span className="shrink-0 tabular-nums">{formatBRL(e.amount)}</span>
@@ -267,7 +266,7 @@ function GrupoSaiu({ grupo, entrou, itens, onEditar }) {
 // pareciam uma soma só.
 function Quebra({ rotulo, itens }) {
   return (
-    <p className="text-xs leading-relaxed text-ink-3">
+    <p className="text-sm leading-relaxed text-ink-3">
       {rotulo}:{" "}
       {itens.map(([nome, valor], i) => (
         <React.Fragment key={nome}>
@@ -461,7 +460,7 @@ function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthL
         </DialogHeader>
         {carregarProdutosDoPeriodo && (
           <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-ink-3">
+            <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold text-ink-3">
               De
               <input
                 type="date"
@@ -471,7 +470,7 @@ function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthL
                 className="h-11 w-full min-w-0 rounded-xl border border-surface-line bg-white px-3 text-sm font-normal text-ink"
               />
             </label>
-            <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-ink-3">
+            <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold text-ink-3">
               Até
               <input
                 type="date"
@@ -503,7 +502,7 @@ function VendasPorProduto({ open, onOpenChange, produtos, chave, limites, monthL
           {lista.length === 0 && <p className="px-1 py-6 text-center text-sm text-ink-3">Sem vendas nesse período.</p>}
           <table className={`w-full text-sm ${lista.length === 0 ? "hidden" : ""}`}>
             <thead>
-              <tr className="text-left text-xs text-ink-3">
+              <tr className="text-left text-sm text-ink-3">
                 <th className="px-1 py-2 font-semibold">Produto</th>
                 <th className="px-1 py-2 text-right font-semibold">Qtd</th>
                 <th className="px-1 py-2 text-right font-semibold">Valor</th>
@@ -623,11 +622,11 @@ function SobrouPorMes({ modelo, onIrParaMes }) {
                 title={abre ? `Ver ${m.rotulo}` : undefined}
                 className="flex h-full min-w-0 touch-manipulation flex-col items-center justify-end gap-1.5 rounded-lg enabled:active:bg-surface enabled:md:hover:bg-surface disabled:cursor-default"
               >
-                <span className={`whitespace-nowrap text-xs tabular-nums ${muitas ? "hidden md:block" : ""} ${m.atual ? "font-bold text-ok-ink" : "text-ink-2"} ${m.sobrou < 0 ? "!text-err" : ""}`}>
+                <span className={`whitespace-nowrap text-sm tabular-nums ${muitas ? "hidden md:block" : ""} ${m.atual ? "font-bold text-ok-ink" : "text-ink-2"} ${m.sobrou < 0 ? "!text-err" : ""}`}>
                   {m.temDado ? reaisInteiros(m.sobrou) : "—"}
                 </span>
                 <i className={`block w-full rounded-md ${cor}`} style={{ height: `${altura}px` }} aria-hidden="true" />
-                <span className={`text-xs ${m.atual ? "font-bold text-ink" : "text-ink-3"}`}>{m.rotulo}</span>
+                <span className={`text-sm ${m.atual ? "font-bold text-ink" : "text-ink-3"}`}>{m.rotulo}</span>
               </button>
             );
           })}

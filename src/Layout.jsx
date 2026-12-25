@@ -351,9 +351,9 @@ export default function Layout({ children, currentPageName }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">{currentUser.full_name}</p>
                     {rotulo ? (
-                      <p className="text-xs leading-tight text-ink-2">{rotulo}</p>
+                      <p className="text-sm leading-tight text-ink-2">{rotulo}</p>
                     ) : (
-                      unidade && <p className="truncate text-xs text-ink-2">{nomeDaUnidade(unidade)}</p>
+                      unidade && <p className="truncate text-sm text-ink-2">{nomeDaUnidade(unidade)}</p>
                     )}
                   </div>
                   <button
@@ -406,9 +406,7 @@ export default function Layout({ children, currentPageName }) {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {isMobile && nonna(semBotaoNonna)}
-              <div className="flex min-h-[40px] min-w-[40px] items-center justify-center">
-                <NotificationBell size={20} />
-              </div>
+              <NotificationBell size={20} />
               {currentUser && (
                 <div className="relative">
                   <button
@@ -416,7 +414,7 @@ export default function Layout({ children, currentPageName }) {
                     onClick={() => setShowMobileMenu(!showMobileMenu)}
                     aria-label="Sua conta"
                     aria-expanded={showMobileMenu}
-                    className={`flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-xs font-bold text-ink-2 ${FOCO}`}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-ink-2 ${FOCO}`}
                   >
                     {currentUser.full_name?.charAt(0).toUpperCase()}
                   </button>
@@ -426,7 +424,7 @@ export default function Layout({ children, currentPageName }) {
                       <div className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-surface-line bg-white py-2 shadow-lg">
                         <div className="border-b border-surface-line px-4 py-3">
                           <p className="truncate text-sm font-semibold text-ink">{currentUser.full_name || "Usuário"}</p>
-                          <p className="truncate text-xs text-ink-2">{currentUser.email}</p>
+                          <p className="truncate text-sm text-ink-2">{currentUser.email}</p>
                         </div>
                         <button
                           type="button"

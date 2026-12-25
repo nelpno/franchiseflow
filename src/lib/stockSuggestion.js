@@ -47,7 +47,7 @@ export function suggestionFor(item, weeklyTurnover) {
 }
 
 // ============================================================================================
-// S25 (29/09/2026, atrás da chave ui_v2): a conta NOVA da sugestão de compra. Uma regra só para
+// S25 (29/09/2026): a conta NOVA da sugestão de compra. Uma regra só para
 // Estoque, Reposição, o selo "Repor" e o Novo Pedido. Com a chave desligada as telas continuam
 // usando weeklyTurnoverMap/suggestionFor acima (2 semanas do giro de 28 dias).
 //

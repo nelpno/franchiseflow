@@ -1,4 +1,4 @@
-// S18.1 — 5º bloco da Início nova (chave ui_v2): o que pede ação hoje. Reusa as faixas que já
+// S18.1 — 5º bloco da Início nova: o que pede ação hoje. Reusa as faixas que já
 // existiam (mensalidade, pedido a caminho/conferir entrega, ação prioritária) e acrescenta as
 // vendas a receber, com o MESMO recorte da caixa "A receber" da tela Vendas.
 // P3 S18 #6: `agora` vem de avaliarAgora (src/lib/inicioMes.js) — "Tudo em dia!" só quando todas

@@ -107,8 +107,8 @@ export default function ClienteLinha({ contato, aberta, onAlternar, onEditar, on
             {!tel && <Selo tom="bg-warn-soft text-warn-ink">Sem telefone</Selo>}
             {contato.do_not_contact_at && <Selo icone="block">Não chamar</Selo>}
           </div>
-          <p className="hidden font-mono-numbers text-xs text-ink-2 lg:block">{formatPhone(tel)}</p>
-          <p className="mt-0.5 text-xs leading-snug text-ink-2 lg:hidden">
+          <p className="hidden font-mono-numbers text-sm text-ink-2 lg:block">{formatPhone(tel)}</p>
+          <p className="mt-0.5 text-sm leading-snug text-ink-2 lg:hidden">
             {compras > 0 ? (
               <>
                 {diasCompra != null && <><BolinhaRecencia dias={diasCompra} /> {textoTempo(diasCompra)} · </>}
@@ -124,7 +124,7 @@ export default function ClienteLinha({ contato, aberta, onAlternar, onEditar, on
         <p className="hidden text-sm text-ink-2 lg:block">
           {compras > 0 && diasCompra != null
             ? <><BolinhaRecencia dias={diasCompra} /> {textoTempo(diasCompra)}</>
-            : <>Nunca comprou{chegou && <span className="block text-xs text-ink-3">chegou {chegou}</span>}</>}
+            : <>Nunca comprou{chegou && <span className="block text-sm text-ink-3">chegou {chegou}</span>}</>}
         </p>
         <p className="hidden text-right font-mono-numbers text-sm text-ink lg:block">{compras || "–"}</p>
         <p className="hidden text-right font-mono-numbers text-sm font-semibold text-ink lg:block">{total > 0 ? formatBRL(total) : "–"}</p>
@@ -191,7 +191,7 @@ export default function ClienteLinha({ contato, aberta, onAlternar, onEditar, on
                 <LinhaCopiar campo="Observação" texto={contato.notas.trim()} evento="cliente_copiou" className="mt-1 bg-warn-soft/50 px-3 py-2 text-warn-ink" />
               )}
               {contato.created_at && (
-                <p className="pt-1 text-xs text-ink-3">
+                <p className="pt-1 text-sm text-ink-3">
                   {contato.source === "bot" ? "Chegou pelo robô" : "Cadastrado pela unidade"} {chegou}
                 </p>
               )}

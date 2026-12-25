@@ -41,7 +41,7 @@ function Unidade({ franchiseId }) {
         {mes === 1 ? "cotação" : "cotações"} ({fmt(hoje)} hoje).
       </p>
       {n(u.reserva_mes) > 0 && (
-        <p className="text-xs text-ink-3">{fmt(u.reserva_mes)} com valor aproximado: o robô confere o frete no WhatsApp.</p>
+        <p className="text-sm text-ink-3">{fmt(u.reserva_mes)} com valor aproximado: o robô confere o frete no WhatsApp.</p>
       )}
     </section>
   );
@@ -85,7 +85,7 @@ function Rede({ evoQualquer }) {
       )}
       {skus.map((s) => (
         <div key={s.sku}>
-          <p className="text-xs text-ink-3">Teto do mês, {NOME_SKU[s.sku] || s.sku}: {fmt(s.usado)} de {fmt(s.teto)}{s.alerta ? " (acima de 70%)" : ""}</p>
+          <p className="text-sm text-ink-3">Teto do mês, {NOME_SKU[s.sku] || s.sku}: {fmt(s.usado)} de {fmt(s.teto)}{s.alerta ? " (acima de 70%)" : ""}</p>
           <Barra usado={n(s.usado)} teto={n(s.teto)} alerta={!!s.alerta} rotulo={`Teto do mês: ${NOME_SKU[s.sku] || s.sku}`} />
         </div>
       ))}

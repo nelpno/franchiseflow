@@ -1,4 +1,4 @@
-// S11.1 (28/09/2026) — tela Mais › Pagamentos e faixa da Início (atrás da chave ui_v2).
+// S11.1 (28/09/2026) — tela Mais › Pagamentos e faixa da Início.
 // Regras puras, testadas em pagamentos.test.mjs.
 import { classifySubscription, dataCivilBRT, SITUACAO } from "./subscriptionStatus.js";
 import { parseDateOnly } from "./dateOnly.js";

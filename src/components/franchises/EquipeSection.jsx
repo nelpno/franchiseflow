@@ -1,5 +1,7 @@
-// Equipe (admins e gerentes), recolhida no topo do cadastro.
+// Equipe da Maxi (administradores e gerentes), recolhida no pé de Unidades. Só o administrador vê; as contas só são
+// lidas quando a seção abre.
 import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,17 +11,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import MaterialIcon from "@/components/ui/MaterialIcon";
 import { BTN_SECUNDARIO } from "@/components/shared/adminUi";
+import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/api/supabaseClient";
 import { User } from "@/entities/all";
 import { staffInvite } from "@/api/functions";
-import { invalidarFranquias } from "@/lib/franchisesCache";
 import { safeErrorMessage } from "@/lib/safeErrorMessage";
 import RoleBadge from "./RoleBadge";
 
 const BOTAO_ICONE = "inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white";
 
-export default function EquipeSection({ users, setUsers, currentUser, onRecarregar }) {
+const CHAVE_PERFIS = ["perfis"];
+
+export default function EquipeSection({ currentUser }) {
   const [aberta, setAberta] = useState(false);
+  const queryClient = useQueryClient();
+  const perfis = useQuery({ queryKey: CHAVE_PERFIS, queryFn: () => User.list(), enabled: aberta, staleTime: 60 * 1000 });
+  const users = perfis.data || [];
+  const recarregar = () => queryClient.invalidateQueries({ queryKey: CHAVE_PERFIS });
   const [editando, setEditando] = useState(null); // { userId }
   const [novoCargo, setNovoCargo] = useState("");
   const [excluir, setExcluir] = useState(null);
@@ -37,7 +45,7 @@ export default function EquipeSection({ users, setUsers, currentUser, onRecarreg
     if (!editando || !novoCargo) return;
     try {
       await User.update(editando.userId, { role: novoCargo });
-      setUsers((prev) => prev.map((u) => (u.id === editando.userId ? { ...u, role: novoCargo } : u)));
+      recarregar();
       toast.success("Cargo atualizado!");
       fecharEdicao();
     } catch (error) {
@@ -53,7 +61,7 @@ export default function EquipeSection({ users, setUsers, currentUser, onRecarreg
       // RPC delete_user_complete: limpa notifications, audit_logs + deleta auth.users (cascadeia profile)
       const { error } = await supabase.rpc("delete_user_complete", { p_user_id: excluir.id });
       if (error) throw error;
-      setUsers((prev) => prev.filter((u) => u.id !== excluir.id));
+      recarregar();
       toast.success("Usuário removido completamente.");
       setExcluir(null);
     } catch (error) {
@@ -71,19 +79,18 @@ export default function EquipeSection({ users, setUsers, currentUser, onRecarreg
     if (!email || enviando) return;
     setEnviando(true);
     try {
-      const existente = users.find((u) => u.email === email);
+      const existente = users.find((u) => String(u.email || "").toLowerCase() === email.trim().toLowerCase());
       if (existente) {
         await User.update(existente.id, { role: cargo });
         toast.success(`${existente.full_name || email} agora é ${cargo === "admin" ? "Admin" : "Gerente"}`);
       } else {
-        await staffInvite(email, cargo);
+        await staffInvite(email.trim().toLowerCase(), cargo);
         toast.success(`Convite enviado para ${email}. A pessoa recebe um e-mail para criar a senha.`);
       }
       setAdicionando(false);
       setEmail("");
       setCargo("manager");
-      invalidarFranquias();
-      onRecarregar();
+      recarregar();
     } catch (error) {
       console.error("Erro ao adicionar membro:", error);
       if (error.message?.includes("duplicate") || error.message?.includes("already")) {
@@ -100,18 +107,20 @@ export default function EquipeSection({ users, setUsers, currentUser, onRecarreg
     <>
       <Collapsible open={aberta} onOpenChange={setAberta} className="rounded-2xl border border-surface-line bg-white">
         <CollapsibleTrigger asChild>
-          <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left text-sm text-ink-2 hover:bg-surface sm:px-5">
+          <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left text-sm text-ink-2 hover:bg-surface csm:px-5">
             <MaterialIcon icon="shield_person" size={20} className="text-brand-gold-ink" aria-hidden="true" />
             <span className="min-w-0 flex-1">
-              <span className="font-semibold text-ink">Equipe</span> · {equipe.length} {equipe.length === 1 ? "pessoa" : "pessoas"}
+              <span className="font-semibold text-ink">Equipe da Maxi</span> · quem entra como administrador ou gerente
             </span>
             <MaterialIcon icon={aberta ? "expand_less" : "expand_more"} size={20} className="text-ink-3" aria-hidden="true" />
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="space-y-3 border-t border-surface-line px-4 py-4 sm:px-5">
-            {equipe.length === 0 ? (
-              <p className="py-2 text-sm text-ink-2">Ninguém na equipe ainda.</p>
+          <div className="space-y-3 border-t border-surface-line px-4 py-4 csm:px-5">
+            {perfis.isLoading ? (
+              <Skeleton className="h-14 rounded-xl motion-reduce:animate-none" />
+            ) : perfis.isError ? (
+              <p className="py-2 text-sm text-ink-2">Não deu para abrir a equipe agora. Feche e abra de novo.</p>
             ) : (
               equipe.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-surface-line bg-surface p-3">

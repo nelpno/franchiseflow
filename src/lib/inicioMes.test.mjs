@@ -62,9 +62,9 @@ test("mediana dos 3 meses anteriores, ritmo e o que falta para chegar nela", () 
   const t = textosInicioMes(m, brl);
   assert.equal(t.titulo, "Setembro até hoje");
   assert.deepEqual(t.selo, { texto: "+20% que agosto", tom: "ok" });
-  assert.equal(t.comparacao, "Até o dia 28: R$ 3600, contra R$ 3000 no mesmo trecho de agosto.");
-  assert.equal(t.ritmo, "No ritmo de agora, setembro fecha perto de R$ 3800. Sua mediana dos últimos 3 meses é R$ 4000.");
-  assert.deepEqual(t.proximoPasso, { tom: "acao", texto: "Para chegar na sua mediana faltam R$ 400: cerca de R$ 134 por dia até o fim do mês." });
+  assert.equal(t.comparacao, "Em agosto, até o dia 28: R$ 3000.");
+  assert.equal(t.ritmo, "No ritmo de agora, setembro fecha perto de R$ 3800. Nos últimos 3 meses, o seu normal foi R$ 4000.");
+  assert.deepEqual(t.proximoPasso, { tom: "acao", texto: "Para chegar no seu normal faltam R$ 400: cerca de R$ 134 por dia até o fim do mês." });
 });
 
 test("mediana longe demais: o próximo passo vira uma ação de hoje, sem número que desanima", () => {
@@ -72,7 +72,7 @@ test("mediana longe demais: o próximo passo vira uma ação de hoje, sem númer
   const m = montarInicioMes({ sales: fraco, hoje: HOJE });
   perto(m.paraMediana.falta, 2600); // 4.000 − 1.400
   assert.equal(m.paraMediana.alcancavel, false); // 867/dia contra ~30/dia
-  assert.deepEqual(textosInicioMes(m, brl).proximoPasso, { tom: "acao", texto: "Um bom próximo passo para hoje: chamar os clientes do “Quem chamar hoje”, aqui na Início." });
+  assert.deepEqual(textosInicioMes(m, brl).proximoPasso, { tom: "acao", texto: "Próximo passo de hoje: chamar quem já comprou.", link: { rotulo: "Ver quem chamar", para: "/MyContacts?aba=hoje" } });
 });
 
 test("sem venda num dos 3 meses: sem mediana (unidade ainda não abria)", () => {
@@ -101,9 +101,10 @@ test("dia 31 contra mês de 30 dias = mês anterior inteiro; passou da mediana",
   assert.equal(m.comparacao.mesInteiro, true);
   perto(m.comparacao.antes, 4300); // setembro inteiro, com a de 30/09
   const t = textosInicioMes(m, brl);
-  assert.equal(t.comparacao, "Até o dia 31: R$ 6000, contra R$ 4300 em setembro inteiro.");
+  assert.equal(t.comparacao, "Em setembro inteiro: R$ 4300.");
   // P3 S18 #8: conquista vem com tom "ok" (verde), não com o fundo do próximo passo
-  assert.deepEqual(t.proximoPasso, { tom: "ok", texto: "Você já passou da sua mediana dos últimos 3 meses. Parabéns!" });
+  assert.deepEqual(t.proximoPasso, { tom: "ok", texto: "Você já passou do seu normal dos últimos 3 meses. Parabéns!" });
+  assert.equal(textosInicioMes(m, (v) => `R$ ${v}`, { melhorDe: 6 }).proximoPasso.texto, "Já é o seu melhor mês dos últimos 6. Parabéns!");
 });
 
 test("mês ainda sem venda: sem selo de −100%", () => {

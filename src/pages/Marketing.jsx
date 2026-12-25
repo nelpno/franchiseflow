@@ -38,7 +38,7 @@ import MarketingAdminHome from "@/components/marketing/admin/MarketingAdminHome"
 import PageHeader from "@/components/shared/PageHeader";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
-import { PAGINA } from "@/components/shared/adminUi";
+import { PAGINA_DENSA } from "@/components/shared/adminUi";
 import { detectFileType, getYouTubeThumbnail, isDriveUrl, isImageFile, isPdfFile } from "@/lib/materiaisMarketing";
 
 // REST API direta — bypass TOTAL do supabase-js (trava em marketing_files)
@@ -761,7 +761,7 @@ function FileCard({ file, isAdmin, onDelete }) {
                 navigator.clipboard.writeText(file.description);
                 toast.success("Legenda copiada!");
               }}
-              className="flex items-center gap-1 text-[10px] font-medium text-brand hover:text-brand-dark transition-colors"
+              className="flex min-h-10 items-center gap-1 text-sm font-medium text-brand hover:text-brand-dark transition-colors"
             >
               <MaterialIcon icon="content_copy" size={12} />
               Copiar legenda
@@ -794,6 +794,7 @@ function FileCard({ file, isAdmin, onDelete }) {
             className="text-ok hover:text-ok-ink hover:bg-ok-soft px-2"
             onClick={handleShare}
             title="Compartilhar via WhatsApp"
+            aria-label="Compartilhar via WhatsApp"
           >
             <MaterialIcon icon="share" size={14} />
           </Button>
@@ -802,6 +803,7 @@ function FileCard({ file, isAdmin, onDelete }) {
               size="sm"
               variant="ghost"
               className="text-err hover:bg-err-soft px-2"
+              aria-label={`Excluir ${file.title}`}
               onClick={() => setConfirmDelete(true)}
               disabled={deleting}
             >
@@ -874,6 +876,7 @@ export default function Marketing() {
     setShowUpload(true);
   }, []);
   const [showBiblioteca, setShowBiblioteca] = useState(false);
+  const [verMesesAntigos, setVerMesesAntigos] = useState(false);
   // ?tab=investimento (link antigo, mantido): admin cai direto na página — ela já mostra a
   // verba em primeiro plano, então o parâmetro só precisa não quebrar. &filtro= chega
   // filtrado (princípio 2 do redesenho): sem_comprovante | sem_campanha | sem_verba.
@@ -1030,14 +1033,13 @@ export default function Marketing() {
   }
 
   return (
-    <div className={PAGINA}>
+    <div className={PAGINA_DENSA}>
       {/* Cabeçalho — padrão do admin (docs/claude/padrao-visual-admin.md, C1-C4): h1 sem
           ícone, subtítulo de uma frase. A ação principal é publicar as postagens do mês, não
           enviar material avulso (achado "design" alto 26/09) — por isso não há slot `acao`
           aqui; "Novo material" fica perto de "Ver todos os materiais", como ação secundária. */}
       <PageHeader
         titulo="Marketing"
-        subtitulo="Duas tarefas por mês: publicar as postagens e colocar a verba de cada unidade no ar."
       />
 
       <MarketingAdminHome
@@ -1058,8 +1060,9 @@ export default function Marketing() {
           className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
         >
           <MaterialIcon icon={showBiblioteca ? "expand_less" : "expand_more"} size={18} />
-          {showBiblioteca ? "Ocultar materiais anteriores" : "Ver todos os materiais →"}
+          Todos os materiais publicados
         </button>
+        {showBiblioteca && (
         <Button
           variant="outline"
           size="sm"
@@ -1069,6 +1072,7 @@ export default function Marketing() {
           <MaterialIcon icon="add" size={16} className="mr-1.5" />
           Novo material
         </Button>
+        )}
       </div>
 
       {showBiblioteca && (
@@ -1086,11 +1090,12 @@ export default function Marketing() {
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por título, descrição ou campanha..."
+              placeholder="Buscar material"
               className="pl-10"
             />
             {searchQuery && (
               <button
+                aria-label="Limpar a busca"
                 onClick={() => setSearchQuery("")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink-2"
               >
@@ -1105,7 +1110,7 @@ export default function Marketing() {
               <button
                 key={ft.value}
                 onClick={() => setFilterType(ft.value)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                className={`flex min-h-10 items-center gap-1.5 px-3 rounded-full text-sm font-medium transition-colors ${
                   filterType === ft.value
                     ? "bg-brand text-white"
                     : "bg-surface-2 text-ink-2 hover:bg-surface-2"
@@ -1118,9 +1123,9 @@ export default function Marketing() {
           </div>
 
           {/* Dropdowns row */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 min-w-[130px]">
-              <Label className="text-xs text-ink-3 mb-1 block">Mês</Label>
+          <div className="grid grid-cols-2 gap-3 cmd:grid-cols-4">
+            <div className="min-w-0">
+              <Label className="text-sm text-ink-3 mb-1 block">Mês</Label>
               <Select value={filterMonth} onValueChange={setFilterMonth}>
                 <SelectTrigger>
                   <SelectValue />
@@ -1136,8 +1141,8 @@ export default function Marketing() {
               </Select>
             </div>
 
-            <div className="flex-1 min-w-[130px]">
-              <Label className="text-xs text-ink-3 mb-1 block">Categoria</Label>
+            <div className="min-w-0">
+              <Label className="text-sm text-ink-3 mb-1 block">Categoria</Label>
               <Select value={filterCategory} onValueChange={setFilterCategory}>
                 <SelectTrigger>
                   <SelectValue />
@@ -1154,8 +1159,8 @@ export default function Marketing() {
             </div>
 
             {availableCampaigns.length > 0 && (
-              <div className="flex-1 min-w-[130px]">
-                <Label className="text-xs text-ink-3 mb-1 block">Campanha</Label>
+              <div className="min-w-0">
+                <Label className="text-sm text-ink-3 mb-1 block">Campanha</Label>
                 <Select value={filterCampaign} onValueChange={setFilterCampaign}>
                   <SelectTrigger>
                     <SelectValue />
@@ -1174,8 +1179,8 @@ export default function Marketing() {
             )}
 
             {isAdmin && (
-              <div className="flex-1 min-w-[130px]">
-                <Label className="text-xs text-ink-3 mb-1 block">Franquia</Label>
+              <div className="min-w-0">
+                <Label className="text-sm text-ink-3 mb-1 block">Franquia</Label>
                 <Select value={filterFranchise} onValueChange={setFilterFranchise}>
                   <SelectTrigger>
                     <SelectValue />
@@ -1216,7 +1221,7 @@ export default function Marketing() {
       {loadError ? (
         <ErrorState texto={loadError} onTentarNovamente={loadData} />
       ) : loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 csm:grid-cols-2 cmd:grid-cols-3 clg:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-40 rounded-xl" />
           ))}
@@ -1239,7 +1244,7 @@ export default function Marketing() {
         />
       ) : (
         <div className="space-y-8">
-          {sortedGroupKeys.map((groupKey) => {
+          {(verMesesAntigos || hasActiveFilters ? sortedGroupKeys : sortedGroupKeys.slice(0, 2)).map((groupKey) => {
             let groupLabel;
             if (groupByCampaign) {
               groupLabel = groupKey;
@@ -1262,7 +1267,7 @@ export default function Marketing() {
                     {grouped[groupKey].length !== 1 ? "s" : ""})
                   </span>
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 csm:grid-cols-2 cmd:grid-cols-3 clg:grid-cols-4 gap-4">
                   {grouped[groupKey].map((file) => (
                     <FileCard
                       key={file.id}
@@ -1275,6 +1280,11 @@ export default function Marketing() {
               </div>
             );
           })}
+          {!verMesesAntigos && !hasActiveFilters && sortedGroupKeys.length > 2 && (
+            <Button variant="outline" onClick={() => setVerMesesAntigos(true)} className="w-full">
+              Ver os meses anteriores
+            </Button>
+          )}
         </div>
       )}
 

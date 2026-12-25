@@ -4,18 +4,18 @@ const PAPEIS_DA_EQUIPE = ["admin", "manager", "customer_success"];
 
 export const ehEquipe = (role) => PAPEIS_DA_EQUIPE.includes(role);
 
+// A ficha, o robô e a trilha de cada unidade são a 2ª tela de Unidades: a equipe chega neles pela ficha.
+const SEGUNDAS_TELAS = ["/Unidade", "/FranchiseSettings", "/Onboarding"];
+
 const ITENS = {
   hoje: { id: "hoje", titulo: "Hoje", url: "/Dashboard", icone: "wb_sunny" },
   inicio: { id: "inicio", titulo: "Início", url: "/Dashboard", icone: "wb_sunny" },
   pedidos: { id: "pedidos", titulo: "Pedidos", url: "/PurchaseOrders", icone: "local_shipping", contador: "pedidos_para_confirmar" },
-  // A ficha (/Unidade) é a 2ª tela de Unidades: acende o mesmo item.
-  unidades: { id: "unidades", titulo: "Unidades", url: "/Unidades", icone: "home_work", tambem: ["/Unidade"] },
+  unidades: { id: "unidades", titulo: "Unidades", url: "/Unidades", icone: "home_work", tambem: SEGUNDAS_TELAS },
   mural: { id: "mural", titulo: "Mural do CS", curto: "Mural", url: "/CustomerSuccess", icone: "view_kanban" },
   canais: { id: "canais", titulo: "Canais de venda", url: "/CanaisVenda", icone: "query_stats", prefetch: true },
   financeiro: { id: "financeiro", titulo: "Financeiro", url: "/Financeiro", icone: "account_balance" },
   marketing: { id: "marketing", titulo: "Marketing", url: "/Marketing", icone: "campaign", contador: "marketing_a_confirmar" },
-  cadastro: { id: "cadastro", titulo: "Cadastro e convites", url: "/Franchises", icone: "group" },
-  robos: { id: "robos", titulo: "Robôs das unidades", url: "/FranchiseSettings", icone: "settings" },
   ajuda: { id: "ajuda", titulo: "Ajuda", url: "/Tutoriais", icone: "help_outline" },
   primeiros: { id: "primeiros", titulo: "Primeiros passos", url: "/Onboarding", icone: "rocket_launch" },
   vendas: { id: "vendas", titulo: "Vendas", url: "/Vendas", icone: "point_of_sale" },
@@ -35,17 +35,14 @@ const pegar = (ids) => ids.map((id) => ITENS[id]);
 const EQUIPE = {
   admin: {
     principal: ["hoje", "pedidos", "unidades", "mural", "canais", "financeiro", "marketing"],
-    configurar: ["cadastro", "robos"],
     barra: ["hoje", "pedidos", "unidades", "mural"],
   },
   manager: {
     principal: ["mural", "unidades", "canais", "hoje", "financeiro", "pedidos", "marketing"],
-    configurar: ["cadastro", "robos"],
     barra: ["mural", "unidades", "hoje", "pedidos"],
   },
   customer_success: {
     principal: ["mural", "unidades", "canais", "hoje"],
-    configurar: [],
     barra: ["mural", "unidades", "hoje"],
   },
 };
@@ -61,10 +58,7 @@ export function menuPara({ role, trilhaAtiva = false, cardapioDigital = false, c
 
   if (ehEquipe(role)) {
     const papel = EQUIPE[role];
-    grupos = [
-      { titulo: null, itens: pegar(papel.principal) },
-      { titulo: "Configurar", itens: pegar(papel.configurar) },
-    ];
+    grupos = [{ titulo: null, itens: pegar(papel.principal) }];
     rodape = pegar(["ajuda"]);
     barra = pegar(papel.barra);
   } else {
@@ -105,13 +99,13 @@ const TITULOS = {
   "/dashboard": "Início",
   "/unidade": "Ficha da unidade",
   "/unidades": "Unidades",
+  "/franchises": "Unidades",
   "/customersuccess": "Mural do CS",
   "/progressocs": "Mural do CS",
   "/canaisvenda": "Canais de venda",
   "/purchaseorders": "Pedidos",
   "/financeiro": "Financeiro",
   "/marketing": "Marketing",
-  "/franchises": "Cadastro e convites",
   "/franchisesettings": "Meu robô",
   "/vendas": "Vendas",
   "/gestao": "Gestão",
@@ -125,8 +119,9 @@ const TITULOS = {
 
 export function tituloDaRota(local, role) {
   const rota = rotaDe(local.pathname);
-  // A ficha acende "Unidades", mas tem nome próprio.
-  if (rota !== "/unidade") {
+  if (ehEquipe(role) && rota === "/franchisesettings") return "Robô da unidade";
+  // As segundas telas acendem "Unidades", mas têm nome próprio.
+  if (!ehEquipe(role) || !SEGUNDAS_TELAS.some((t) => rotaDe(t) === rota)) {
     const { grupos, rodape } = menuPara({ role, trilhaAtiva: true, cardapioDigital: true });
     const item = [...grupos.flatMap((g) => g.itens), ...rodape].find((i) => itemAtivo(i, local));
     if (item) return item.titulo;

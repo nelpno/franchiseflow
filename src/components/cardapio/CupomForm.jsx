@@ -89,7 +89,7 @@ export default function CupomForm({ painel, hojeISO, salvando, onSalvar }) {
             {copiavel ? (
               <button type="button" onClick={copiarCodigo} className="mt-1.5 flex min-h-11 w-full touch-manipulation items-center justify-between gap-3 rounded-xl bg-brand-soft px-3 py-2.5 text-left text-sm font-semibold leading-relaxed text-brand-dark active:bg-brand/15 md:hover:bg-brand/15">
                 <span className="min-w-0">{frase}</span>
-                <span className="flex shrink-0 items-center gap-1 text-xs font-bold"><MaterialIcon icon="content_copy" size={16} aria-hidden="true" /> Copiar código</span>
+                <span className="flex shrink-0 items-center gap-1 text-sm font-bold"><MaterialIcon icon="content_copy" size={16} aria-hidden="true" /> Copiar código</span>
               </button>
             ) : (
               <p className="mt-1.5 rounded-xl bg-brand-soft px-3 py-2.5 text-sm font-semibold leading-relaxed text-brand-dark">{frase}</p>

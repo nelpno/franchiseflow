@@ -1,67 +1,92 @@
+import { Link } from "react-router-dom";
 import MaterialIcon from "@/components/ui/MaterialIcon";
+import { BTN_PRIMARIO, BTN_SECUNDARIO, LINK_ACAO } from "@/components/shared/adminUi";
 import { PASSO_ICONES } from "@/components/onboarding/journeySteps.js";
 import { textoCorte, ENTREGA_TEXTO } from "@/lib/cicloPedido";
 
-// Cartão "Agora" da trilha: a ÚNICA tarefa que importa neste momento, com o botão
-// que leva direto pra ela. `agora` vem de montarJornada() (onboardingJourney.js) —
-// null quando os 5 passos estão prontos (Onboarding.jsx troca por outro cartão).
-export default function NextActionCard({ agora, passoTitulo, onAction, onVerPasso }) {
+// O que dá para deixar pronto enquanto a entrega não chega. Nada aqui é cobrado nem marcado.
+const ENQUANTO_ESPERA = [
+  { icone: "ac_unit", texto: "Freezer ligado e a -18 °C" },
+  { icone: "sell", texto: "Seus preços", href: "/Gestao?tab=estoque&de=primeiros-passos", rotulo: "Conferir preços" },
+];
+
+// Cartão "Agora" da trilha: a ÚNICA tarefa que importa neste momento, com o botão que leva direto a ela.
+// `agora` vem de montarJornada() (onboardingJourney.js); null quando os 5 passos estão prontos.
+// `agora.espera` = depende da Maxi, não dela: o cartão muda de tom e diz o que adiantar.
+export default function NextActionCard({ agora, ganho, onAction, onVerPasso }) {
   if (!agora) return null;
 
-  const icon = PASSO_ICONES[agora.passoId] || "task_alt";
-  // Resumo curto pro cartão — o texto completo fica no "Como fazer" do passo.
-  const resumo = agora.resumo || (agora.texto || "").split("\n")[0];
-  const destinoPrincipal = agora.destinos?.[0];
+  const icon = agora.espera ? "schedule" : PASSO_ICONES[agora.passoId] || "task_alt";
+  const principal = agora.destinos?.[0];
 
   return (
-    <div className="bg-white border-2 border-brand rounded-[22px] p-5 flex flex-col gap-3.5 shadow-[0_10px_28px_rgba(185,28,28,0.10)]">
-      <div className="flex items-center gap-3">
-        <span className="w-[52px] h-[52px] rounded-2xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
-          <MaterialIcon icon={icon} size={28} />
+    <section
+      aria-label="O que fazer agora"
+      className={`rounded-2xl p-5 flex flex-col gap-4 ${
+        agora.espera ? "border border-brand-gold-line bg-brand-gold-soft" : "border-2 border-brand bg-white"
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+            agora.espera ? "bg-white text-brand-gold-ink" : "bg-brand-soft text-brand"
+          }`}
+        >
+          <MaterialIcon icon={icon} size={24} />
         </span>
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-[13px] font-extrabold tracking-[0.12em] text-brand">AGORA</span>
-          <span className="text-sm text-ink-3 truncate">
-            Passo {agora.passoNumero} · {passoTitulo}
-          </span>
+        <div className="min-w-0">
+          <h2 className="font-plus-jakarta text-xl font-extrabold leading-snug text-ink">
+            {agora.espera ? "Pedido enviado. Agora é com a Maxi" : agora.titulo}
+          </h2>
+          <p className="mt-1 text-base leading-relaxed text-ink-2">
+            {agora.espera ? `Chega ${ENTREGA_TEXTO} de domingo. O estoque entra sozinho no app.` : agora.resumo}
+          </p>
         </div>
       </div>
 
-      <h2 className="font-plus-jakarta font-extrabold text-[22px] leading-tight text-ink">
-        {agora.titulo}
-      </h2>
-      {resumo && <p className="text-base leading-relaxed text-ink-2">{resumo}</p>}
-
       {agora.tarefaId === "pedido_enviado" && (
-        <p className="flex items-start gap-2 rounded-xl bg-brand-soft px-3.5 py-3 text-[15px] leading-snug text-ink">
-          <MaterialIcon icon="schedule" size={20} className="text-brand shrink-0 mt-px" />
+        <p className="flex items-start gap-2 rounded-xl bg-brand-soft px-3.5 py-3 text-base leading-snug text-ink">
+          <MaterialIcon icon="schedule" size={20} className="mt-0.5 shrink-0 text-brand" />
           <span>
-            O pedido desta semana <strong>{textoCorte()}</strong>. Chega {ENTREGA_TEXTO}, e você paga por Pix
-            quando receber.
+            Esta semana <strong>{textoCorte()}</strong>. Chega {ENTREGA_TEXTO}, e você paga por Pix quando receber.
           </span>
         </p>
       )}
 
-      {destinoPrincipal && (
+      {agora.espera && (
+        <ul className="divide-y divide-brand-gold-line/60 rounded-xl bg-white px-3.5">
+          {ENQUANTO_ESPERA.map((item) => (
+            <li key={item.icone} className="flex min-h-[48px] flex-wrap items-center gap-x-3 py-1">
+              <MaterialIcon icon={item.icone} size={20} className="shrink-0 text-brand-gold-ink" />
+              <span className="min-w-0 flex-1 text-base text-ink">{item.texto}</span>
+              {item.href && <Link to={item.href} className={LINK_ACAO}>{item.rotulo}</Link>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {principal && (
         <button
           type="button"
-          onClick={() => onAction?.(destinoPrincipal, agora.passoId)}
-          className="min-h-[56px] rounded-2xl bg-brand hover:bg-brand-dark text-white text-[17px] font-bold flex items-center justify-center gap-2.5 transition-colors"
+          onClick={() => onAction?.(principal, agora.passoId)}
+          className={`${agora.espera ? BTN_SECUNDARIO : BTN_PRIMARIO} w-full !min-h-[52px] !text-base`}
         >
-          {destinoPrincipal.rotulo}
-          <MaterialIcon icon="arrow_forward" size={22} />
+          {principal.rotulo}
+          <MaterialIcon icon="arrow_forward" size={20} />
         </button>
       )}
 
-      {onVerPasso && (
+      {!agora.espera && ganho && <p className="text-center text-sm text-ink-2">{ganho}</p>}
+
+      {onVerPasso && !agora.espera && (
         <button
           type="button"
-          onClick={() => onVerPasso(agora.passoId)}
-          className="min-h-[44px] text-[15px] font-semibold text-brand hover:text-brand-dark text-center"
+          onClick={() => onVerPasso(agora.passoId, agora.tarefaId)}
+          className="-my-2 min-h-[44px] text-base font-semibold text-brand hover:text-brand-dark"
         >
-          Ver as dicas deste passo
+          Como fazer
         </button>
       )}
-    </div>
+    </section>
   );
 }
