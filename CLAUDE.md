@@ -3,7 +3,7 @@
 > Stack, paleta, ícones, fontes, scripts e regras gerais de deploy/n8n/RLS estão no CLAUDE.md raiz. Aqui só o que é do dashboard, uma linha por regra.
 > O porquê, os casos e as provas estão em `docs/claude/` (tabela "Onde está o detalhe"). Texto inteiro de antes das faxinas: `claude-md-antes-faxina-2026-11-27.md` ("§ Faxina 27/11") e `claude-md-antes-faxina-2026-12-09.md` ("§ Faxina 09/12"). Detalhe novo vai para o shard, não para cá.
 
-> **25/12/2026, 2ª rodada (ramo `feat/app-rodada-2`):** clientes esperando resposta, campeões que acabaram, IA no "O que falar" (chave `cs_leitura_ia`), avisos da manhã refeitos. Publicar = 4 SQL `supabase/2026-12-25-*.sql`, front, Edges `cs-assessor` e `assistente-franqueada`, depois a chave. → customer-success § 25/12, cs-admin § Avisos da manhã
+> **25/12/2026, 1h11: 2ª rodada no ar (`587524d`)**: clientes esperando resposta, campeões que acabaram, IA no "O que falar" (chave `cs_leitura_ia`), avisos da manhã refeitos (o envio à unidade depende da chave `aviso_venda_repetida`, desligada até o Nelson decidir). Voltar: ramo local `volta/antes-25dez`. → customer-success § 25/12, cs-admin § Avisos da manhã
 > **24/12/2026, 23h27: revisão completa no ar (`4cbde3b`)**: CS, Ficha com gestão, Nonna, Ajuda, menu, onboarding, reposição sem o Natal e Entrega. Estado, provas e como voltar (ramo local `volta/antes-24dez`): `Maxi Massas/docs/2026-12-24-revisao-app-da-franqueada.md`.
 
 ## Comandos
