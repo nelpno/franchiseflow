@@ -126,6 +126,7 @@ Comentário no código citando "CLAUDE.md § X": a seção está num destes arqu
 - `maxLength` em campo já populado: medir `MAX(LENGTH(col))` antes (+25–30%). Texto livre que vai pro prompt do bot: NULL > "Não temos".
 - `pix_holder_name` não mexer sem o franqueado.
 - Dialog shadcn: NÃO remover `min-w-0 [&>*]:min-w-0 max-w-[calc(100vw-1rem)]`; alargar com `sm:max-w-*`.
+- **Tablet e navegador antigo (26/12/2026):** `dvh/svh` some no Chrome < 108 e a janela não rola; o plugin do `postcss.config.js` põe o `vh` antes: não tirar. Mexeu em janela ou layout = varredura de tamanhos (`docs/claude/previas-e-manual.md` § Varredura).
 - Ícone = `<MaterialIcon icon="name" />`, nunca Lucide. Fontes Inter + Plus Jakarta Sans. Paleta `#b91c1c` / `#d4af37`. Empty states obrigatórios; testar mobile.
 - TS LSP em `.jsx` emite `implicit any` (TS7006): pré-existente, ignorar.
 

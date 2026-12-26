@@ -22,3 +22,9 @@ Pasta `.tmp/cs-nonna-menu/` (não versionada). Existe porque uma varredura sem t
 - `trava.mjs`: só localhost, o app, o Supabase e as fontes passam; gravação, webhook do n8n, zuck e troca de senha são barrados. `guarda.mjs`: cada leitura vai ao banco uma vez e depois sai do disco (20 h), no máximo 2 por vez; `SEM_BANCO=1` nunca vai ao banco.
 - No máximo 3 páginas abertas somando todos os processos (vaga em `respostas/pagina-*`): fechar com `p.browserContext().close()`.
 - `no-ar.mjs [franq|admin]` confere a versão publicada; `auditoria.mjs` mede letra, contraste, alvo de toque e vazamento em cada largura.
+
+## Varredura de tamanhos (celular, tablet, navegador antigo; 26/12/2026)
+- **Por que existe:** o tablet do Paulo (GRU Rosa de França) não rolava a Nova venda: `max-h-[85dvh]` não existe no Chrome < 108 nem no Safari < 15.4, a regra era descartada e a janela passava da tela. Conserto em `1881b17` (plugin `altura-para-navegador-antigo`) e `c9908e5` (campo de 16 px em `pointer: coarse`, `[data-janela]` em tela de até 500 px de altura, giro liberado no `manifest.json`, `prazoDe` no lugar de `AbortSignal.timeout`).
+- **Rodar** (na pasta principal, fora do git): `npx vite build --outDir .tmp/dist-x`, servir a pasta e `node .tmp/tablet-2026-12-26/varre.mjs <saida.json> <base> [franq|admin] [filtro]`, depois `node .tmp/tablet-2026-12-26/resumo.mjs <saida.json> x`. Sessão real, só leitura; 8 tamanhos de 320 a 1280 com toque, abre as telas e as janelas e aponta o que vaza, não cabe, botão inalcançável, campo < 16 px e alvo pequeno. ~2 min.
+- **Navegador antigo:** `varre-antigo.mjs` usa o Chromium 101 de `C:/Temp/pw-antigo`.
+- **Estado em 26/12:** equipe (31 janelas) e franqueada (38) sem nada que vaze ou não caiba. Aceito: ordenação de 16 px de altura na lista de Unidades a 1280.
