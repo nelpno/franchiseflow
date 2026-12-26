@@ -63,10 +63,18 @@ function sbHeaders() {
   };
 }
 
+// Chrome abaixo do 103 (tablet antigo) não tem AbortSignal.timeout: sem isto a lista de materiais nem abria.
+function prazoDe(ms) {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
 async function directList(orderBy = "created_at.desc") {
   const res = await fetch(
     `${SB_URL}/rest/v1/marketing_files?select=*&order=${orderBy}`,
-    { headers: sbHeaders(), signal: AbortSignal.timeout(15000) }
+    { headers: sbHeaders(), signal: prazoDe(15000) }
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -82,7 +90,7 @@ async function directInsert(data) {
       method: "POST",
       headers: { ...sbHeaders(), "Prefer": "return=minimal" },
       body: JSON.stringify(data),
-      signal: AbortSignal.timeout(15000),
+      signal: prazoDe(15000),
     }
   );
 
@@ -99,7 +107,7 @@ async function directDelete(id) {
     {
       method: "DELETE",
       headers: sbHeaders(),
-      signal: AbortSignal.timeout(15000),
+      signal: prazoDe(15000),
     }
   );
   if (!res.ok) {

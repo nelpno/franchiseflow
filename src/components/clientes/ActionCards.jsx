@@ -34,7 +34,7 @@ function NomeDoCliente({ item, className = "" }) {
       to="/MyContacts?aba=todos"
       state={{ cliente: item.telefone || nomeExibicao(item) }}
       aria-label={`Abrir o cadastro de ${nomeExibicao(item)}`}
-      className={`underline decoration-ink-4 decoration-1 underline-offset-4 md:hover:decoration-ink ${className}`}
+      className={`min-w-[44px] underline decoration-ink-4 decoration-1 underline-offset-4 md:hover:decoration-ink ${className}`}
     >
       {nomeExibicao(item)}
     </Link>
